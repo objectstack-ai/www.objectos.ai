@@ -1,0 +1,243 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: 試點 Palantir Foundry 一年後，該不該續約？
+description: 續約 Palantir Foundry 試點前該問的五個問題，以及一次「能否帶走」測試：開源本體執行環境能替代什麼，不能替代什麼。
+author: ObjectStack Team
+date: 2026-12-11
+status: published
+topic: modernization
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Palantir Foundry
+  - Palantir
+  - 本體
+  - 廠商鎖定
+  - 續約
+---
+
+如果你的 Foundry 試點之所以值回票價，是因為它把許多大型資料來源接到一起、再在上面做分析，那就續約，並在用量上談價：本文提到的任何東西都替代不了那套資料整合引擎、那些分析工具，也替代不了由 Palantir 替你運營平台。如果試點只產出了幾個業務應用，背後是一個由物件、操作和權限組成的小模型，那麼在弄清這個模型能否隨你帶走、在別處執行之前，先別簽字。能帶走，你就多了一個選項，在價格和範圍上也更有底氣；帶不走，你就只能按廠商的條件續約。
+
+*測量基於 ObjectStack 18.6.0，即 2026 年 12 月 3 日新安裝得到的版本，在一個全新專案上進行；關於 Foundry 的每一條說法都連結到 Palantir 的公開文件，閱讀日期同為當天。命令、輸出和完整的來源清單見[證據](#證據)。*
+
+*Palantir、Foundry 和 Apollo 是 Palantir Technologies Inc. 的商標。ObjectStack 與 Palantir 沒有任何隸屬或背書關係，並與 Foundry 的部分功能存在競爭。*
+
+## 「能否帶走」測試
+
+Palantir 把本體（Ontology）描述為「the system at the heart of Palantir's architecture」（Palantir 架構的核心繫統），見[官方文件](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)，由四樣東西構成：資料、邏輯、操作和安全。這也正是續約難以判斷的原因。一年下來，本體裡裝著你們業務對各種事物的叫法、人們對它們採取的操作、以及誰可以採取這些操作的規則，而且它建在為它供數的資料管道之上。
+
+關於你們自己試點的五個問題，會告訴你它能不能隨你帶走。合在一起，它們就是一次「能否帶走」測試，對本體的每個部分只問一件事：**如果下個季度停止付費，你還能執行什麼？** 這不是離開的計劃，而是一個能告訴你到底在為什麼付錢的問題，無論最終怎麼決定都用得上。知道答案的團隊，談判方式和不知道的團隊不一樣。
+
+## 拿來問自己試點的五個問題
+
+**1. 你們實際用了什麼？** Foundry 的 Resource Management 應用會展示「a breakdown of compute and storage resources consumed by Projects and Ontologies」（按專案和本體拆分的計算與儲存資源消耗），見[用量型別文件](https://www.palantir.com/docs/foundry/resource-management/usage-types)。把試點這一年的報告拉出來，把支出分成三堆：資料整合（連線、管道、同步）、分析（看板、筆記本、臨時查詢）和業務應用（人們用來完成工作的介面和操作）。每一堆的大小，基本決定了後面的結論。
+
+**2. 本體裡有什麼，能不能拿出來？** Foundry 允許你[把本體的工作狀態匯出為 JSON 檔案](https://www.palantir.com/docs/foundry/ontology-manager/export-import)，編輯後再導回去。同一頁面提醒：「You should not depend on the exported JSON schema as it may change over time.」（不要依賴匯出的 JSON 結構，它可能隨時間變化。）處於 beta 階段的 [SuperRepo](https://www.palantir.com/docs/foundry/superrepo/overview) 可以在程式碼倉庫裡以程式碼定義一個應用的本體型別，也能匯入最初在介面裡建立的型別。Palantir 表示，底層資料以「in its original format (such as CSV, Iceberg, or Parquet)」（原始格式，如 CSV、Iceberg 或 Parquet）儲存，見[互操作性文件](https://www.palantir.com/docs/foundry/architecture-center/interoperability)，並可通過標準介面訪問。所以請向客戶團隊問兩個精確的問題：我們的物件型別、連結、操作和權限規則以什麼格式交付？這個檔案離開 Foundry 之後，由什麼來執行？
+
+**3. 誰能改它，誰審過這些改動？** 在使用基於專案的權限的本體上（新建本體預設如此），本體資源[儲存在某個專案裡，由專案決定誰能檢視、編輯和管理](https://www.palantir.com/docs/foundry/object-permissioning/ontology-permissions)：專案的 Editor 可以編輯其中的物件型別。資源還可以設為受保護，這樣改動[必須在分支上進行，並通過帶評審的提案合併](https://www.palantir.com/docs/foundry/ontologies/branching-ontology)。問一問：試點期間有多少物件型別是受保護的？有多少改動走了帶評審的提案？如果答案是「很少」，那是關於你們流程的發現，而不是關於產品的。
+
+**4. 成本由什麼驅動？** Foundry 用 [compute-seconds](https://www.palantir.com/docs/foundry/resource-management/usage-types) 計量計算工作，覆蓋批處理、互動式和持續執行的作業，並指出互動式查詢「more expensive than batch evaluation」（比批處理更貴），因為這些系統要一直保留空閒算力。[Resource Management](https://www.palantir.com/docs/foundry/resource-management/overview) 還會統計儲存，並把用量與 enrollment 級別的上限對比。我們讀到的文件講的是用量如何計量，而不是要花多少錢：價格由你們的合同決定，本文不引用任何價格。問一問：第 1 題裡的三堆中，是哪一堆消耗了 compute-seconds？如果試點裡最忙的工作負載增長到三倍，賬單會怎樣？
+
+**5. 鎖定在哪裡，逐塊看？** 把每一塊分開看，而不是把平台當成一個整體，並寫下哪些能隨你帶走：
+
+- **資料**：按 Palantir 自己的說法，它能帶走：開放格式、標準介面，以及[匯出到外部系統](https://www.palantir.com/docs/foundry/data-connection/export-overview)。匯出功能尚未覆蓋所有資料來源型別，請核對你們用的那些。
+- **本體定義**：你能讀到它，但沒有別的東西能執行它。Palantir 提供為重新匯入而設計的 JSON 匯出（其結構官方提醒不要依賴）、對每個本體元素的 REST 訪問，以及處於 beta 階段、放在你自己託管的倉庫裡的程式碼化定義。這些都是讀寫 Foundry 本體的方式。
+- **在它之上構建的應用**：程式碼是你的，後端不是。Ontology SDK 是為「treating Foundry as your backend」（把 Foundry 當作後端）而設計的，見 [SDK 文件](https://www.palantir.com/docs/foundry/ontology-sdk/overview)，所以這些應用呼叫的是 Foundry，離開它就需要一個新的後端才能執行。問一問：我們的應用裡，哪些是自己持有的 SDK 程式碼，哪些只存在於 Foundry 內部？
+- **部署**：Palantir 的 [Apollo](https://www.palantir.com/docs/apollo/core/introduction) 負責在雲端、本地和斷網環境中升級和管理 Foundry。要替代的是這項服務，而不是一個檔案。
+
+## 開源執行環境能替代什麼，不能替代什麼
+
+我們在另一邊也做了這次測試：一個全新的 ObjectStack 專案，加了一個業務物件（工單）和一組權限（計劃員可以建立和編輯工單、讀取自己的工單，但不能刪除）。ObjectStack 是一個以 Apache 2.0 許可證釋出的開源本體執行環境，本文也由它釋出。表格最後三行引用的是它自己的文件，而不是執行結果，因為那些正是它說自己不做的部分。
+
+本表中的「能替代」，意思是開源執行環境在這個規模的應用上通過了那一項檢查，並不表示我們重建了一個 Foundry 應用：我們沒有建立任何記錄，沒有定義連結或操作，也沒有以計劃員身份登入去嘗試刪除。
+
+| 我們檢查了什麼 | 開源執行環境的回答 | 對你的續約意味著什麼 |
+|:--|:--|:--|
+| 定義是不是一組你自己持有的檔案？ | 定義是普通 git 倉庫中一個資料夾裡的 15 個小 TypeScript 檔案。第一道檢查讀取了它們並通過，對起步專案自帶的示例物件給出一條警告。 | 能替代，限於應用規模的模型：定義從第一天起就在你的倉庫裡，而不是事後匯出。 |
+| 能否整體拿出來？ | 構建把整個定義寫進一個 4.4 KB 的檔案，裡面列出工單、起步專案的示例物件和那組權限。 | 能替代。執行環境啟動時，指明的產物就是這個檔案。 |
+| 誰能做什麼：修改與評審 | 允許計劃員刪除工單，是一個檔案裡的一行改動，構建出的檔案裡也出現了同樣的一行改動。 | 能替代，限於改動的評審：權限改動是一份由人閱讀並簽字的前後對比。Foundry 的帶評審分支提案在受保護資源上也能給你類似的記錄。我們沒有測試權限的實際執行。 |
+| 不需要廠商賬號也能執行嗎？ | 它在我們自己的機器上用一個本地資料庫檔案啟動，提供了程式設計介面，並拒絕了一次匿名讀取：「Authentication is required」（需要身份驗證）。 | 能替代，但從此由你來執行：備份、升級和安全補丁都歸你。 |
+| 整合許多大型源系統 | 它的文件：連線外部資料庫「early and read-only by default」（尚處早期，預設只讀），也「not a way to put one model over an existing estate」（不是在現有系統群之上鋪一個統一模型的方式）。 | 不能替代。這部分留給 Foundry，或另一個整合平台。 |
+| 資料湖上的分析 | 它的文件：分析層覆蓋的是應用自己的物件，「is not built to query a lake」（不是為查詢資料湖而建）。 | 不能替代。Foundry 的分析工具留下，或遷到專門的分析技術棧。 |
+| 部署到需認證和斷網的站點 | 它的文件：它是「open-source software you deploy and operate」（由你部署和運維的開源軟體），「no compliance certification of its own」（自身不帶合規認證）。 | 不能替代。這裡沒有對應 Apollo 託管釋出的東西；為你的部署取得認證是你自己的工作。 |
+
+說白了：在一個只有一個物件的應用上，開源執行環境通過了我們做的四項檢查。這說明它值得在試點中「業務應用加中等規模模型」的那部分上試一試，但不能證明它扛得住你們的應用。對於大規模搬運和分析資料的那部分，以及由 Palantir 替你運營平台這件事，它回答不了這次測試。
+
+評審者看到的那一行改動：
+
+```diff
+       allowEdit: true,
+-      allowDelete: false,
++      allowDelete: true,
+       readScope: 'own',
+```
+
+## 續約的理由
+
+支援續約最有力的論據，恰恰是本文用一個全新專案無法回答的。Palantir 表示，Foundry 的設計目標是「to serve as the data integration backbone for the most complex environments in the world」（成為全球最複雜環境中的資料整合骨幹），見[資料整合文件](https://www.palantir.com/docs/foundry/data-integration/overview)：連線結構化和非結構化資料來源，支援批次和流式傳輸，每個資料版本都有血緣，生產管道有釋出檢查。如果你們試點的價值來自這裡，應用執行環境就不是替代品，假裝是的話，你會丟掉真正起作用的東西。
+
+還有四點對 Foundry 有利：
+
+- **分析開箱即用。** Contour、Quiver、Notepad、Fusion，以及較早的 Code Workbook（Palantir 文件中標為 legacy），覆蓋表格、圖表、程式碼和電子表格式分析，並有[連線 Power BI 和 Tableau 的聯結器](https://www.palantir.com/docs/foundry/analytics/overview)，可以接上你們已有的工具。
+- **有人替你運營。** Apollo 帶有 [FedRAMP、IL5 和 IL6 認證所要求的控制措施](https://www.palantir.com/docs/apollo/core/introduction)，還能升級斷網環境。自己搭這些需要一個團隊，而不是一項任務。
+- **Foundry 也有可評審的定義。** SuperRepo 中的本體即程式碼、JSON 匯出和帶評審的分支提案說明，「有版本、可評審」並不是開源執行環境獨有的。SuperRepo 處於 beta 階段，請確認你們的 enrollment 上是否可用。
+- **Agent 能接入它。** 通過 [Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview)，一個應用的物件型別、操作型別和查詢函式會變成外部 AI Agent 可以呼叫的工具，並受限於該應用允許的操作。MCP 是 AI Agent 呼叫系統工具的開放標準。
+
+我們更長的一篇[企業本體平台對比](/en/blog/enterprise-ontology-platform-comparison/)把 Foundry 與 Microsoft Fabric IQ、Databricks、Snowflake 和 Looker 放在一起比較，這裡不再重複。
+
+## 怎麼決定
+
+**照原樣續約**：第 1 題的支出大多花在整合和分析上；本體主要描述的是存放在其他系統裡的資料；或者你們需要部署到需認證或斷網的環境。
+
+**縮小範圍續約**：支出分散時。Foundry 可以[把清洗後的資料同步到資料倉儲或資料湖等系統](https://www.palantir.com/docs/foundry/data-connection/export-overview)；建在上面的業務應用就可以放進由你們團隊持有的定義裡，而 Foundry 繼續負責整合。本文沒有測量這種組合：承諾之前，先用一個小規模驗證把它算清楚。
+
+**不續約**：只有在試點幾乎沒用整合和分析、價值在於少數幾個業務應用、而且你們準備好自己執行軟體時才考慮。重建這些應用仍然是實打實的工作：沒有自動遷移的路。
+
+## ObjectStack 解決不了什麼
+
+- **大規模資料整合。** 它連線外部資料庫的能力尚處早期，預設只讀。如果試點的價值在於打通幾十個系統，ObjectStack 替代不了。
+- **大數據上的分析。** 它的報表和看板覆蓋的是應用自己的記錄，而不是資料湖。
+- **運營和認證平台。** 它是由你部署和運維的軟體，自身不帶合規認證。可用性、備份、升級以及認證所需的審計都歸你。
+- **Foundry 更細粒度的安全控制。** 我們測量的是物件級權限和一個「只讀自己的記錄」的讀取範圍，沒有拿它們與 Foundry 的物件和屬性安全策略、標記（markings）或基於分類的訪問控制作比較。如果你們的試點依賴這些，先測這一項。
+- **遷移本身。** ObjectStack 沒有提供 Foundry 本體匯出的匯入工具；我們在所測版本的倉庫裡搜尋過，沒有找到。Agent 可以把你們的物件型別改寫成定義，但每一個都得有人檢查。
+- **成熟度。** ObjectStack 比 Foundry 年輕，沒有可比的合作伙伴網路，也沒有大規模部署的記錄。預計要自己多建一些。
+
+[什麼情況下可執行業務本體是錯誤的工具](/zh-Hant/blog/when-not-to-use-an-executable-business-ontology/)，在另一篇文章裡有更深入的討論。
+
+## 讓你的 Agent 指向定義
+
+如果測試表明試點的某一部分應該成為你自己持有的定義，就先在那一部分上試：[讓你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)，讓它把試點中的一個應用寫成定義，然後評審這份 diff。主副本放在哪裡為什麼重要，見[業務應用該放在資料庫裡，還是放在程式碼倉庫裡？](/zh-Hant/blog/where-should-a-business-app-definition-live/)
+
+{/* the-proof */}
+## 證據
+
+以上所有內容均於 2026-12-03 在 ObjectStack **18.6.0** 上測量，每個 Palantir 頁面也在同一天閱讀。命令按實際執行列出，輸出有刪節。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ latest: '18.6.0', next: '19.0.0-next.3' }
+```
+
+### 1. 一個全新專案
+
+```text
+$ npm create objectstack@latest -- pilot-renewal --skip-skills
+  ...
+  ✓ Environment created!
+$ cd pilot-renewal
+$ npx os --version
+@objectstack/cli/18.6.0 linux-x64 node-v22.23.5
+$ git init -q && git add -A && git commit -qm scaffold
+$ npx os generate object work_order
+  ✓ Created src/objects/work_order.object.ts
+  ✓ Updated src/objects/index.ts with export
+$ npx os generate permission planner --object work_order
+  ✓ Created src/security/planner.permission.ts
+  ✓ Updated src/security/index.ts with export
+$ find src -type f | wc -l
+15
+```
+
+生成的權限組 `src/security/planner.permission.ts` 在 `pilot_renewal_work_order` 上授予 `allowRead`、`allowCreate` 和 `allowEdit`，並設定 `allowDelete: false` 和 `readScope: 'own'`。
+
+### 2. 檢查與構建
+
+```text
+$ npx os validate > 03-validate.txt 2>&1; echo exit=$?
+exit=0
+$ cat 03-validate.txt
+  → Running author-time rules (71)...
+  ✓ Validation passed (163ms)
+  Data: 2 Objects  3 Fields
+  UI: 1 Apps  1 Views
+  Security: 1 Permissions
+  ⚠ app "pilot_renewal_main_app" · nav "pilot_renewal_note_nav": navigation exposes object "pilot_renewal_note", but no permission set this stack declares grants read on it, ...
+$ npx os build > 04-build.txt 2>&1; echo exit=$?
+exit=0
+$ cat 04-build.txt
+  ✓ Build complete (126ms)
+  Artifact: dist/objectstack.json (4.4 KB)
+$ wc -c dist/objectstack.json
+4533 dist/objectstack.json
+$ node -e 'const j=require("./dist/objectstack.json");console.log(Object.keys(j));console.log((j.objects||[]).map(o=>o.name));console.log(JSON.stringify(j.permissions,null,0))'
+[ 'manifest', 'objects', 'picklists', 'apps', 'views', 'dashboards',
+  'datasets', 'actions', 'flows', 'permissions', 'skills', 'plugins', 'requires' ]
+[ 'pilot_renewal_note', 'pilot_renewal_work_order' ]
+[{"name":"pilot_renewal_planner","label":"Planner","isDefault":false,
+  "objects":{"pilot_renewal_work_order":{"allowCreate":true,"allowRead":true,"allowEdit":true,
+  "allowDelete":false,"allowTransfer":false,"viewAllRecords":false,"modifyAllRecords":false,
+  "readScope":"own"}}}]
+```
+
+這條警告針對的是腳手架作為示例附帶的起步物件 `note`，沒有任何權限組授予它；它不會阻止檢查或構建。最後一行是構建檔案中的 `permissions` 條目，此處為排版而換行。
+
+### 3. 權限改動只有一行
+
+```text
+$ sed -i 's/allowDelete: false,/allowDelete: true,/' src/security/planner.permission.ts
+$ git diff --stat
+ src/security/planner.permission.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+$ npx os validate > 06b-validate.txt 2>&1; echo validate=$?
+validate=0
+$ npx os build > 06c-build.txt 2>&1; echo build=$?
+build=0
+$ diff <(node -e 'console.log(JSON.stringify(require(process.argv[1]),null,2))' before.json) \
+>      <(node -e 'console.log(JSON.stringify(require(process.argv[1]),null,2))' $PWD/dist/objectstack.json)
+160c160
+<           "allowDelete": false,
+---
+>           "allowDelete": true,
+$ git checkout -- .
+```
+
+`before.json` 是改動前複製的構建檔案（我們執行環境用的是完整路徑）。
+
+### 4. 不需要賬號就能執行
+
+```text
+$ npx os build > /dev/null 2>&1
+$ nohup npx os start -p 3463 > 07-start.txt 2>&1 &
+$ cat 07-start.txt
+  ➜  API:       http://localhost:3463/
+  ➜  Console:   http://localhost:3463/_console/
+  ➜  MCP:       http://localhost:3463/api/v1/mcp
+  Driver:  SqlDriver(better-sqlite3)  → file:.../pilot-renewal/.objectstack/data/objectstack.db
+
+$ curl -s http://localhost:3463/api/v1 | head -c 600
+{"version":"18.6.0","name":"ObjectStack API","apiName":"ObjectStack API","environment":"production",...
+$ curl -s -w '\nHTTP %{http_code}\n' http://localhost:3463/api/v1/data/pilot_renewal_work_order
+{"error":"UNAUTHENTICATED","code":"UNAUTHENTICATED","message":"Authentication is required to access this endpoint."}
+HTTP 401
+```
+
+伺服器在後臺啟動，完成這兩次請求後即停止。
+
+### 5. ObjectStack 自己寫明的侷限，位於 18.6.0 標籤
+
+標籤 `@objectstack/cli@18.6.0` 對應提交 [`958ee03`](https://github.com/objectstack-ai/objectstack/commit/958ee03594968c651db1bc40ecb05bfe72f94b2d)。
+
+- `content/docs/concepts/when-to-use.mdx` [第 37–42 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/concepts/when-to-use.mdx#L37-L42)（整合許多現有系統：聯邦「is early and read-only by default」）、[第 43–45 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/concepts/when-to-use.mdx#L43-L45)（分析層「is not built to query a lake」）和[第 51–53 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/concepts/when-to-use.mdx#L51-L53)（「open-source software you deploy and operate, and it carries no compliance certification of its own」）。
+- `content/docs/concepts/compare.mdx` [第 43–56 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/concepts/compare.mdx#L43-L56)（運營型本體，以 Palantir Ontology 為「the reference」）和[第 103–107 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/concepts/compare.mdx#L103-L107)（聯邦「is not a way to put one model over an existing estate」）。
+- `content/docs/data-modeling/external-datasources.mdx` [第 447 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/data-modeling/external-datasources.mdx#L447)（「Federation is read-only by default」）。
+- `LICENSE` [第 2 行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/LICENSE#L2)（Apache License, Version 2.0）。
+- 沒有 Foundry 匯入工具：在該標籤下對整個倉庫執行 `git grep -il 'foundry\|palantir'`，命中四個檔案：上面的 `compare.mdx`、一張對比表裡的「CloudFoundry」單元格、一篇隨筆和一份設計記錄。其中沒有一個是匯入工具。
+
+### 6. Palantir 來源，均於 2026-12-03 閱讀
+
+- [The Ontology system](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)：本體是架構的核心；資料、邏輯、操作和安全。
+- [Usage types](https://www.palantir.com/docs/foundry/resource-management/usage-types)：按專案和本體統計用量；compute-seconds；批處理、互動式和持續計算；互動式查詢更貴。
+- [Resource Management](https://www.palantir.com/docs/foundry/resource-management/overview)：計算和儲存成本；enrollment 級別的上限。
+- [Export, edit, and import an Ontology](https://www.palantir.com/docs/foundry/ontology-manager/export-import)：JSON 匯出與重新匯入；「You should not depend on the exported JSON schema as it may change over time.」
+- [SuperRepo](https://www.palantir.com/docs/foundry/superrepo/overview)：beta；本體即程式碼；可匯入在介面中建立的型別。
+- [Interoperability](https://www.palantir.com/docs/foundry/architecture-center/interoperability)：資料以原始和開放格式儲存，可通過 REST、JDBC 和 S3 相容介面訪問；本體元素可通過 REST API 訪問。
+- [Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview)：物件型別、操作型別和查詢函式以 MCP 工具形式暴露，並通過應用限制約束 Agent 可執行的操作。
+- [Ontology permissions](https://www.palantir.com/docs/foundry/object-permissioning/ontology-permissions)：基於專案的權限；專案的 Editor 可以編輯其中的物件型別。
+- [Branching the ontology](https://www.palantir.com/docs/foundry/ontologies/branching-ontology)：受保護資源在分支上修改，並通過帶評審的提案合併。
+- [Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview)：「treating Foundry as your backend」。
+- [Exports](https://www.palantir.com/docs/foundry/data-connection/export-overview)：把資料集和資料流匯出到外部系統。
+- [Data connectivity and integration](https://www.palantir.com/docs/foundry/data-integration/overview)：「the data integration backbone for the most complex environments in the world」。
+- [Analytics](https://www.palantir.com/docs/foundry/analytics/overview)：Contour、Quiver、Code Workbook（側欄中標為 legacy）、Notepad、Fusion；Power BI 和 Tableau 聯結器。
+- [Apollo introduction](https://www.palantir.com/docs/apollo/core/introduction)：在雲端、本地和隔離網路環境中管理 Palantir 軟體；具備 FedRAMP、IL5 和 IL6 所需的控制措施。
