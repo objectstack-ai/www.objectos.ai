@@ -1,0 +1,391 @@
+---
+title: "Comment connecter un ancien système qui n’a qu’une API ?"
+description: "Déclarer l’API de l’éditeur via son OpenAPI, copier les lectures selon un planning, écrire par une action à permission. Mesuré sur ObjectStack 18.6.0."
+author: ObjectStack Team
+date: 2026-12-14
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Connecteurs
+  - OpenAPI
+  - Données externes
+---
+
+**Connectez-le par son API, en prenant pour contrat la description que l’éditeur fournit lui-même de cette API. Copiez dans votre application, selon un planning, ce que les gens doivent lire, et renvoyez chaque modification par une action nommée que seules les bonnes personnes peuvent exécuter.** La conséquence : l’ancien système voit une clé partagée, jamais une personne. Votre application doit décider qui peut agir, et consigner qui l’a fait. Dans mon test, une requête refusée n’a jamais atteint l’ancien système, et une requête autorisée a laissé un enregistrement nommant la personne. Vérifiez d’abord une lacune : chaque copie planifiée lit une seule page de la réponse de l’éditeur.
+
+*Mesuré sur ObjectStack 18.6.0, la version courante au 2026-12-04, dans une application neuve, face à un petit substitut local de l’API de l’ancien système. Toutes les transcriptions sont dans la dernière section, « La preuve ».*
+
+Voici la troisième partie de la série [connecter les systèmes existants](/en/connect-existing-systems/). La première [lisait une base de données en direct](/fr/blog/ai-business-layer-over-an-existing-database/) ; la deuxième [la copiait et réécrivait via une action](/fr/blog/should-you-federate-external-data-or-copy-it-in/). Toutes deux supposaient que vous pouviez atteindre la base de données. Beaucoup d’éditeurs ne vous le permettent pas. Vous obtenez une API, une clé et une limite de débit, rien de plus.
+
+## Ce que vous laisse un système accessible seulement par API
+
+Sans accès à la base de données, l’une des trois voies disparaît. **Lire en direct dans les tables** (fédération) exige une connexion à la base, et l’API REST d’un éditeur n’en est pas une. Il reste :
+
+- **Le copier via l’API.** Une tâche planifiée appelle le point d’accès « liste » de l’éditeur et écrit la réponse dans une table locale en lecture seule. Les personnes, les rapports et les agents d’IA la lisent comme n’importe quelle autre.
+- **Agir dessus via l’API.** Un bouton appelle une opération de l’éditeur, par exemple « placer ce client en blocage de crédit », et ne conserve rien de la réponse sauf si vous le demandez.
+- **Consulter un enregistrement en direct.** Le même mécanisme qu’une action, utilisé pour lire : récupérer directement chez l’éditeur l’enregistrement que quelqu’un regarde.
+
+Dans ObjectStack, les trois passent par une seule déclaration, un **connecteur** : l’API de l’éditeur, décrite par son propre fichier OpenAPI (la description standard, lisible par machine, d’une API REST), avec une liste des opérations que votre application peut appeler. Chaque opération listée devient une action qu’un processus peut appeler par son nom. La clé qui ouvre l’API est seulement nommée dans la déclaration et conservée par l’administrateur, jamais écrite dedans.
+
+D’où le point à comprendre avant tout. Je l’appellerai **le problème de la clé unique** : chaque appel de votre application à l’ancien système porte la même clé de service. Ce n’est pas propre à ObjectStack. Un script ou une plateforme d’intégration qui se connecte avec un compte de service l’a aussi. Dans mon test, l’ancien système a reçu 8 en-têtes lors d’une consultation en direct, et aucun ne disait quelle personne demandait. Quoi que sachent les permissions et journaux de l’éditeur sur ses utilisateurs, ils ne voient jamais les vôtres. « Qui peut faire ceci » et « qui l’a fait » doivent donc trouver réponse de votre côté, avant que l’appel ne parte.
+
+## Huit choses que j’ai faites avec une API d’éditeur
+
+L’« ancien système » est un serveur Node.js de 45 lignes, pas un vrai éditeur : cinq clients ; un point d’accès de liste qui en renvoie trois à la fois, la modification la plus ancienne d’abord, et filtre par « modifié depuis » ; un point d’accès par client ; une opération de « blocage de crédit » ; et une suppression. Il exige une clé d’API et journalise chaque requête. Deux membres : **Mia** travaille au service crédit et détient la permission de blocage ; **Bob** peut lire les clients mais pas les bloquer. La copie se rafraîchissait toutes les 30 secondes. Heures UTC du 2026-12-04.
+
+| Ce que j’ai fait | Ce que le système a répondu | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| Déclaré l’API de l’éditeur depuis son fichier OpenAPI, en listant 3 de ses 4 opérations | Le connecteur était prêt avec 3 actions ; la suppression n’en faisait pas partie, et la clé d’API n’était pas une entrée qu’un processus pouvait fixer | Un processus ou un agent ne peut appeler que ce que vous listez, et ne manipule jamais la clé |
+| Laissé la copie planifiée s’exécuter une fois | Elle a lu 3 des 5 clients : l’éditeur en renvoie 3 par page et chaque exécution lit une réponse | Un rafraîchissement lit une page. Prévoyez-le avant de vous fier à la copie |
+| Laissé s’exécuter à nouveau, 30 secondes plus tard | Elle a demandé les modifications depuis la plus récente qu’elle détenait, lu 3, créé 2 et mis à jour 1. Les 5 étaient copiés | Elle a rattrapé son retard, une page par exécution, parce que cet éditeur liste la modification la plus ancienne d’abord et filtre par date. Sur une liste du plus récent au plus ancien, elle sauterait des lignes, préviennent les notes de synchronisation (non testé). Si plus d’enregistrements qu’une page partagent la même heure de modification, comme après une mise à jour en masse, une copie d’une page bloquerait ou sauterait à cet endroit (déduit de la façon dont le point de départ est choisi ; non testé) |
+| Mia a consulté le client C-1002 en direct | Autorisé ; la réponse de l’ancien système est revenue, et il a journalisé une requête portant la clé partagée | La lecture en direct convient à l’enregistrement dont quelqu’un a besoin maintenant |
+| Bob a lancé « Placer un blocage de crédit » sur C-1002, puis a tenté de démarrer directement le processus derrière, par l’API, comme tout membre connecté peut le faire | Refusé les deux fois, avec le nom de la permission qui lui manque. L’ancien système n’a rien reçu | Le contrôle des permissions a lieu dans votre application, avant que l’appel ne parte |
+| Mia a lancé « Placer un blocage de crédit » avec le motif « 90 jours de retard » | Autorisé ; l’ancien système a journalisé un appel avec son motif. La copie locale affichait encore « ok » jusqu’à ce que le rafraîchissement suivant écrive « hold », et une tentative de modifier directement la copie a été refusée | La modification est allée au système de référence. La copie n’accepte aucune modification directe ; [la partie 2](/fr/blog/should-you-federate-external-data-or-copy-it-in/) l’a testé avec des droits de modification et avec un administrateur, ici Mia n’avait que la lecture |
+| Regardé ce qui avait été enregistré | Les deux appels de Mia : une ligne d’audit chacun, la nommant, avec l’action, l’enregistrement et le résultat, plus un journal d’exécution contenant la réponse de l’ancien système. Chaque rafraîchissement : un journal d’exécution avec ses compteurs. Les deux refus de Bob : aucune ligne dans le journal d’audit ni dans l’historique d’exécution du processus | Vous pouvez montrer qui a agi. Vous ne pouvez pas, à partir de ces enregistrements, montrer qui a essayé et a été refusé |
+| Changé la clé côté éditeur, comme le ferait une rotation | La consultation suivante a reçu l’erreur « clé invalide » de l’éditeur comme une réponse ordinaire. Ensuite, le connecteur a été marqué dégradé avec le message de l’éditeur, et une consultation une seconde plus tard a été refusée dans l’application. Les deux rafraîchissements suivants ont chacun renvoyé l’ancienne clé, échoué et dit pourquoi. Il s’est rétabli seul moins de 35 secondes après que la clé correspondait à nouveau | Un appel reçoit l’erreur de l’éditeur comme réponse avant que le connecteur soit marqué. Je ne l’ai mesuré que pour une clé rejetée. Un processus qui ne doit pas traiter une erreur comme une donnée doit vérifier la réponse, et l’application continue d’essayer l’ancienne clé jusqu’à ce que vous la remplaciez |
+
+Trois détails de l’exécution. Le second refus n’était pas automatique : avant que je mette la permission sur le processus lui-même, le démarrage direct de Bob s’est exécuté, et ne s’est arrêté que faute de l’enregistrement dont il avait besoin. Mettez d’abord la permission sur le processus : selon le guide des actions, le bouton [en hérite](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L488-L490) (« The action inherits the flow's list; when both declare one, the caller needs both ») ; mon exécution avait les deux. Gardez-la aussi sur le bouton, pour qu’il soit masqué à ceux qui ne peuvent pas s’en servir.
+
+La ligne « erreur comme réponse » signifie qu’une consultation peut « réussir » avec le message d’erreur de l’éditeur pour résultat. Je l’ai mesuré pour une clé rejetée, en lecture. L’étape elle-même a signalé un succès, donc un chemin d’échec ne l’aurait pas intercepté : le processus doit vérifier le statut de la réponse de l’éditeur avant de l’utiliser ; une étape nommée `lookup` le transmet sous la forme `lookup.status` et `lookup.ok`. Je n’ai pas testé ce qu’enregistre une écriture quand l’éditeur la refuse. [La gestion des échecs de connecteurs](/en/blog/automation-cross-system-flows/) couvre les échecs qui arrêtent bien une étape.
+
+Et la consultation de ce test n’avait pas de permission propre, Bob aurait donc pu l’exécuter aussi. Une consultation en direct renvoie ce que renvoie l’éditeur ; protégez-la comme une écriture si la réponse contient plus que ce que montre la copie.
+
+## Quand demander autre chose à l’éditeur
+
+L’API qu’on vous donne décide de ce qui est possible. Avant de construire, posez ces questions à l’éditeur, et demandez mieux là où la réponse est non.
+
+1. **Le point d’accès de liste peut-il ne renvoyer que ce qui a changé depuis une date, la modification la plus ancienne d’abord ?** Sinon, une copie planifiée relit tout à chaque fois ou, sur une liste du plus récent au plus ancien, passe au-delà de lignes qu’elle n’a jamais lues (les notes de synchronisation le signalent ; je ne l’ai pas testé). Demandez un filtre « mis à jour depuis » ou un flux de modifications.
+2. **Comment pagine le point d’accès de liste, et quelle taille peut avoir une page ?** Sur 18.6.0, une copie planifiée lit une page par exécution. Demandez une taille de page qui couvre vos modifications entre deux exécutions et le plus gros lot que l’éditeur horodate d’une même heure de modification, ou un point d’accès d’export en masse. Le premier chargement demande une exécution par page.
+3. **Comment les suppressions apparaissent-elles ?** Un enregistrement supprimé chez l’éditeur reste dans votre copie sur 18.6.0 (d’après le registre de vivacité de la spécification ; je n’en ai supprimé aucun dans ce test). Demandez un indicateur « supprimé » ou un point d’accès des suppressions, pour au moins les voir.
+4. **Pouvez-vous obtenir une clé par usage, limitée aux opérations nécessaires ?** Votre application limite ce qu’elle appelle ; une clé limitée chez l’éditeur limite ce que peut faire une clé divulguée. Si votre application ne supprime jamais, demandez une clé qui ne peut pas supprimer.
+5. **Que se passe-t-il après des échecs d’authentification répétés avec une même clé ?** Après une rotation, l’application a continué d’envoyer l’ancienne clé : trois requêtes en moins de 40 secondes ici. Demandez si l’éditeur verrouille une clé ou un compte après des échecs répétés.
+6. **Vos auditeurs accepteront-ils l’enregistrement de votre application comme preuve de qui a agi ?** Le journal de l’éditeur montrera un compte de service pour chaque appel. Si vos auditeurs ont besoin de la personne dans le journal de l’éditeur lui-même, demandez si l’éditeur accepte une connexion par utilisateur. ObjectStack peut connecter une autorisation OAuth (une connexion que l’administrateur de l’éditeur approuve une fois), mais une fois par organisation, pas par personne.
+
+Si l’éditeur propose une réplique en lecture ou un export de la base, prenez-le : les deux premières parties de cette série s’appliquent alors, et vous pouvez lire en direct ou copier directement.
+
+## Les arguments pour une plateforme d’intégration ou un script
+
+Une **plateforme d’intégration** (un iPaaS, comme les services vendus pour connecter des produits SaaS) est ici un choix solide, et à plusieurs égards le plus solide. Elle fournit des centaines de connecteurs prêts à l’emploi, si bien que vous n’écrirez peut-être jamais de liste OpenAPI. Elle gère la pagination, les nouvelles tentatives, les limites de débit et la détection des suppressions pour chaque éditeur qu’elle prend en charge. Elle offre un écran de supervision à votre équipe d’exploitation, et elle est souvent déjà approuvée par votre équipe sécurité. Si le travail consiste à déplacer des données entre deux produits SaaS dont aucun n’est votre application, c’est le bon outil.
+
+Un **script d’intégration maison**, une tâche planifiée que votre équipe écrit contre le SDK de l’éditeur, est la chose la plus simple qui fonctionne. Il peut suivre n’importe quel schéma de pagination, tout transformer et tourner n’importe où. Pour une migration ponctuelle, il bat toutes les plateformes.
+
+Ce que les deux vous laissent généralement est le sujet de cet article : **qui, dans votre application, peut déclencher un appel, et la trace qu’il l’a fait**. Un iPaaS tourne généralement avec son propre compte de service et ses propres journaux, séparés des permissions de votre application ; un script tourne avec ce que détient son serveur. Une question à poser à toute plateforme d’intégration envisagée : chaque personne peut-elle connecter son propre compte chez l’éditeur, pour que le journal de l’éditeur montre qui a agi ? Si la vôtre le peut, que l’éditeur le prend en charge et que vos auditeurs en ont besoin, cette plateforme est le meilleur outil pour cette exigence : ObjectStack ne peut pas le faire.
+
+La position d’ObjectStack est que l’appel appartient au modèle de permissions de l’application : la personne autorisée à voir un client et celle autorisée à le bloquer sont contrôlées par les mêmes règles que tout le reste. Un agent d’IA qui appelle la même action par MCP (le protocole qu’utilisent les agents d’IA pour appeler des outils) passe par les mêmes contrôles : le guide des actions dit que l’outil MCP [« runs this same sequence »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L813-L814) (je n’ai pas lancé d’agent ici). Si les permissions de votre application ne sont pas l’endroit où doit vivre la décision, prenez l’iPaaS.
+
+## Ce qu’ObjectStack ne résout pas
+
+- **Il ne suit pas les pages de l’éditeur.** Une réponse par exécution planifiée, quelle que soit la pagination de l’éditeur. Le suivi des pages est en développement, plus bas.
+- **Il ne voit pas les suppressions** à la source via une copie par connecteur. Un client supprimé reste dans la copie : le registre dit que rien ne lit encore les réglages de suppression. Je n’en ai supprimé aucun dans ce test.
+- **Il ne peut pas transmettre une personne à l’éditeur.** Chaque appel porte la clé unique. Les permissions et journaux de l’éditeur voient un compte de service.
+- **Il n’enregistre pas les refus dans l’audit.** Un appel autorisé via l’action écrit une ligne ; un appel refusé avant de s’exécuter n’en écrit aucune ([le commentaire même du runtime](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/runtime/src/action-execution.ts#L5063-L5064) : « Every call that cleared the gates writes one `action_invocation` row »). L’appelant refusé reçoit la réponse ; vos enregistrements, non. Je n’ai pas testé si un démarrage direct autorisé du processus écrit une ligne d’audit.
+- **Il ne limite pas ses propres appels.** Il n’y a pas de limite de débit sortante ; les notes de conception disent de [limiter « at the connector provider or upstream gateway »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153). Dimensionner un planning serré face à une limite stricte de l’éditeur vous revient, tout comme un éditeur qui verrouille une clé après des échecs répétés (question 5).
+- **Il ne convertit pas les anciennes descriptions d’API.** Le fichier OpenAPI doit être en version 3. Le [guide des connecteurs](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L186-L189) dit qu’un ancien fichier Swagger 2.0 est refusé au démarrage et doit d’abord être converti hors ligne (non exécuté ici).
+- **Il ne juge pas si une réponse est une erreur.** Le rejet de la clé par l’éditeur est revenu comme une donnée dans mon test ; je n’ai pas testé d’autres erreurs. Vérifier le statut de la réponse est le travail du processus.
+
+## En développement
+
+Ces éléments sont conçus et en partie déclarés dans la spécification 18.6.0, et rien dans 18.6.0 n’agit en conséquence. Rien dans cette section n’a été exécuté, sauf l’avertissement mentionné.
+
+- **Suivre les pages de l’éditeur.** Une copie par connecteur déclarera comment l’éditeur pagine (numéro de page, décalage ou curseur), lira toutes les pages en une exécution et validera sa position une seule fois après la dernière page.
+- **Marquer les enregistrements supprimés.** Une copie marquera un enregistrement que l’éditeur ne renvoie plus, ou lira un champ « supprimé » propre à l’éditeur, au lieu de le conserver comme s’il était actif.
+
+<details>
+<summary>Où c’est consigné</summary>
+
+- Le registre de vivacité de la spécification en 18.6.0 liste le [bloc de pagination comme `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L97-L102) : « READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call », et [`deletePolicy` et `deletedField` comme `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L121-L133).
+- Les notes de synchronisation de 18.6.0 : [« One response per pull. The connector's paging is not followed »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L231-L235).
+- La seule vérification que j’ai exécutée : déclarer `paging: { style: 'page', param: 'page' }` sur la copie a passé `objectstack validate` avec l’avertissement « sets `connectorSource.paging` but this mapping property is planned — declared, and a consumer is being built against it (not read YET). »
+
+</details>
+
+## Ce qu’il faut vérifier dans la version d’un agent
+
+La version d’un agent tient en cinq ou six petites déclarations. Vérifiez cinq choses :
+
+1. **La liste d’autorisation du connecteur.** Chaque opération listée peut être appelée par un processus ou un agent. Tout ce qui est destructif et dont l’application n’a pas besoin doit être absent.
+2. **La clé est une référence, pas une valeur.** La déclaration nomme un identifiant (`credentialRef`) ; une clé littérale est refusée à la validation.
+3. **La permission est sur le processus.** Le flux derrière l’action porte la capacité, de sorte que chaque porte qui le démarre la contrôle ; l’action la porte aussi, pour masquer le bouton à ceux qui ne l’ont pas. Une consultation en direct qui renvoie plus que la copie en a besoin aussi.
+4. **Le statut de la réponse est vérifié.** Une étape qui appelle l’éditeur signale un succès même quand l’éditeur a refusé ; ce qui utilise la réponse doit d’abord tester le `ok` ou le `status` de l’étape.
+5. **L’ordre et la taille de page de la liste de l’éditeur**, face à votre intervalle de rafraîchissement. Comparez les lignes lues du premier journal d’exécution au total de l’éditeur, et vérifiez que le paramètre « modifié depuis » de la copie est déclaré dans le fichier OpenAPI : sur 18.6.0, une copie n’envoie pas un paramètre que l’opération ne déclare pas.
+
+## Confiez-le à votre agent
+
+Donnez à votre agent de code le guide des connecteurs (`objectstack.ai/docs/automation/connectors`, le fournisseur `openapi` et « Authentication ») et la section « Pulling a mapping » du guide des tâches, avec la règle en une ligne : déclarer l’éditeur comme un connecteur `provider: 'openapi'` avec une liste `include` et un `auth.credentialRef` ; copier les lectures via un `mapping` avec `connectorSource` et un `job` ; envoyer les écritures par une action `type: 'flow'` dont le flux appelle `connector_action`, avec `requiredPermissions` sur le flux (et sur l’action, pour masquer le bouton), et vérifier `<node>.ok` avant d’utiliser `<node>.body`. Le [guide pour configurer un agent de code pour ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) présente le fichier de règles et le point d’accès MCP qui la portent.
+
+{/* the-proof */}
+## La preuve
+
+Tout ceci a tourné le 2026-12-04 contre `@objectstack/cli` 18.6.0 :
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ latest: '18.6.0', next: '19.0.0-next.4' }
+```
+
+L’application est un squelette neuf `npm create objectstack@latest apidemo` (toutes les dépendances `@objectstack/*` en `18.6.0`), qui liste par défaut dans `plugins:` les exécuteurs de connecteurs `rest`, `openapi` et `mcp`. Les citations de documentation pointent vers l’étiquette de version `@objectstack/cli@18.6.0`, commit [`958ee03`](https://github.com/objectstack-ai/objectstack/commit/958ee03594968c651db1bc40ecb05bfe72f94b2d).
+
+### Le substitut de l’ancien système
+
+Un serveur `http` Node.js sur le port 4010, en mémoire : cinq clients `C-1001` à `C-1005`, chacun avec `credit_status: 'ok'` et un `updated_at` espacé d’une minute à partir du 2026-11-02 09:00 UTC. Il répond `401` tant que l’en-tête `X-API-Key` ne correspond pas, journalise chaque requête et sert quatre opérations, décrites par ce fichier OpenAPI 3.0 (abrégé) :
+
+```json
+{
+  "openapi": "3.0.3",
+  "servers": [{ "url": "http://127.0.0.1:4010" }],
+  "components": { "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" } } },
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/customers": { "get": { "operationId": "listCustomers",
+      "parameters": [{ "name": "since", "in": "query" }, { "name": "page", "in": "query" }] } },
+    "/customers/{id}": {
+      "get": { "operationId": "getCustomer" },
+      "delete": { "operationId": "deleteCustomer" } },
+    "/customers/{id}/credit-hold": { "post": { "operationId": "placeCreditHold",
+      "requestBody": { "required": true, "content": { "application/json": { "schema": {
+        "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } } }
+  }
+}
+```
+
+`GET /customers` répond `{ data, total, next_page }` : au plus 3 clients, le `updated_at` le plus ancien d’abord, et avec `since` seulement ceux à partir de cette date.
+
+### Les déclarations
+
+```ts
+// The vendor's API. Three of its four operations become actions.
+export const LegacyCrmConnector = defineConnector({
+  name: 'legacy_crm', label: 'Legacy customer API', type: 'api',
+  provider: 'openapi',
+  providerConfig: {
+    spec: './legacy/openapi.json',
+    include: ['listCustomers', 'getCustomer', 'placeCreditHold'],
+  },
+  auth: { type: 'api-key', credentialRef: 'LEGACY_API_KEY', headerName: 'X-API-Key' },
+});
+
+// The local copy: only the scheduled pull writes it.
+export const Customer = ObjectSchema.create({
+  name: 'apidemo_customer', managedBy: 'synced', sharingModel: 'public_read',
+  fields: {
+    customer_no: Field.text({ required: true }), name: Field.text(),
+    credit_status: Field.text(), source_updated_at: Field.datetime(),
+  },
+});
+
+// Copy-in: one call to listCustomers per run, from the newest stored change.
+export const CustomersPull = defineMapping({
+  name: 'customers_pull', targetObject: 'apidemo_customer',
+  mode: 'upsert', upsertKey: ['customer_no'],
+  fieldMapping: [
+    { source: 'id', target: 'customer_no' },
+    { source: 'name', target: 'name' },
+    { source: 'credit_status', target: 'credit_status' },
+    { source: 'updated_at', target: 'source_updated_at' },
+  ],
+  connectorSource: {
+    connector: 'legacy_crm', action: 'listCustomers', recordsPath: 'body.data',
+    watermark: { field: 'updated_at', param: 'since' },
+  },
+});
+export const CustomersPullJob = defineJob({
+  name: 'customers_pull_job',
+  schedule: { type: 'interval', intervalMs: 30000 },
+  pull: { mapping: 'customers_pull' },
+});
+
+// Who may place a hold.
+export const CreditHoldCapability = defineCapability({ name: 'apidemo.credit_hold', scope: 'org' });
+export const CreditDesk = definePermissionSet({
+  name: 'apidemo_credit_desk',
+  objects: { apidemo_customer: { allowRead: true } },
+  systemPermissions: ['apidemo.credit_hold'],
+});
+export const CustomerViewer = definePermissionSet({
+  name: 'apidemo_customer_viewer',
+  objects: { apidemo_customer: { allowRead: true } },
+});
+
+// The write: the flow carries the gate as well as the button.
+export const PlaceCreditHoldFlow = defineFlow({
+  name: 'apidemo_place_credit_hold', type: 'autolaunched', status: 'active',
+  requiredPermissions: ['apidemo.credit_hold'],
+  variables: [
+    { name: 'reason', type: 'text', isInput: true },
+    { name: 'hold.body', type: 'json', isOutput: true },
+  ],
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'hold', type: 'connector_action',
+      connectorConfig: {
+        connectorId: 'legacy_crm', actionId: 'placeCreditHold',
+        input: {
+          path: { dialect: 'cel', source: '{ "id": record.customer_no }' },
+          body: { dialect: 'cel', source: '{ "reason": reason }' },
+        },
+      } },
+    { id: 'end', type: 'end' },
+  ],
+  edges: [{ id: 'e1', source: 'start', target: 'hold' }, { id: 'e2', source: 'hold', target: 'end' }],
+});
+export const PlaceCreditHoldAction = defineAction({
+  name: 'apidemo_place_hold', objectName: 'apidemo_customer',
+  type: 'flow', target: 'apidemo_place_credit_hold', recordIdParam: 'recordId',
+  requiredPermissions: ['apidemo.credit_hold'],
+  params: [{ name: 'reason', type: 'text', required: true }],
+});
+```
+
+La consultation a la même forme : un flux `apidemo_lookup_customer` avec une `connector_action` qui appelle `getCustomer` et une variable de sortie `lookup.body` (`lookup.status` et `lookup.ok` ont été ajoutées pour la vérification de statut plus bas), derrière une action `apidemo_lookup` sans `requiredPermissions`. Les libellés sont omis dans la liste ci-dessus. `objectstack validate` a validé la pile. Le serveur tournait en `objectstack dev --fresh` avec `LEGACY_API_KEY` dans son environnement et `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`, car les tâches planifiées sont désactivées par défaut. Mia et Bob ont été créés par l’administrateur initial, et chacun a reçu un jeu de permissions.
+
+### Le connecteur, tel que la plateforme le liste
+
+`GET /api/v1/automation/connectors`, réduit à l’instance :
+
+```json
+{ "name": "legacy_crm", "packageId": "com.example.apidemo", "origin": "declarative", "state": "ready",
+  "actions": [
+    { "key": "listCustomers", "inputSchema": { "properties": { "query": { "properties": {
+        "since": { "type": "string" }, "page": { "type": "integer" } } } } } },
+    { "key": "getCustomer", "inputSchema": { "properties": { "path": { "properties": { "id": { "type": "string" } } } } } },
+    { "key": "placeCreditHold", "inputSchema": { "properties": { "path": { "…": "…" },
+        "body": { "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } ] }
+```
+
+Il n’y a pas d’action `deleteCustomer` ni d’entrée `X-API-Key`. La clé est ajoutée à chaque requête à partir de l’`auth` résolu, et la construction du schéma d’entrée ignore l’en-tête d’authentification même quand un document le déclare comme paramètre ([`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)). `include` [« has the same allowlist meaning … every other operation stays out »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L169-L172).
+
+### La copie : une page par exécution
+
+Chaque exécution laisse une ligne `sys_sync_run`. Les quatre premières, issues de `GET /api/v1/data/sys_sync_run` :
+
+```text
+started_at                status     read created updated  watermark_from
+2026-12-04T02:41:49.032Z  completed  3    3       0        (none)
+2026-12-04T02:42:19.027Z  completed  3    2       1        2026-11-02T09:02:00.000Z
+2026-12-04T02:42:49.027Z  completed  2    0       2        2026-11-02T09:04:00.000Z
+2026-12-04T02:43:19.029Z  completed  1    0       1        2026-12-04T02:42:48.408Z
+```
+
+et le journal du substitut pour ces mêmes appels :
+
+```text
+2026-12-04T02:41:49.082Z GET /customers key=ok
+2026-12-04T02:42:19.056Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
+2026-12-04T02:42:49.042Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
+2026-12-04T02:43:19.047Z GET /customers?since=2026-12-04T02%3A42%3A48.408Z key=ok
+```
+
+La première exécution n’a pas envoyé de `since` (la copie était vide) et a reçu la première page, 3 sur 5. La deuxième a envoyé le `source_updated_at` le plus récent qu’elle détenait ; le filtre « à partir de » de l’éditeur a renvoyé à nouveau C-1003 avec C-1004 et C-1005, d’où 2 créations et 1 mise à jour. Le journal d’exécution porte `"source_kind": "connector"`, `"source": "legacy_crm"`, `"trigger": "schedule"` et le `job_run_id` de l’exécution de tâche qui l’a pilotée. Pour une source connecteur, la position est lue dans la copie elle-même, d’où un `watermark_committed` vide : les notes de synchronisation disent [« Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230).
+
+Sur 18.6.0, le paramètre `since` doit être déclaré sur l’opération : la première entrée 18.6.0 du changelog du service dit que l’extraction [« refuses with `code: 'VALIDATION_ERROR'` (status 400) before the action is called »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/services/service-automation/CHANGELOG.md#L14) pour une clé que l’action de lecture ne déclare pas, filigrane compris.
+
+### La consultation de Mia, les refus de Bob, le blocage de Mia
+
+```text
+== 02:42:48.095 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"ok","updated_at":"2026-11-02T09:01:00.000Z"}},"flowLabel":"Look up in old system", …}}
+
+== 02:42:48.282 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Action 'apidemo_place_hold' on
+  'apidemo_customer' requires capability [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:42:48.332 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Starting this flow requires capability
+  [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:42:48.355 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 200 {"success":true,"data":{"success":true,"output":{"hold.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"hold","updated_at":"2026-12-04T02:42:48.408Z","hold_reason":"90 days overdue"}}, …}}
+
+== 02:42:48.419 Mia: GET /api/v1/data/apidemo_customer/:id
+{"customer_no":"C-1002","credit_status":"ok","source_updated_at":"2026-11-02T09:01:00.000Z", …}
+
+== 02:42:48.441 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
+HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (managedBy:'synced', ADR-0153) — direct
+  update via the data API is disabled. … change the source through a declared action instead, and the next pull
+  brings it home.","code":"PERMISSION_DENIED"}
+```
+
+Le journal du substitut sur cette fenêtre : un `GET /customers/C-1002` à 02:42:48.266 et un `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}` à 02:42:48.408, et rien de Bob. L’exécution planifiée de 02:42:49 a lu le nouvel horodatage de C-1002 ; lue à 02:43:32, la copie indiquait `"credit_status":"hold","source_updated_at":"2026-12-04T02:42:48.408Z"`.
+
+Le contrôle à la porte de l’action est [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L481-L491) ; la liste propre au flux est contrôlée à chaque porte qui le démarre ([la ligne `flow`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L674) : si le flux déclare ses propres `requiredPermissions`, un appelant qui ne détient pas toutes les capacités nommées est refusé (**403** `PERMISSION_DENIED`), même si l’action n’en déclare aucune).
+
+**Sans le contrôle propre au flux.** Lors d’une exécution antérieure de la même application, avant que `requiredPermissions` soit sur le flux, le `POST /api/v1/automation/apidemo_place_credit_hold/trigger` de Bob avec `recordId` et `objectName` a démarré le flux : son résumé montre le nœud `start` en `success` et le nœud `hold` en `failure`, avec la réponse `400 FLOW_FAILED` et `Unknown variable: record`, parce que cette porte n’a pas transmis l’enregistrement au flux. Le substitut n’a rien reçu. Un flux qui aurait pris le numéro de client en entrée aurait appelé l’éditeur (déduit ; non exécuté).
+
+### Ce qui a été enregistré
+
+`sys_audit_log` contenait 52 lignes après la fenêtre. Les deux lignes `action_invocation`, abrégées :
+
+```json
+{ "created_at": "2026-12-04T02:42:48.274Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
+  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_lookup\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+{ "created_at": "2026-12-04T02:42:48.411Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
+  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_place_hold\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+```
+
+Le `user_id` est celui de Mia. Aucune ligne ne nomme les deux appels refusés de Bob ; les lignes portant son identifiant concernent la création de son compte et ses connexions. L’historique d’exécution du flux, `GET /api/v1/automation/apidemo_place_credit_hold/runs`, contient une exécution :
+
+```json
+{ "status": "completed", "startedAt": "2026-12-04T02:42:48.398Z", "durationMs": 12,
+  "trigger": { "type": "manual", "userId": "4s9nHqp8…", "object": "apidemo_customer", "recordId": "9b67e0a8-…" },
+  "steps": [ { "nodeId": "start", "status": "success" },
+             { "nodeId": "hold", "nodeType": "connector_action", "status": "success", "metrics": { "unmeasuredEffect": true } } ],
+  "output": { "hold.body": { "id": "C-1002", "credit_status": "hold", "hold_reason": "90 days overdue", "…": "…" } } }
+```
+
+### Ce que l’ancien système a vu
+
+Avec la journalisation des en-têtes activée dans le substitut, une consultation de plus par Mia :
+
+```text
+2026-12-04T02:44:28.226Z GET /customers/C-1002 key=ok
+2026-12-04T02:44:28.226Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
+```
+
+Huit en-têtes ; le seul identifiant est la clé partagée. Le guide : les identifiants sont [« environment-level: one value per reference for the whole environment »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L536-L537), résolus depuis une variable d’environnement, le magasin chiffré d’identifiants de connecteurs ou un coffre de l’hôte, [dans cet ordre](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L443-L456). Le seul type par organisation est une autorisation OAuth `authorization_code`, qui [« needs an administrator to **connect** it, once per organization »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L675-L676).
+
+### Une clé renouvelée
+
+J’ai redémarré le substitut avec une autre clé, puis :
+
+```text
+== 02:44:40.699 Mia: lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"}}, …}}
+
+== 02:44:41.790 GET /api/v1/automation/connectors → legacy_crm
+{ "state": "degraded", "degradedReason": "connector 'legacy_crm' was refused by its upstream (HTTP 401) on a call:
+  credential 'LEGACY_API_KEY' is missing, wrong or not authorized (the upstream said: invalid api key). The instance
+  is retried with backoff." }
+
+== 02:44:41.826 Mia: lookup again
+HTTP 400 {"success":false,"error":{"code":"FLOW_FAILED","message":"Flow 'apidemo_lookup_customer' failed: Node
+  'lookup' failed: connector_action 'lookup': connector 'legacy_crm' is degraded — … Dispatch is unavailable until
+  that is resolved; the platform retries automatically."}}
+```
+
+Les exécutions planifiées de 02:44:49 et 02:45:19 se sont terminées en `failed` avec `failure_reason: "upstream_not_ok"` et `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"`. J’ai redémarré le substitut avec la clé d’origine à 02:45:39 ; l’appel de l’exécution suivante portait `key=ok` à 02:45:49, et à 02:46:14 le connecteur apparaissait en `"state": "ready"`. Le guide décrit les deux moitiés : une instance `rest` ou `openapi` [« finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L519-L521), et un identifiant issu d’une variable d’environnement [« is retried on the same 5s→5min backoff as an unreachable upstream »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L530-L533). Après une panne plus longue, l’attente peut aller jusqu’à cinq minutes, dit le guide. Le journal du substitut montre l’ancienne clé sur la consultation de 02:44:40 et sur les deux rafraîchissements ; seule la seconde consultation a été arrêtée dans l’application.
+
+**Le statut de la réponse.** La consultation ci-dessus n’exportait que `lookup.body`. Lors d’une exécution ultérieure de la même application (serveur neuf, même substitut), j’ai aussi déclaré `lookup.status` et `lookup.ok` comme variables de sortie, et consulté une fois avec la bonne clé et une fois après rotation :
+
+```text
+== 03:08:12.820 lookup, key matches
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1001", …},
+  "lookup.status":200,"lookup.ok":true}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+
+== 03:08:23.177 lookup, vendor rotated its key
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"},
+  "lookup.status":401,"lookup.ok":false}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+```
+
+L’étape signale `success` les deux fois ; ce sont `lookup.ok` et `lookup.status` qui les distinguent.
+
+### Livré en 18.6.0
+
+- **Livré :** le fournisseur `openapi` avec `include`, l’authentification `credentialRef` et le comportement « marquer dégradé et réessayer » (le guide des connecteurs est marqué [« Status: Shipped »](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L7)) ; les extractions `connectorSource` pilotées par un `job`, statut [`live`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L47-L50) dans le registre, chaque exécution [appelant une fois l’action de lecture et lisant une réponse](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/jobs.mdx#L285-L286).

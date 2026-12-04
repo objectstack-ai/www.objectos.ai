@@ -182,6 +182,12 @@ export const OrdersPullJob = defineJob({
             meta: 'Read more',
             href: '/en/blog/should-you-federate-external-data-or-copy-it-in/',
           },
+          {
+            title: 'When the old system only has an API',
+            body: 'No database access: declare the vendor’s API from its OpenAPI file, copy reads in on a schedule, and send writes through an action whose process carries the permission. The vendor sees one shared key, so who acted is recorded on your side.',
+            meta: 'Read more',
+            href: '/en/blog/connect-an-old-system-that-only-has-an-api/',
+          },
         ],
       },
       {
