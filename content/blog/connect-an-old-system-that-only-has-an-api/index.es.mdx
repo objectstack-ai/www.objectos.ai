@@ -1,0 +1,391 @@
+---
+title: "¿Cómo se conecta un sistema antiguo que solo tiene una API?"
+description: "Declara la API del proveedor con su OpenAPI, copia las lecturas según un horario y escribe con una acción con permiso. Medido en ObjectStack 18.6.0."
+author: ObjectStack Team
+date: 2026-12-14
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Conectores
+  - OpenAPI
+  - Datos externos
+---
+
+**Conéctalo a través de su API y toma como contrato la descripción que el propio proveedor publica de esa API. Copia en tu aplicación, de forma programada, lo que la gente necesita leer, y devuelve cada cambio mediante una acción con nombre que solo pueden ejecutar las personas adecuadas.** La consecuencia: el sistema antiguo ve una clave compartida, nunca a una persona. Tu aplicación debe decidir quién puede actuar y registrar quién lo hizo. En mi prueba, una petición rechazada nunca llegó al sistema antiguo, y una permitida dejó un registro con el nombre de la persona. Revisa antes una carencia: cada copia programada lee una página de la respuesta del proveedor.
+
+*Medido en ObjectStack 18.6.0, la versión vigente el 2026-12-04, en una aplicación nueva, contra un pequeño sustituto local de la API del sistema antiguo. Todas las transcripciones están en la última sección, «La prueba».*
+
+Esta es la tercera parte de la serie [conectar sistemas existentes](/en/connect-existing-systems/). La primera [leía una base de datos en vivo](/es/blog/ai-business-layer-over-an-existing-database/); la segunda [la copiaba y escribía de vuelta mediante una acción](/es/blog/should-you-federate-external-data-or-copy-it-in/). Ambas suponían que podías llegar a la base de datos. Muchos proveedores no te lo permiten. Te dan una API, una clave y un límite de peticiones, y nada más.
+
+## Qué te deja un sistema que solo tiene API
+
+Sin acceso a la base de datos, desaparece uno de los tres caminos. **Leer en vivo desde las tablas** (federación) requiere una conexión a la base de datos, y la API REST de un proveedor no lo es. Lo que queda:
+
+- **Copiarlo a través de la API.** Una tarea programada llama al endpoint de «listado» del proveedor y escribe la respuesta en una tabla local de solo lectura. Personas, informes y agentes de IA la leen como cualquier otra.
+- **Actuar sobre él a través de la API.** Un botón llama a una operación del proveedor, como «poner a este cliente en bloqueo de crédito», y no guarda nada de la respuesta salvo que lo pidas.
+- **Consultar un registro en vivo.** El mismo mecanismo que una acción, usado para leer: traer directamente del proveedor el registro que alguien está mirando.
+
+En ObjectStack las tres cosas pasan por una sola declaración, un **conector**: la API del proveedor, descrita por su propio archivo OpenAPI (la descripción estándar, legible por máquina, de una API REST), con una lista de las operaciones que tu aplicación puede llamar. Cada operación de la lista se convierte en una acción que un proceso puede llamar por su nombre. La clave que abre la API solo se nombra en la declaración y la guarda el administrador; nunca se escribe en ella.
+
+De ahí sale lo que hay que entender antes que nada. Lo llamaré **el problema de la clave única**: cada llamada de tu aplicación al sistema antiguo lleva la misma clave de servicio. No es algo propio de ObjectStack. Un script o una plataforma de integración que inicia sesión con una cuenta de servicio también lo tiene. En mi prueba, el sistema antiguo recibió 8 cabeceras en una consulta en vivo, y ninguna decía qué persona preguntaba. Sepan lo que sepan los permisos y registros del proveedor sobre sus usuarios, nunca ven a los tuyos. Así que «quién puede hacer esto» y «quién lo hizo» deben responderse de tu lado, antes de que salga la llamada.
+
+## Ocho cosas que hice con una API de proveedor
+
+El «sistema antiguo» es un servidor Node.js de 45 líneas, no un proveedor real: cinco clientes; un endpoint de listado que devuelve tres cada vez, el cambio más antiguo primero, y filtra por «cambiado desde»; un endpoint por cliente; una operación de «bloqueo de crédito»; y un borrado. Exige una clave de API y registra cada petición. Dos miembros: **Mia** trabaja en el departamento de crédito y tiene el permiso de bloqueo; **Bob** puede leer clientes, pero no bloquearlos. La copia se refrescaba cada 30 segundos. Horas en UTC del 2026-12-04.
+
+| Qué hice | Qué respondió el sistema | Qué significa para ti |
+|:--|:--|:--|
+| Declaré la API del proveedor desde su archivo OpenAPI, con 3 de sus 4 operaciones | El conector quedó listo con 3 acciones; la de borrado no estaba entre ellas, y la clave de API no era una entrada que ningún proceso pudiera fijar | Un proceso o agente solo puede llamar a lo que listas, y nunca maneja la clave |
+| Dejé correr la copia programada una vez | Leyó 3 de los 5 clientes: el proveedor devuelve 3 por página y cada ejecución lee una respuesta | Un refresco lee una página. Tenlo en cuenta antes de fiarte de la copia |
+| La dejé correr otra vez, 30 segundos después | Pidió los cambios desde el más reciente que tenía, leyó 3, creó 2 y actualizó 1. Los 5 quedaron copiados | Se puso al día, una página por ejecución, porque este proveedor lista primero el cambio más antiguo y filtra por fecha. Con una lista de más reciente a más antiguo se saltaría filas, advierten las notas de sincronización (no probado). Si más registros que una página comparten la misma hora de cambio, como tras una actualización masiva, una copia de una página se atascaría o saltaría ahí (deducido de cómo se elige el punto de partida; no probado) |
+| Mia consultó en vivo el cliente C-1002 | Permitido; volvió la respuesta del sistema antiguo, que registró una petición con la clave compartida | La lectura en vivo sirve para el registro que alguien necesita ahora |
+| Bob ejecutó «Poner bloqueo de crédito» sobre C-1002 y luego intentó iniciar directamente el proceso que hay detrás, por la API, como puede hacer cualquier miembro con sesión iniciada | Rechazado las dos veces, nombrando el permiso que le falta. El sistema antiguo no recibió nada | La comprobación de permisos ocurre en tu aplicación, antes de que salga la llamada |
+| Mia ejecutó «Poner bloqueo de crédito» con el motivo «90 días de retraso» | Permitido; el sistema antiguo registró una llamada con su motivo. La copia local siguió diciendo «ok» hasta que el siguiente refresco escribió «hold», y un intento de editar la copia directamente fue rechazado | El cambio fue al sistema de registro. La copia no acepta ediciones directas; [la parte 2](/es/blog/should-you-federate-external-data-or-copy-it-in/) lo probó con derechos de edición y con un administrador, y aquí Mia solo tenía lectura |
+| Busqué qué quedó registrado | Las dos llamadas de Mia: una fila de auditoría cada una, con su nombre, la acción, el registro y el resultado, más un registro de ejecución con la respuesta del sistema antiguo. Cada refresco: un registro de ejecución con sus recuentos. Los dos rechazos de Bob: ninguna fila en el registro de auditoría ni en el historial de ejecuciones del proceso | Puedes demostrar quién actuó. Con estos registros no puedes demostrar quién lo intentó y fue rechazado |
+| Cambié la clave en el lado del proveedor, como haría una rotación | La siguiente consulta recibió el error «clave no válida» del proveedor como una respuesta normal. Después, el conector quedó marcado como degradado con el mensaje del proveedor, y una consulta un segundo más tarde fue rechazada dentro de la aplicación. Los dos refrescos siguientes volvieron a enviar la clave antigua, fallaron y dijeron por qué. Se recuperó solo en menos de 35 segundos desde que la clave volvió a coincidir | Una llamada recibe el error del proveedor como respuesta antes de que se marque el conector. Solo lo medí con una clave rechazada. Un proceso que no deba tratar un error como datos tiene que comprobar la respuesta, y la aplicación sigue probando la clave antigua hasta que la sustituyas |
+
+Tres detalles de la ejecución. El segundo rechazo no fue automático: antes de poner el permiso en el propio proceso, el inicio directo de Bob se ejecutó y solo se detuvo porque le faltaba el registro que necesitaba. Pon el permiso primero en el proceso: según la guía de acciones, el botón [lo hereda](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L488-L490) («The action inherits the flow's list; when both declare one, the caller needs both»); mi ejecución tenía los dos. Mantenlo también en el botón, para que quede oculto a quien no pueda usarlo.
+
+La fila del error como respuesta significa que una consulta puede «tener éxito» con el mensaje de error del proveedor como resultado. Lo medí con una clave rechazada, en una lectura. El propio paso informó de éxito, así que una ruta de fallo no lo habría capturado: el proceso tiene que comprobar el estado de la respuesta del proveedor antes de usarla; un paso llamado `lookup` lo entrega como `lookup.status` y `lookup.ok`. No probé qué registra una escritura cuando el proveedor la rechaza. [El manejo de fallos de conectores](/en/blog/automation-cross-system-flows/) cubre los fallos que sí detienen un paso.
+
+Y la consulta de esta prueba no tenía permiso propio, así que Bob también podía ejecutarla. Una consulta en vivo devuelve lo que devuelva el proveedor; protégela como una escritura si la respuesta contiene más de lo que muestra la copia.
+
+## Cuándo pedirle otra cosa al proveedor
+
+La API que te dan decide lo que es posible. Antes de construir, hazle al proveedor estas preguntas, y pide algo mejor donde la respuesta sea no.
+
+1. **¿Puede el endpoint de listado devolver solo lo cambiado desde una fecha, el cambio más antiguo primero?** Si no, una copia programada o relee todo o, en una lista de más reciente a más antiguo, pasa de largo filas que nunca leyó (las notas de sincronización lo advierten; no lo probé). Pide un filtro «actualizado desde» o un flujo de cambios.
+2. **¿Cómo pagina el endpoint de listado y qué tamaño puede tener una página?** En 18.6.0 una copia programada lee una página por ejecución. Pide un tamaño de página que cubra tus cambios entre ejecuciones y el mayor lote que el proveedor marca con una misma hora de cambio, o un endpoint de exportación masiva. La primera carga necesita una ejecución por página.
+3. **¿Cómo aparecen los borrados?** Un registro borrado en el proveedor se queda en tu copia en 18.6.0 (según el registro de vigencia de la especificación; en esta prueba no borré ninguno). Pide una marca de «borrado» o un endpoint de borrados, para al menos verlos.
+4. **¿Puedes tener una clave por propósito, solo con las operaciones que necesitas?** Tu aplicación limita lo que llama; una clave limitada en el proveedor limita lo que puede hacer una clave filtrada. Si tu aplicación nunca borra, pide una clave que no pueda borrar.
+5. **¿Qué pasa tras inicios de sesión fallidos repetidos con una misma clave?** Tras una rotación, la aplicación siguió enviando la clave antigua: aquí, tres peticiones en menos de 40 segundos. Pregunta si el proveedor bloquea una clave o una cuenta tras fallos repetidos.
+6. **¿Aceptarán tus auditores el registro de tu aplicación como registro de quién actuó?** El registro del proveedor mostrará una cuenta de servicio en cada llamada. Si tus auditores necesitan a la persona en el propio registro del proveedor, pregunta si el proveedor admite un inicio de sesión por usuario. ObjectStack puede conectar una autorización OAuth (un inicio de sesión que el administrador del proveedor aprueba una vez), pero una vez por organización, no por persona.
+
+Si el proveedor ofrece una réplica de lectura o una exportación de la base de datos, aprovéchala: entonces se aplican las dos primeras partes de esta serie, y puedes leer en vivo o copiar directamente.
+
+## A favor de una plataforma de integración o de un script
+
+Una **plataforma de integración** (un iPaaS, como los servicios que se venden para conectar productos SaaS) es aquí una opción fuerte, y en varios aspectos la más fuerte. Trae cientos de conectores ya hechos, así que quizá nunca escribas una lista OpenAPI. Gestiona la paginación, los reintentos, los límites de peticiones y la detección de borrados de cada proveedor que soporta. Tiene una pantalla de monitorización para tu equipo de operaciones y a menudo ya está aprobada por tu equipo de seguridad. Si el trabajo es mover datos entre dos productos SaaS, ninguno de los cuales es tu aplicación, es la herramienta correcta.
+
+Un **script de integración propio**, una tarea programada que tu equipo escribe contra el SDK del proveedor, es lo más sencillo que funciona. Puede seguir cualquier esquema de paginación, transformar cualquier cosa y ejecutarse en cualquier sitio. Para una migración puntual supera a cualquier plataforma.
+
+Lo que ambos suelen dejarte a ti es justo de lo que trata este artículo: **quién en tu aplicación puede disparar una llamada, y el registro de que lo hizo**. Un iPaaS suele ejecutarse con su propia cuenta de servicio y sus propios registros, separados de los permisos de tu aplicación; un script se ejecuta con lo que tenga su servidor. Una pregunta para cualquier plataforma de integración que consideres: ¿puede cada persona conectar su propia cuenta al proveedor, de modo que el registro del proveedor muestre quién actuó? Si la tuya puede, el proveedor lo admite y tus auditores lo necesitan, esa plataforma es la mejor herramienta para ese requisito: ObjectStack no puede hacerlo.
+
+La postura de ObjectStack es que la llamada pertenece al modelo de permisos de la aplicación, de modo que quien puede ver un cliente y quien puede bloquearlo se comprueban con las mismas reglas que gobiernan todo lo demás. Un agente de IA que llama a la misma acción por MCP (el protocolo con el que los agentes de IA llaman a herramientas) pasa por las mismas comprobaciones: la guía de acciones dice que la herramienta MCP [«runs this same sequence»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L813-L814) (aquí no ejecuté ningún agente). Si los permisos de tu aplicación no son el lugar donde debe vivir la decisión, usa el iPaaS.
+
+## Lo que ObjectStack no resuelve
+
+- **No sigue las páginas del proveedor.** Una respuesta por ejecución programada, pagine como pagine el proveedor. Seguir páginas está en desarrollo, más abajo.
+- **No ve los borrados** en el origen a través de una copia por conector. Un cliente borrado se queda en la copia: el registro de vigencia dice que aún nada lee los ajustes de borrado. En esta prueba no borré ninguno.
+- **No puede darle una persona al proveedor.** Cada llamada lleva la clave única. Los permisos y registros del proveedor ven una cuenta de servicio.
+- **No registra los rechazos en la auditoría.** Una llamada permitida a través de la acción escribe una fila; una rechazada antes de ejecutarse no escribe ninguna ([el propio comentario del runtime](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/runtime/src/action-execution.ts#L5063-L5064): «Every call that cleared the gates writes one `action_invocation` row»). Quien fue rechazado recibe la respuesta; tus registros no. No probé si un inicio directo permitido del proceso escribe una fila de auditoría.
+- **No limita sus propias llamadas.** No hay límite de peticiones salientes; las notas de diseño dicen que hay que [limitar «at the connector provider or upstream gateway»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153). Dimensionar un calendario apretado frente a un límite estricto del proveedor es cosa tuya, igual que un proveedor que bloquea una clave tras fallos repetidos (pregunta 5).
+- **No convierte descripciones de API antiguas.** El archivo OpenAPI debe ser de la versión 3. La [guía de conectores](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L186-L189) dice que un archivo Swagger 2.0 más antiguo se rechaza al arrancar y hay que convertirlo antes fuera de línea (no ejecutado aquí).
+- **No juzga si una respuesta es un error.** El rechazo de la clave por el proveedor volvió como datos en mi prueba; no probé otros errores. Comprobar el estado de la respuesta es tarea del proceso.
+
+## En desarrollo
+
+Esto está diseñado y en parte declarado en la especificación de 18.6.0, y nada en 18.6.0 actúa en consecuencia. Nada de esta sección se ejecutó, salvo la advertencia indicada.
+
+- **Seguir las páginas del proveedor.** Una copia por conector declarará cómo pagina el proveedor (por número de página, desplazamiento o cursor), leerá todas las páginas en una ejecución y confirmará su posición una sola vez tras la última página.
+- **Marcar registros borrados.** Una copia marcará un registro que el proveedor ya no devuelve, o leerá un campo propio de «borrado» del proveedor, en lugar de conservarlo como si siguiera vigente.
+
+<details>
+<summary>Dónde está documentado</summary>
+
+- El registro de vigencia de la especificación en 18.6.0 lista el [bloque de paginación como `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L97-L102): «READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call», y [`deletePolicy` y `deletedField` como `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L121-L133).
+- Las notas de sincronización de 18.6.0: [«One response per pull. The connector's paging is not followed»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L231-L235).
+- La única comprobación que ejecuté: declarar `paging: { style: 'page', param: 'page' }` en la copia pasó `objectstack validate` con la advertencia «sets `connectorSource.paging` but this mapping property is planned — declared, and a consumer is being built against it (not read YET).»
+
+</details>
+
+## Qué revisar en la versión de un agente
+
+La versión de un agente son cinco o seis declaraciones pequeñas. Revisa cinco cosas:
+
+1. **La lista de permitidos del conector.** Cada operación listada es una que un proceso o agente puede llamar. Todo lo destructivo que la aplicación no necesite debería faltar.
+2. **La clave es una referencia, no un valor.** La declaración nombra una credencial (`credentialRef`); una clave literal se rechaza al validar la pila.
+3. **El permiso está en el proceso.** El flujo detrás de la acción lleva la capacidad, así que cada puerta que lo inicia la comprueba; la acción también la lleva, para que el botón quede oculto a quien no la tenga. Una consulta en vivo que devuelve más de lo que muestra la copia también necesita una.
+4. **Se comprueba el estado de la respuesta.** Un paso que llama al proveedor informa de éxito aunque el proveedor lo rechace; lo que use la respuesta debería comprobar antes el `ok` o el `status` del paso.
+5. **El orden y el tamaño de página del listado del proveedor**, frente a tu intervalo de refresco. Compara las filas leídas del primer registro de ejecución con el total del proveedor, y confirma que el parámetro «cambiado desde» de la copia está declarado en el archivo OpenAPI: en 18.6.0 una copia no envía un parámetro que la operación no declara.
+
+## Pásaselo a tu agente
+
+Dale a tu agente de programación la guía de conectores (`objectstack.ai/docs/automation/connectors`, el proveedor `openapi` y «Authentication») y el apartado «Pulling a mapping» de la guía de tareas, con la regla en una línea: declara al proveedor como un conector `provider: 'openapi'` con una lista `include` y un `auth.credentialRef`; copia las lecturas con un `mapping` con `connectorSource` y un `job`; envía las escrituras con una acción `type: 'flow'` cuyo flujo llame a `connector_action`, con `requiredPermissions` en el flujo (y en la acción, para ocultar el botón), y comprueba `<node>.ok` antes de usar `<node>.body`. La [guía para configurar un agente de programación para ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) cubre el archivo de reglas y el endpoint MCP que la transportan.
+
+{/* the-proof */}
+## La prueba
+
+Todo esto se ejecutó el 2026-12-04 contra `@objectstack/cli` 18.6.0:
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ latest: '18.6.0', next: '19.0.0-next.4' }
+```
+
+La aplicación es un andamiaje nuevo de `npm create objectstack@latest apidemo` (todas las dependencias `@objectstack/*` en `18.6.0`), que lista por defecto en `plugins:` los ejecutores de conectores `rest`, `openapi` y `mcp`. Las citas de documentación apuntan a la etiqueta de versión `@objectstack/cli@18.6.0`, commit [`958ee03`](https://github.com/objectstack-ai/objectstack/commit/958ee03594968c651db1bc40ecb05bfe72f94b2d).
+
+### El sustituto del sistema antiguo
+
+Un servidor `http` de Node.js en el puerto 4010, en memoria: cinco clientes, de `C-1001` a `C-1005`, cada uno con `credit_status: 'ok'` y un `updated_at` separado un minuto desde el 2026-11-02 09:00 UTC. Responde `401` salvo que coincida la cabecera `X-API-Key`, registra cada petición y ofrece cuatro operaciones, descritas por este archivo OpenAPI 3.0 (recortado):
+
+```json
+{
+  "openapi": "3.0.3",
+  "servers": [{ "url": "http://127.0.0.1:4010" }],
+  "components": { "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" } } },
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/customers": { "get": { "operationId": "listCustomers",
+      "parameters": [{ "name": "since", "in": "query" }, { "name": "page", "in": "query" }] } },
+    "/customers/{id}": {
+      "get": { "operationId": "getCustomer" },
+      "delete": { "operationId": "deleteCustomer" } },
+    "/customers/{id}/credit-hold": { "post": { "operationId": "placeCreditHold",
+      "requestBody": { "required": true, "content": { "application/json": { "schema": {
+        "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } } }
+  }
+}
+```
+
+`GET /customers` responde `{ data, total, next_page }`: como mucho 3 clientes, el `updated_at` más antiguo primero, y con `since` solo los iguales o posteriores.
+
+### Las declaraciones
+
+```ts
+// The vendor's API. Three of its four operations become actions.
+export const LegacyCrmConnector = defineConnector({
+  name: 'legacy_crm', label: 'Legacy customer API', type: 'api',
+  provider: 'openapi',
+  providerConfig: {
+    spec: './legacy/openapi.json',
+    include: ['listCustomers', 'getCustomer', 'placeCreditHold'],
+  },
+  auth: { type: 'api-key', credentialRef: 'LEGACY_API_KEY', headerName: 'X-API-Key' },
+});
+
+// The local copy: only the scheduled pull writes it.
+export const Customer = ObjectSchema.create({
+  name: 'apidemo_customer', managedBy: 'synced', sharingModel: 'public_read',
+  fields: {
+    customer_no: Field.text({ required: true }), name: Field.text(),
+    credit_status: Field.text(), source_updated_at: Field.datetime(),
+  },
+});
+
+// Copy-in: one call to listCustomers per run, from the newest stored change.
+export const CustomersPull = defineMapping({
+  name: 'customers_pull', targetObject: 'apidemo_customer',
+  mode: 'upsert', upsertKey: ['customer_no'],
+  fieldMapping: [
+    { source: 'id', target: 'customer_no' },
+    { source: 'name', target: 'name' },
+    { source: 'credit_status', target: 'credit_status' },
+    { source: 'updated_at', target: 'source_updated_at' },
+  ],
+  connectorSource: {
+    connector: 'legacy_crm', action: 'listCustomers', recordsPath: 'body.data',
+    watermark: { field: 'updated_at', param: 'since' },
+  },
+});
+export const CustomersPullJob = defineJob({
+  name: 'customers_pull_job',
+  schedule: { type: 'interval', intervalMs: 30000 },
+  pull: { mapping: 'customers_pull' },
+});
+
+// Who may place a hold.
+export const CreditHoldCapability = defineCapability({ name: 'apidemo.credit_hold', scope: 'org' });
+export const CreditDesk = definePermissionSet({
+  name: 'apidemo_credit_desk',
+  objects: { apidemo_customer: { allowRead: true } },
+  systemPermissions: ['apidemo.credit_hold'],
+});
+export const CustomerViewer = definePermissionSet({
+  name: 'apidemo_customer_viewer',
+  objects: { apidemo_customer: { allowRead: true } },
+});
+
+// The write: the flow carries the gate as well as the button.
+export const PlaceCreditHoldFlow = defineFlow({
+  name: 'apidemo_place_credit_hold', type: 'autolaunched', status: 'active',
+  requiredPermissions: ['apidemo.credit_hold'],
+  variables: [
+    { name: 'reason', type: 'text', isInput: true },
+    { name: 'hold.body', type: 'json', isOutput: true },
+  ],
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'hold', type: 'connector_action',
+      connectorConfig: {
+        connectorId: 'legacy_crm', actionId: 'placeCreditHold',
+        input: {
+          path: { dialect: 'cel', source: '{ "id": record.customer_no }' },
+          body: { dialect: 'cel', source: '{ "reason": reason }' },
+        },
+      } },
+    { id: 'end', type: 'end' },
+  ],
+  edges: [{ id: 'e1', source: 'start', target: 'hold' }, { id: 'e2', source: 'hold', target: 'end' }],
+});
+export const PlaceCreditHoldAction = defineAction({
+  name: 'apidemo_place_hold', objectName: 'apidemo_customer',
+  type: 'flow', target: 'apidemo_place_credit_hold', recordIdParam: 'recordId',
+  requiredPermissions: ['apidemo.credit_hold'],
+  params: [{ name: 'reason', type: 'text', required: true }],
+});
+```
+
+La consulta tiene la misma forma: un flujo `apidemo_lookup_customer` con una `connector_action` que llama a `getCustomer` y una variable de salida `lookup.body` (se añadieron `lookup.status` y `lookup.ok` para la comprobación de estado de más abajo), detrás de una acción `apidemo_lookup` sin `requiredPermissions`. Las etiquetas se han recortado del listado. `objectstack validate` aprobó la pila. El servidor se ejecutó como `objectstack dev --fresh` con `LEGACY_API_KEY` en su entorno y `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`, ya que las tareas programadas vienen desactivadas. A Mia y Bob los creó el administrador inicial, y cada uno recibió un conjunto de permisos.
+
+### El conector, tal como lo lista la plataforma
+
+`GET /api/v1/automation/connectors`, recortado a la instancia:
+
+```json
+{ "name": "legacy_crm", "packageId": "com.example.apidemo", "origin": "declarative", "state": "ready",
+  "actions": [
+    { "key": "listCustomers", "inputSchema": { "properties": { "query": { "properties": {
+        "since": { "type": "string" }, "page": { "type": "integer" } } } } } },
+    { "key": "getCustomer", "inputSchema": { "properties": { "path": { "properties": { "id": { "type": "string" } } } } } },
+    { "key": "placeCreditHold", "inputSchema": { "properties": { "path": { "…": "…" },
+        "body": { "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } ] }
+```
+
+No hay acción `deleteCustomer` ni entrada `X-API-Key`. La clave se añade a cada petición a partir del `auth` resuelto, y el constructor del esquema de entrada omite la cabecera de autenticación incluso cuando un documento la declara como parámetro ([`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)). `include` [«has the same allowlist meaning … every other operation stays out»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L169-L172).
+
+### La copia: una página por ejecución
+
+Cada ejecución deja una fila `sys_sync_run`. Las cuatro primeras, de `GET /api/v1/data/sys_sync_run`:
+
+```text
+started_at                status     read created updated  watermark_from
+2026-12-04T02:41:49.032Z  completed  3    3       0        (none)
+2026-12-04T02:42:19.027Z  completed  3    2       1        2026-11-02T09:02:00.000Z
+2026-12-04T02:42:49.027Z  completed  2    0       2        2026-11-02T09:04:00.000Z
+2026-12-04T02:43:19.029Z  completed  1    0       1        2026-12-04T02:42:48.408Z
+```
+
+y el registro del sustituto para esas mismas llamadas:
+
+```text
+2026-12-04T02:41:49.082Z GET /customers key=ok
+2026-12-04T02:42:19.056Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
+2026-12-04T02:42:49.042Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
+2026-12-04T02:43:19.047Z GET /customers?since=2026-12-04T02%3A42%3A48.408Z key=ok
+```
+
+La primera ejecución no envió `since` (la copia estaba vacía) y recibió la primera página, 3 de 5. La segunda envió el `source_updated_at` más reciente que tenía; el filtro «igual o posterior» del proveedor devolvió de nuevo C-1003 junto con C-1004 y C-1005, de ahí 2 creados y 1 actualizado. El registro de ejecución lleva `"source_kind": "connector"`, `"source": "legacy_crm"`, `"trigger": "schedule"` y el `job_run_id` de la ejecución de tarea que lo impulsó. En un origen por conector, la posición se lee de la propia copia, así que `watermark_committed` queda vacío: las notas de sincronización dicen [«Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230).
+
+En 18.6.0 el parámetro `since` tiene que estar declarado en la operación: la primera entrada de 18.6.0 en el changelog del servicio dice que la extracción [«refuses with `code: 'VALIDATION_ERROR'` (status 400) before the action is called»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/services/service-automation/CHANGELOG.md#L14) ante una clave que la acción de lectura no declara, incluida la marca de agua.
+
+### La consulta de Mia, los rechazos de Bob, el bloqueo de Mia
+
+```text
+== 02:42:48.095 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"ok","updated_at":"2026-11-02T09:01:00.000Z"}},"flowLabel":"Look up in old system", …}}
+
+== 02:42:48.282 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Action 'apidemo_place_hold' on
+  'apidemo_customer' requires capability [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:42:48.332 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Starting this flow requires capability
+  [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:42:48.355 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 200 {"success":true,"data":{"success":true,"output":{"hold.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"hold","updated_at":"2026-12-04T02:42:48.408Z","hold_reason":"90 days overdue"}}, …}}
+
+== 02:42:48.419 Mia: GET /api/v1/data/apidemo_customer/:id
+{"customer_no":"C-1002","credit_status":"ok","source_updated_at":"2026-11-02T09:01:00.000Z", …}
+
+== 02:42:48.441 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
+HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (managedBy:'synced', ADR-0153) — direct
+  update via the data API is disabled. … change the source through a declared action instead, and the next pull
+  brings it home.","code":"PERMISSION_DENIED"}
+```
+
+El registro del sustituto en esa ventana: un `GET /customers/C-1002` a las 02:42:48.266 y un `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}` a las 02:42:48.408, y nada de Bob. La ejecución programada de las 02:42:49 leyó la nueva marca de tiempo de C-1002; leída a las 02:43:32, la copia decía `"credit_status":"hold","source_updated_at":"2026-12-04T02:42:48.408Z"`.
+
+La comprobación en la puerta de la acción es [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L481-L491); la lista propia del flujo se comprueba en cada puerta que lo inicia ([la fila `flow`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L674): si el flujo declara sus propios `requiredPermissions`, se rechaza (**403** `PERMISSION_DENIED`) a quien no tenga todas las capacidades que nombra, aunque la acción no declare ninguna).
+
+**Sin la comprobación propia del flujo.** En una ejecución anterior de la misma aplicación, antes de poner `requiredPermissions` en el flujo, el `POST /api/v1/automation/apidemo_place_credit_hold/trigger` de Bob con `recordId` y `objectName` inició el flujo: su resumen muestra el nodo `start` en `success` y el nodo `hold` en `failure`, con respuesta `400 FLOW_FAILED` y `Unknown variable: record`, porque esa puerta no le pasó el registro al flujo. El sustituto no recibió nada. Un flujo que tomara el número de cliente como entrada habría llamado al proveedor (deducido; no ejecutado).
+
+### Qué quedó registrado
+
+`sys_audit_log` tenía 52 filas tras la ventana. Las dos filas `action_invocation`, recortadas:
+
+```json
+{ "created_at": "2026-12-04T02:42:48.274Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
+  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_lookup\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+{ "created_at": "2026-12-04T02:42:48.411Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
+  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_place_hold\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+```
+
+El `user_id` es el de Mia. Ninguna fila menciona las dos llamadas rechazadas de Bob; las filas con su id son la configuración de su cuenta y sus inicios de sesión. El historial de ejecuciones del flujo, `GET /api/v1/automation/apidemo_place_credit_hold/runs`, contiene una ejecución:
+
+```json
+{ "status": "completed", "startedAt": "2026-12-04T02:42:48.398Z", "durationMs": 12,
+  "trigger": { "type": "manual", "userId": "4s9nHqp8…", "object": "apidemo_customer", "recordId": "9b67e0a8-…" },
+  "steps": [ { "nodeId": "start", "status": "success" },
+             { "nodeId": "hold", "nodeType": "connector_action", "status": "success", "metrics": { "unmeasuredEffect": true } } ],
+  "output": { "hold.body": { "id": "C-1002", "credit_status": "hold", "hold_reason": "90 days overdue", "…": "…" } } }
+```
+
+### Qué vio el sistema antiguo
+
+Con el registro de cabeceras activado en el sustituto, una consulta más de Mia:
+
+```text
+2026-12-04T02:44:28.226Z GET /customers/C-1002 key=ok
+2026-12-04T02:44:28.226Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
+```
+
+Ocho cabeceras; la única credencial es la clave compartida. La guía: las credenciales son [«environment-level: one value per reference for the whole environment»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L536-L537), resueltas desde una variable de entorno, el almacén cifrado de credenciales de conectores o una bóveda del host, [en ese orden](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L443-L456). El único tipo por organización es una autorización OAuth `authorization_code`, que [«needs an administrator to **connect** it, once per organization»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L675-L676).
+
+### Una clave rotada
+
+Reinicié el sustituto con otra clave y luego:
+
+```text
+== 02:44:40.699 Mia: lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"}}, …}}
+
+== 02:44:41.790 GET /api/v1/automation/connectors → legacy_crm
+{ "state": "degraded", "degradedReason": "connector 'legacy_crm' was refused by its upstream (HTTP 401) on a call:
+  credential 'LEGACY_API_KEY' is missing, wrong or not authorized (the upstream said: invalid api key). The instance
+  is retried with backoff." }
+
+== 02:44:41.826 Mia: lookup again
+HTTP 400 {"success":false,"error":{"code":"FLOW_FAILED","message":"Flow 'apidemo_lookup_customer' failed: Node
+  'lookup' failed: connector_action 'lookup': connector 'legacy_crm' is degraded — … Dispatch is unavailable until
+  that is resolved; the platform retries automatically."}}
+```
+
+Las ejecuciones programadas de las 02:44:49 y las 02:45:19 terminaron en `failed` con `failure_reason: "upstream_not_ok"` y `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"`. Reinicié el sustituto con la clave original a las 02:45:39; la llamada de la siguiente ejecución llevó `key=ok` a las 02:45:49, y a las 02:46:14 el conector figuraba como `"state": "ready"`. La guía describe ambas mitades: una instancia `rest` u `openapi` [«finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L519-L521), y una credencial de una variable de entorno [«is retried on the same 5s→5min backoff as an unreachable upstream»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L530-L533). Tras una caída más larga, la espera puede llegar a cinco minutos, según la guía. El registro del sustituto muestra la clave antigua en la consulta de las 02:44:40 y en los dos refrescos; solo la segunda consulta se detuvo dentro de la aplicación.
+
+**El estado de la respuesta.** La consulta de arriba solo exportaba `lookup.body`. En una ejecución posterior de la misma aplicación (servidor nuevo, mismo sustituto), declaré también `lookup.status` y `lookup.ok` como variables de salida y consulté una vez con la clave correcta y otra tras rotarla:
+
+```text
+== 03:08:12.820 lookup, key matches
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1001", …},
+  "lookup.status":200,"lookup.ok":true}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+
+== 03:08:23.177 lookup, vendor rotated its key
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"},
+  "lookup.status":401,"lookup.ok":false}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+```
+
+El paso informa `success` las dos veces; lo que las distingue son `lookup.ok` y `lookup.status`.
+
+### Publicado en 18.6.0
+
+- **Publicado:** el proveedor `openapi` con `include`, la autenticación `credentialRef` y el comportamiento de degradar y reintentar (la guía de conectores está marcada como [«Status: Shipped»](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L7)); las extracciones `connectorSource` impulsadas por un `job`, con estado [`live`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L47-L50) en el registro de vigencia, y cada ejecución [llama una vez a la acción de lectura y lee una respuesta](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/jobs.mdx#L285-L286).

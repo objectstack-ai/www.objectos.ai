@@ -1,0 +1,391 @@
+---
+title: "旧系统只有 API、没有数据库权限，怎么接入？"
+description: "用厂商自己的 OpenAPI 文件声明它的 API，定时把要读的数据复制进来，写入走一个带权限检查的动作。在 ObjectStack 18.6.0 上实测。"
+author: ObjectStack Team
+date: 2026-12-14
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 连接器
+  - OpenAPI
+  - 外部数据
+---
+
+**通过它的 API 接入，并把厂商自己对这套 API 的描述文件当作契约。人要读的数据按计划复制进你的应用；每一次修改，都通过一个具名的动作送回去，而这个动作只有该做的人才能执行。** 代价是：旧系统只看到一把共用的密钥，永远看不到具体的人。谁可以操作、谁操作过，必须由你的应用来决定和记录。在我的测试里，被拒绝的请求从未到达旧系统，被允许的请求留下了点名到人的记录。先确认一个缺口：每次定时复制只读取厂商返回的一页。
+
+*在 ObjectStack 18.6.0（2026-12-04 的当前版本）上实测：一个新建的应用，对接一个本地的旧系统 API 替身。全部记录见最后一节「证据」。*
+
+这是[对接现有系统](/zh-Hans/connect-existing-systems/)系列的第三篇。第一篇[实时读取数据库](/zh-Hans/blog/ai-business-layer-over-an-existing-database/)；第二篇[把数据复制进来，并通过动作写回](/zh-Hans/blog/should-you-federate-external-data-or-copy-it-in/)。两篇都假设你能连到数据库。很多厂商不给。你拿到的是一套 API、一把密钥和一个调用频率上限，仅此而已。
+
+## 只有 API 时，你还剩下什么
+
+没有数据库权限，三条路就少了一条。**直接实时读表**（联邦查询）需要数据库连接，而厂商的 REST API 不是数据库连接。剩下的是：
+
+- **通过 API 复制进来。** 一个定时任务调用厂商的「列表」接口，把结果写进本地的只读表。人、报表和 AI agent 像读其他表一样读它。
+- **通过 API 对它操作。** 一个按钮调用厂商的某个操作，比如「把这个客户设为信用冻结」，除非你要求，否则不保存返回结果。
+- **实时查一条记录。** 和动作是同一个机制，只是用来读：直接从厂商那里取回某人正在看的那一条。
+
+在 ObjectStack 里，这三件事都通过一个声明完成，叫**连接器**：厂商的 API，用它自己的 OpenAPI 文件描述（REST API 的标准机器可读描述），再加一份允许应用调用的操作清单。清单里的每个操作都变成一个流程可以按名字调用的动作。打开 API 的密钥在声明里只写名字，由管理员保存，从不写进声明。
+
+这引出了最先要弄明白的一点。我把它叫作「**一把钥匙问题**」：你的应用对旧系统的每一次调用，带的都是同一把服务密钥。这不是 ObjectStack 特有的。用一个服务账号登录的脚本或集成平台也一样。在我的测试里，一次实时查询到达旧系统时带了 8 个请求头，没有一个说明是谁在查。厂商自己的权限和日志对它的用户了解多少都没用，它们永远看不到你的用户。所以「谁可以做」和「谁做了」都必须在你这一侧、在调用发出之前回答。
+
+## 我对一套厂商 API 做的八件事
+
+旧系统是一个 45 行的 Node.js 替身服务，不是真实厂商：五个客户；一个列表接口，每次返回三个，按修改时间从旧到新，并能按「某时间之后有改动」过滤；每个客户一个接口；一个「信用冻结」操作；一个删除操作。它要求 API 密钥，并记录收到的每个请求。两名成员：**Mia** 在信用组，持有信用冻结权限；**Bob** 可以读客户，但不能冻结。副本每 30 秒刷新一次。时间均为 2026-12-04 的 UTC。
+
+| 我做了什么 | 系统怎么回答 | 对你意味着什么 |
+|:--|:--|:--|
+| 用厂商的 OpenAPI 文件声明它的 API，只列出 4 个操作中的 3 个 | 连接器就绪，带 3 个动作；删除操作不在其中，API 密钥也不是任何流程可以设置的输入 | 流程或 agent 只能调用你列出的操作，也从不经手密钥 |
+| 让定时复制跑一次 | 读到 5 个客户中的 3 个：厂商每页返回 3 个，每次运行只读一次返回 | 一次刷新只读一页。依赖副本之前先考虑这一点 |
+| 30 秒后再跑一次 | 它请求自己已有的最新改动之后的数据，读 3 条，新建 2 条，更新 1 条。5 个都复制进来了 | 它一页一页赶上了，因为这个厂商按从旧到新列出改动，并能按日期过滤。如果列表是从新到旧，就会跳过数据，同步说明里有这个警告（未测试）。如果共用同一个修改时间的记录多于一页，比如批量更新之后，只读一页的复制会在那里卡住或跳过（从起点的选取方式推断，未测试） |
+| Mia 实时查询客户 C-1002 | 允许；旧系统的回答返回了，旧系统记录了一个带共用密钥的请求 | 实时读取适合有人此刻需要的那一条 |
+| Bob 对 C-1002 执行「设为信用冻结」，然后像任何已登录成员都可以做的那样，通过 API 直接启动背后的流程 | 两次都被拒绝，并点明他缺少的权限。旧系统什么也没收到 | 权限检查发生在你的应用里，在调用发出之前 |
+| Mia 以「逾期 90 天」为理由执行「设为信用冻结」 | 允许；旧系统记录了一次带她理由的调用。本地副本仍显示「ok」，直到下一次刷新写入「hold」；直接修改副本的尝试被拒绝 | 修改送到了记录系统。副本不接受直接修改；[第二篇](/zh-Hans/blog/should-you-federate-external-data-or-copy-it-in/)用有编辑权限的成员和管理员测过这一点，这里 Mia 只有读权限 |
+| 查看留下了哪些记录 | Mia 的两次调用：各有一条审计记录，写明她本人、动作、记录和结果，另有一条保存了旧系统回复的运行记录。每次刷新：一条带计数的运行记录。Bob 的两次被拒：审计日志和流程运行历史里都没有记录 | 你能证明谁做了操作。你无法从这些记录证明谁尝试过并被拒绝 |
+| 在厂商一侧更换密钥，模拟一次轮换 | 下一次查询把厂商的「密钥无效」错误当作普通回答拿了回来。此后连接器被标记为降级，附上厂商的消息，一秒后的查询在应用内被拒绝。接下来两次刷新都再次发送了旧密钥，失败并说明原因。密钥重新匹配后 35 秒内它自行恢复 | 连接器被标记之前，有一次调用会把厂商的错误当作回答。我只在密钥被拒的情况下测了这一点。不能把错误当数据处理的流程必须检查回答；在你替换密钥之前，应用会一直尝试旧密钥 |
+
+运行中的三个细节。第二次拒绝并不是自动的：在我把权限加到流程本身之前，Bob 直接启动流程是能跑起来的，只是因为缺少它需要的记录才停下。先把权限放在流程上：动作指南说按钮会[继承它](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L488-L490)（"The action inherits the flow's list; when both declare one, the caller needs both"）；我的运行两处都有。按钮上也保留，这样没有权限的人看不到这个按钮。
+
+「错误当回答」那一行意味着，一次查询可能以厂商的错误消息作为结果「成功」。我是在密钥被拒、读操作的情况下测到的。步骤本身报告成功，所以失败分支接不住它：流程在使用回答之前，必须检查厂商回答的状态，对一个名为 `lookup` 的步骤，就是它传出的 `lookup.status` 和 `lookup.ok`。我没有测试厂商拒绝一次写入时会记录什么。[跨系统连接器的失败处理](/zh-Hans/blog/automation-cross-system-flows/)讲的是那些确实会让步骤停下的失败。
+
+另外，这次测试里的查询没有自己的权限，所以 Bob 也能执行。实时查询返回的是厂商返回的一切；如果回答里的内容多于副本显示的，就像对待写入一样给它加权限。
+
+## 什么时候该向厂商要别的东西
+
+你拿到的 API 决定了能做什么。动手之前，先问厂商这些问题，回答是否定的地方，就要更好的方案。
+
+1. **列表接口能否只返回某个时间之后的改动，并按从旧到新排序？** 如果不能，定时复制要么每次重读全部，要么在从新到旧的列表上越过它从未读过的数据（同步说明有此警告，我没有测试）。请厂商提供「某时间之后更新」的过滤或变更流。
+2. **列表接口怎么分页，一页最大多少？** 在 18.6.0 上，定时复制每次运行读一页。请厂商提供一个能覆盖两次运行之间改动量、也能覆盖厂商一次打上同一修改时间的最大批量的页大小，或者一个批量导出接口。首次加载是每页一次运行。
+3. **删除怎么体现？** 在 18.6.0 上，厂商那边删除的记录会留在你的副本中（来自规范的台账；我在这次测试中没有删除记录）。请厂商提供「已删除」标记或删除记录接口，至少让你能看到它们。
+4. **能否按用途各给一把密钥，只开放你需要的操作？** 你的应用限制了它调用什么；在厂商那边受限的密钥，限制的是密钥泄露后能做什么。如果你的应用从不删除，就要一把不能删除的密钥。
+5. **同一把密钥反复登录失败后会怎样？** 轮换之后，应用一直在发送旧密钥：这里 40 秒内发了三次。问厂商是否会在反复失败后锁定密钥或账号。
+6. **你的审计人员是否接受用你应用里的记录作为「谁操作了」的记录？** 厂商日志里每一次调用都显示同一个服务账号。如果审计人员需要在厂商自己的日志里看到具体的人，问厂商能否改用按用户登录。ObjectStack 可以连接一个 OAuth 授权（由厂商管理员批准一次的登录授权），但它是每个组织一次，而不是每个人一次。
+
+如果厂商提供只读副本或数据库导出，就用它：那时本系列前两篇就适用了，你可以直接实时读取或复制进来。
+
+## 集成平台或脚本的理由
+
+**集成平台**（iPaaS，比如专门用来连接各种 SaaS 产品的那类服务）在这里是很强的选择，在几个方面更强。它带着几百个现成连接器，你可能根本不用写 OpenAPI 清单。它为它支持的每个厂商处理分页、重试、限流和删除检测。它有运维团队可以盯着看的监控界面，而且常常已经通过了你们安全团队的审批。如果任务是在两个 SaaS 产品之间搬数据，而两者都不是你的应用，它就是正确的工具。
+
+**自定义集成脚本**，也就是你的团队基于厂商 SDK 写的定时任务，是能用的最简单方案。它可以处理任何分页方式，做任何转换，在任何地方运行。对一次性迁移，它胜过所有平台。
+
+两者通常都留给你的，正是本文讨论的部分：**你的应用里谁可以触发调用，以及他触发过的记录**。iPaaS 通常用自己的服务账号和自己的日志运行，与你应用的权限分开；脚本则拥有它所在服务器持有的一切权限。对你考虑的任何集成平台，都值得问一个问题：每个人能否把自己的账号连接到厂商，让厂商的日志显示是谁操作的？如果你选的平台可以、厂商也支持、而你的审计人员需要这一点，那么就这个需求而言，那个平台是更好的工具：ObjectStack 做不到。
+
+ObjectStack 的立场是：调用属于应用的权限模型之内，所以能看某个客户的人、能冻结它的人，由管理其他一切的同一套规则检查。通过 MCP（AI agent 调用工具所用的协议）调用同一个动作的 AI agent 也经过同样的检查：动作指南说 MCP 工具["runs this same sequence"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L813-L814)（这里我没有运行 agent）。如果这个决定不该放在你应用的权限里，就用 iPaaS。
+
+## ObjectStack 解决不了什么
+
+- **它不会跟着厂商翻页。** 无论厂商怎么分页，每次定时运行只读一个回答。翻页正在开发中，见下文。
+- **它看不到源头的删除**，通过连接器复制时也是如此。被删除的客户会留在副本中：台账说目前没有任何东西读取删除相关的设置。我在这次测试中没有删除记录。
+- **它无法把具体的人交给厂商。** 每次调用都带着那一把钥匙。厂商自己的权限和日志看到的是一个服务账号。
+- **它不在审计日志里记录被拒绝的调用。** 通过动作被允许的调用会写一行；在执行之前就被拒绝的调用一行也不写（[运行时自己的注释](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/runtime/src/action-execution.ts#L5063-L5064)："Every call that cleared the gates writes one `action_invocation` row"）。被拒绝的调用者拿到了回答，你的记录里却没有。被允许的直接启动流程是否会写审计记录，我没有测试。
+- **它不对自己发出的调用限流。** 没有出站限流；设计说明要求[在 "at the connector provider or upstream gateway" 限流](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153)。在严格的厂商限额下设置过密的计划，需要你自己算好；厂商在反复失败后锁定密钥，也是你要考虑的问题（第 5 个问题）。
+- **它不转换旧的 API 描述。** OpenAPI 文件必须是第 3 版。[连接器指南](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L186-L189)说，更早的 Swagger 2.0 文件在启动时会被拒绝，必须先离线转换（这里没有运行）。
+- **它不判断一个回答是不是错误。** 在我的测试里，厂商对密钥的拒绝是作为数据返回的；其他错误我没有测试。检查回答的状态是流程的责任。
+
+## 开发中
+
+以下内容已在 18.6.0 的规范里设计并部分声明，但 18.6.0 中没有任何东西据此行动。除了注明的那一条警告，本节内容都没有运行过。
+
+- **跟着厂商翻页。** 连接器复制将声明厂商的分页方式（页码、偏移量或游标），在一次运行中读完所有页，并在最后一页之后一次性提交读取位置。
+- **标记已删除的记录。** 复制将标记厂商不再返回的记录，或读取厂商自己的「已删除」字段，而不是把它当作仍然有效的记录保留。
+
+<details>
+<summary>这些记录在哪里</summary>
+
+- 18.6.0 规范的生效台账把[分页块列为 `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L97-L102)："READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call"，并把 [`deletePolicy` 和 `deletedField` 列为 `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L121-L133)。
+- 18.6.0 的同步说明：["One response per pull. The connector's paging is not followed"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L231-L235)。
+- 我运行过的那一项检查：在副本上声明 `paging: { style: 'page', param: 'page' }`，`objectstack validate` 通过，并给出警告 "sets `connectorSource.paging` but this mapping property is planned — declared, and a consumer is being built against it (not read YET)."
+
+</details>
+
+## agent 写的版本要检查什么
+
+agent 写出来的版本是五六个小声明。检查五点：
+
+1. **连接器的允许清单。** 清单里的每个操作，流程或 agent 都能调用。应用不需要的破坏性操作应该不在里面。
+2. **密钥是引用，不是值。** 声明里写的是凭据的名字（`credentialRef`）；直接写入的密钥在校验时就会被拒绝。
+3. **权限在流程上。** 动作背后的流程带着这项能力，所以每个能启动它的入口都会检查；动作上也带着，这样没有权限的人看不到按钮。返回内容多于副本的实时查询同样需要权限。
+4. **检查了回答的状态。** 调用厂商的步骤即使被厂商拒绝也报告成功；使用回答的地方应先检查该步骤的 `ok` 或 `status`。
+5. **厂商的列表顺序和页大小**，对照你的刷新间隔。把第一条运行记录的读取行数和厂商的总数比较，并确认副本的「某时间之后有改动」参数已在 OpenAPI 文件里声明：在 18.6.0 上，复制不会发送操作没有声明的参数。
+
+## 交给你的 agent
+
+把连接器指南（`objectstack.ai/docs/automation/connectors`，`openapi` provider 和「Authentication」）和任务指南的「Pulling a mapping」交给你的编码 agent，再给它一句话规则：把厂商声明为一个带 `include` 允许清单和 `auth.credentialRef` 的 `provider: 'openapi'` 连接器；通过带 `connectorSource` 的 `mapping` 和一个 `job` 把读取复制进来；写入走一个 `type: 'flow'` 动作，其流程调用 `connector_action`，`requiredPermissions` 放在流程上（动作上也放，用来隐藏按钮），并在使用 `<node>.body` 之前检查 `<node>.ok`。[为 ObjectStack 配置编码 agent 的指南](/en/blog/how-to-point-your-agent-at-objectstack/)介绍了承载这条规则的规则文件和 MCP 端点。
+
+{/* the-proof */}
+## 证据
+
+以下全部在 2026-12-04 对 `@objectstack/cli` 18.6.0 运行：
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ latest: '18.6.0', next: '19.0.0-next.4' }
+```
+
+应用是全新的 `npm create objectstack@latest apidemo` 脚手架（所有 `@objectstack/*` 依赖都是 `18.6.0`），它默认在 `plugins:` 里列出 `rest`、`openapi` 和 `mcp` 三个连接器执行器。文档引用指向发布标签 `@objectstack/cli@18.6.0`，提交 [`958ee03`](https://github.com/objectstack-ai/objectstack/commit/958ee03594968c651db1bc40ecb05bfe72f94b2d)。
+
+### 旧系统替身
+
+一个监听 4010 端口、数据在内存里的 Node.js `http` 服务：五个客户 `C-1001` 到 `C-1005`，每个都是 `credit_status: 'ok'`，`updated_at` 从 2026-11-02 09:00 UTC 起每个相隔一分钟。除非 `X-API-Key` 请求头匹配，否则返回 `401`；它记录每个请求，提供四个操作，由下面这个 OpenAPI 3.0 文件描述（有删节）：
+
+```json
+{
+  "openapi": "3.0.3",
+  "servers": [{ "url": "http://127.0.0.1:4010" }],
+  "components": { "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" } } },
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/customers": { "get": { "operationId": "listCustomers",
+      "parameters": [{ "name": "since", "in": "query" }, { "name": "page", "in": "query" }] } },
+    "/customers/{id}": {
+      "get": { "operationId": "getCustomer" },
+      "delete": { "operationId": "deleteCustomer" } },
+    "/customers/{id}/credit-hold": { "post": { "operationId": "placeCreditHold",
+      "requestBody": { "required": true, "content": { "application/json": { "schema": {
+        "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } } }
+  }
+}
+```
+
+`GET /customers` 返回 `{ data, total, next_page }`：最多 3 个客户，`updated_at` 最旧的在前；给了 `since` 时只返回不早于它的。
+
+### 声明
+
+```ts
+// The vendor's API. Three of its four operations become actions.
+export const LegacyCrmConnector = defineConnector({
+  name: 'legacy_crm', label: 'Legacy customer API', type: 'api',
+  provider: 'openapi',
+  providerConfig: {
+    spec: './legacy/openapi.json',
+    include: ['listCustomers', 'getCustomer', 'placeCreditHold'],
+  },
+  auth: { type: 'api-key', credentialRef: 'LEGACY_API_KEY', headerName: 'X-API-Key' },
+});
+
+// The local copy: only the scheduled pull writes it.
+export const Customer = ObjectSchema.create({
+  name: 'apidemo_customer', managedBy: 'synced', sharingModel: 'public_read',
+  fields: {
+    customer_no: Field.text({ required: true }), name: Field.text(),
+    credit_status: Field.text(), source_updated_at: Field.datetime(),
+  },
+});
+
+// Copy-in: one call to listCustomers per run, from the newest stored change.
+export const CustomersPull = defineMapping({
+  name: 'customers_pull', targetObject: 'apidemo_customer',
+  mode: 'upsert', upsertKey: ['customer_no'],
+  fieldMapping: [
+    { source: 'id', target: 'customer_no' },
+    { source: 'name', target: 'name' },
+    { source: 'credit_status', target: 'credit_status' },
+    { source: 'updated_at', target: 'source_updated_at' },
+  ],
+  connectorSource: {
+    connector: 'legacy_crm', action: 'listCustomers', recordsPath: 'body.data',
+    watermark: { field: 'updated_at', param: 'since' },
+  },
+});
+export const CustomersPullJob = defineJob({
+  name: 'customers_pull_job',
+  schedule: { type: 'interval', intervalMs: 30000 },
+  pull: { mapping: 'customers_pull' },
+});
+
+// Who may place a hold.
+export const CreditHoldCapability = defineCapability({ name: 'apidemo.credit_hold', scope: 'org' });
+export const CreditDesk = definePermissionSet({
+  name: 'apidemo_credit_desk',
+  objects: { apidemo_customer: { allowRead: true } },
+  systemPermissions: ['apidemo.credit_hold'],
+});
+export const CustomerViewer = definePermissionSet({
+  name: 'apidemo_customer_viewer',
+  objects: { apidemo_customer: { allowRead: true } },
+});
+
+// The write: the flow carries the gate as well as the button.
+export const PlaceCreditHoldFlow = defineFlow({
+  name: 'apidemo_place_credit_hold', type: 'autolaunched', status: 'active',
+  requiredPermissions: ['apidemo.credit_hold'],
+  variables: [
+    { name: 'reason', type: 'text', isInput: true },
+    { name: 'hold.body', type: 'json', isOutput: true },
+  ],
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'hold', type: 'connector_action',
+      connectorConfig: {
+        connectorId: 'legacy_crm', actionId: 'placeCreditHold',
+        input: {
+          path: { dialect: 'cel', source: '{ "id": record.customer_no }' },
+          body: { dialect: 'cel', source: '{ "reason": reason }' },
+        },
+      } },
+    { id: 'end', type: 'end' },
+  ],
+  edges: [{ id: 'e1', source: 'start', target: 'hold' }, { id: 'e2', source: 'hold', target: 'end' }],
+});
+export const PlaceCreditHoldAction = defineAction({
+  name: 'apidemo_place_hold', objectName: 'apidemo_customer',
+  type: 'flow', target: 'apidemo_place_credit_hold', recordIdParam: 'recordId',
+  requiredPermissions: ['apidemo.credit_hold'],
+  params: [{ name: 'reason', type: 'text', required: true }],
+});
+```
+
+查询的结构相同：一个流程 `apidemo_lookup_customer`，含一个调用 `getCustomer` 的 `connector_action` 和输出变量 `lookup.body`（为下面的状态检查又加了 `lookup.status` 和 `lookup.ok`），挂在一个没有 `requiredPermissions` 的动作 `apidemo_lookup` 后面。上面的清单省略了标签。`objectstack validate` 校验通过。服务以 `objectstack dev --fresh` 运行，环境里设置了 `LEGACY_API_KEY` 和 `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`，因为定时任务默认关闭。Mia 和 Bob 由预置的管理员创建，各授予一个权限集。
+
+### 平台列出的连接器
+
+`GET /api/v1/automation/connectors`，只保留这个实例：
+
+```json
+{ "name": "legacy_crm", "packageId": "com.example.apidemo", "origin": "declarative", "state": "ready",
+  "actions": [
+    { "key": "listCustomers", "inputSchema": { "properties": { "query": { "properties": {
+        "since": { "type": "string" }, "page": { "type": "integer" } } } } } },
+    { "key": "getCustomer", "inputSchema": { "properties": { "path": { "properties": { "id": { "type": "string" } } } } } },
+    { "key": "placeCreditHold", "inputSchema": { "properties": { "path": { "…": "…" },
+        "body": { "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } ] }
+```
+
+没有 `deleteCustomer` 动作，也没有 `X-API-Key` 输入。密钥由解析后的 `auth` 加到每个请求上，而输入结构的构建会跳过认证请求头，即使文档把它声明成了参数（[`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)）。`include` ["has the same allowlist meaning … every other operation stays out"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L169-L172)。
+
+### 副本：每次运行一页
+
+每次运行留下一行 `sys_sync_run`。前四次，取自 `GET /api/v1/data/sys_sync_run`：
+
+```text
+started_at                status     read created updated  watermark_from
+2026-12-04T02:41:49.032Z  completed  3    3       0        (none)
+2026-12-04T02:42:19.027Z  completed  3    2       1        2026-11-02T09:02:00.000Z
+2026-12-04T02:42:49.027Z  completed  2    0       2        2026-11-02T09:04:00.000Z
+2026-12-04T02:43:19.029Z  completed  1    0       1        2026-12-04T02:42:48.408Z
+```
+
+替身对同样这些调用的日志：
+
+```text
+2026-12-04T02:41:49.082Z GET /customers key=ok
+2026-12-04T02:42:19.056Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
+2026-12-04T02:42:49.042Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
+2026-12-04T02:43:19.047Z GET /customers?since=2026-12-04T02%3A42%3A48.408Z key=ok
+```
+
+第一次运行没有发送 `since`（副本是空的），拿到第一页，5 个中的 3 个。第二次发送了它已有的最新 `source_updated_at`；厂商「不早于」的过滤又返回了 C-1003，加上 C-1004 和 C-1005，所以新建 2 条、更新 1 条。运行记录带有 `"source_kind": "connector"`、`"source": "legacy_crm"`、`"trigger": "schedule"`，以及驱动它的那次任务运行的 `job_run_id`。对连接器来源，读取位置从副本本身读出，所以 `watermark_committed` 保持为空：同步说明写道 ["Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230)。
+
+在 18.6.0 上，`since` 参数必须在操作上声明：服务变更日志里 18.6.0 的第一条说，对读取动作没有声明的键（包括水位参数），拉取会 ["refuses with `code: 'VALIDATION_ERROR'` (status 400) before the action is called"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/services/service-automation/CHANGELOG.md#L14)。
+
+### Mia 的查询、Bob 的被拒、Mia 的冻结
+
+```text
+== 02:42:48.095 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"ok","updated_at":"2026-11-02T09:01:00.000Z"}},"flowLabel":"Look up in old system", …}}
+
+== 02:42:48.282 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Action 'apidemo_place_hold' on
+  'apidemo_customer' requires capability [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:42:48.332 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Starting this flow requires capability
+  [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:42:48.355 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 200 {"success":true,"data":{"success":true,"output":{"hold.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"hold","updated_at":"2026-12-04T02:42:48.408Z","hold_reason":"90 days overdue"}}, …}}
+
+== 02:42:48.419 Mia: GET /api/v1/data/apidemo_customer/:id
+{"customer_no":"C-1002","credit_status":"ok","source_updated_at":"2026-11-02T09:01:00.000Z", …}
+
+== 02:42:48.441 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
+HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (managedBy:'synced', ADR-0153) — direct
+  update via the data API is disabled. … change the source through a declared action instead, and the next pull
+  brings it home.","code":"PERMISSION_DENIED"}
+```
+
+替身在这段时间的日志：02:42:48.266 一次 `GET /customers/C-1002`，02:42:48.408 一次 `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}`，没有来自 Bob 的任何请求。02:42:49 的定时运行读到了 C-1002 的新时间戳；02:43:32 读取时，副本显示 `"credit_status":"hold","source_updated_at":"2026-12-04T02:42:48.408Z"`。
+
+动作入口的权限检查是 [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L481-L491)；流程自己的清单在每个启动它的入口都会检查（[`flow` 那一行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L674)：流程自己声明了 `requiredPermissions` 时，不具备其中全部能力的调用者会被拒绝（**403** `PERMISSION_DENIED`），即使动作本身没有声明）。
+
+**流程本身没有权限时。** 在同一个应用较早的一次运行里，流程上还没有 `requiredPermissions`，Bob 带着 `recordId` 和 `objectName` 调用 `POST /api/v1/automation/apidemo_place_credit_hold/trigger`，流程被启动了：它的摘要显示 `start` 节点 `success`、`hold` 节点 `failure`，返回 `400 FLOW_FAILED` 和 `Unknown variable: record`，因为那个入口没有把记录交给流程。替身什么也没收到。如果流程改为把客户编号作为输入，就会调用厂商（推断，未运行）。
+
+### 留下了什么记录
+
+这段时间之后，`sys_audit_log` 共有 52 行。两条 `action_invocation`，有删节：
+
+```json
+{ "created_at": "2026-12-04T02:42:48.274Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
+  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_lookup\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+{ "created_at": "2026-12-04T02:42:48.411Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
+  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_place_hold\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+```
+
+`user_id` 是 Mia。没有一行提到 Bob 的两次被拒调用；提到他 id 的行都是他账号的创建和登录。流程的运行历史 `GET /api/v1/automation/apidemo_place_credit_hold/runs` 里有一次运行：
+
+```json
+{ "status": "completed", "startedAt": "2026-12-04T02:42:48.398Z", "durationMs": 12,
+  "trigger": { "type": "manual", "userId": "4s9nHqp8…", "object": "apidemo_customer", "recordId": "9b67e0a8-…" },
+  "steps": [ { "nodeId": "start", "status": "success" },
+             { "nodeId": "hold", "nodeType": "connector_action", "status": "success", "metrics": { "unmeasuredEffect": true } } ],
+  "output": { "hold.body": { "id": "C-1002", "credit_status": "hold", "hold_reason": "90 days overdue", "…": "…" } } }
+```
+
+### 旧系统看到了什么
+
+在替身里打开请求头日志后，Mia 又查询了一次：
+
+```text
+2026-12-04T02:44:28.226Z GET /customers/C-1002 key=ok
+2026-12-04T02:44:28.226Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
+```
+
+八个请求头；唯一的凭据就是那把共用密钥。指南说凭据是 ["environment-level: one value per reference for the whole environment"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L536-L537)，依次从环境变量、加密的连接器凭据库或宿主的密钥库解析（[按这个顺序](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L443-L456)）。唯一按组织区分的是 OAuth `authorization_code` 授权，它 ["needs an administrator to **connect** it, once per organization"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L675-L676)。
+
+### 轮换后的密钥
+
+我用另一把密钥重启替身，然后：
+
+```text
+== 02:44:40.699 Mia: lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"}}, …}}
+
+== 02:44:41.790 GET /api/v1/automation/connectors → legacy_crm
+{ "state": "degraded", "degradedReason": "connector 'legacy_crm' was refused by its upstream (HTTP 401) on a call:
+  credential 'LEGACY_API_KEY' is missing, wrong or not authorized (the upstream said: invalid api key). The instance
+  is retried with backoff." }
+
+== 02:44:41.826 Mia: lookup again
+HTTP 400 {"success":false,"error":{"code":"FLOW_FAILED","message":"Flow 'apidemo_lookup_customer' failed: Node
+  'lookup' failed: connector_action 'lookup': connector 'legacy_crm' is degraded — … Dispatch is unavailable until
+  that is resolved; the platform retries automatically."}}
+```
+
+02:44:49 和 02:45:19 的定时运行以 `failed` 结束，`failure_reason: "upstream_not_ok"`，消息为 `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"`。我在 02:45:39 用原来的密钥重启替身；下一次运行的调用在 02:45:49 带着 `key=ok`，02:46:14 时连接器列为 `"state": "ready"`。指南描述了这两半：`rest` 或 `openapi` 实例 ["finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L519-L521)，来自环境变量的凭据 ["is retried on the same 5s→5min backoff as an unreachable upstream"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L530-L533)。指南说，中断时间更长时，等待可能长达五分钟。替身日志显示，02:44:40 的查询和两次刷新都带着旧密钥；只有第二次查询在应用内被拦下。
+
+**回答的状态。** 上面的查询只导出了 `lookup.body`。在同一个应用后来的一次运行里（新启动的服务，同一个替身），我把 `lookup.status` 和 `lookup.ok` 也声明为输出变量，在密钥匹配时和轮换之后各查询一次：
+
+```text
+== 03:08:12.820 lookup, key matches
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1001", …},
+  "lookup.status":200,"lookup.ok":true}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+
+== 03:08:23.177 lookup, vendor rotated its key
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"},
+  "lookup.status":401,"lookup.ok":false}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+```
+
+两次步骤都报告 `success`；区分它们的是 `lookup.ok` 和 `lookup.status`。
+
+### 18.6.0 已发布的部分
+
+- **已发布**：带 `include` 的 `openapi` provider、`credentialRef` 认证以及降级并重试的行为（连接器指南标为 ["Status: Shipped"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L7)）；由 `job` 驱动的 `connectorSource` 拉取，台账状态为 [`live`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L47-L50)，每次运行[调用一次读取动作、读取一个回答](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/jobs.mdx#L285-L286)。
