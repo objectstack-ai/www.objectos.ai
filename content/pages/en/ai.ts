@@ -136,7 +136,7 @@ const page = {
           },
           {
             title: 'Same runtime, governance by edition',
-            body: 'On the open-source runtime, MCP tool calls run inside the caller’s permissions. ObjectOS adds in-app AI by edition: a taste on Free, in-app AI Build and Ask on Team, and on Enterprise the same AI as a preview plus AI governance — per-call audit of the in-app AI’s tool calls, guardrails, permission scoping.',
+            body: 'On the open-source runtime, MCP tool calls run inside the caller’s permissions. ObjectOS adds in-app AI by edition: Ask on Free, Ask plus in-app AI Build for admins on Team, and on Enterprise in-app AI Ask as a preview plus AI governance — per-call audit of the in-app AI’s tool calls, guardrails, permission scoping.',
           },
         ],
       },
@@ -145,9 +145,9 @@ const page = {
       columns: ['Edition', 'How AI builds', 'How AI answers'],
       rows: [
         ['ObjectOS Community (open source)', 'Your coding agent edits metadata source files; review as git diffs', 'Any MCP client queries governed objects with your own model'],
-        ['ObjectOS Cloud Free', 'A taste of in-app AI Build', 'A taste of in-app AI Ask'],
-        ['ObjectOS Cloud Team', 'In-app AI Build drafts changes; a change to a live app that holds records waits as a draft for a person to publish', 'In-app AI Ask answers with a source line and proposes record changes the user confirms'],
-        ['ObjectOS Enterprise (one edition, a private deployment)', 'Same, as a preview, plus AI governance: per-call audit of the in-app AI’s tool calls, guardrails, permission scoping; on your own infrastructure with bring-your-own-model', 'Same, as a preview, with Ask’s tool calls audited and guardrailed, plus local models'],
+        ['ObjectOS Cloud Free', 'No in-app AI Build: paid plans only', 'In-app AI Ask, about 30 questions a week for the whole organization'],
+        ['ObjectOS Cloud Team', 'Admins build in the AI assistant; it saves drafts only, and a person publishes them', 'In-app AI Ask answers with a source line and proposes record changes the user confirms'],
+        ['ObjectOS Enterprise (one edition, a private deployment)', 'No in-app AI Build: your coding agent edits metadata source, as on Community; AI governance covers the in-app AI’s tool calls with per-call audit, guardrails and permission scoping, on your own infrastructure with bring-your-own-model', 'Same, as a preview, with Ask’s tool calls audited and guardrailed, plus local models'],
       ],
     },
     faqs: [
