@@ -136,7 +136,7 @@ const page = {
           },
           {
             title: '同一运行时，治理按版本',
-            body: '在开源运行时上，MCP 工具调用在调用者权限内执行。ObjectOS 按版本提供产品内 AI：Free（免费方案）可试用，Team（团队方案）提供产品内 AI Build 与 Ask；ObjectOS 企业版提供同样的 AI（预览版），另加 AI 治理——界面内 AI 每次工具调用的审计、护栏、权限限定。',
+            body: '在开源运行时上，MCP 工具调用在调用者权限内执行。ObjectOS 按版本提供产品内 AI：Free（免费方案）提供 Ask，Team（团队方案）提供 Ask，管理员还可用产品内 AI Build；ObjectOS 企业版提供产品内 AI Ask（预览版），另加 AI 治理——界面内 AI 每次工具调用的审计、护栏、权限限定。',
           },
         ],
       },
@@ -145,9 +145,9 @@ const page = {
       columns: ['版本', 'AI 如何构建', 'AI 如何回答'],
       rows: [
         ['ObjectOS Community（开源）', '编码 Agent 编辑元数据源码文件，以 git diff 审阅', '任意 MCP 客户端用你自己的模型查询受治理对象'],
-        ['ObjectOS Cloud Free', '产品内 AI Build 试用', '产品内 AI Ask 试用'],
-        ['ObjectOS Cloud Team', '产品内 AI Build 起草变更；对已上线且已有记录的应用所做的变更存为草稿，由人来发布', '产品内 AI Ask 回答时标明来源，并提出由用户确认的记录修改'],
-        ['ObjectOS 企业版（单一版本，私有部署）', '同上（预览版），另加 AI 治理：界面内 AI 每次工具调用的审计、护栏、权限限定；部署在你自己的基础设施上，另支持自带模型', '同上（预览版），Ask 的工具调用受审计与护栏约束，另支持本地模型'],
+        ['ObjectOS Cloud Free', '不含产品内 AI Build：仅付费方案', '产品内 AI Ask，整个组织每周约 30 次'],
+        ['ObjectOS Cloud Team', '管理员在 AI 助手里搭建；助手只存草稿，由人审阅后发布', '产品内 AI Ask 回答时标明来源，并提出由用户确认的记录修改'],
+        ['ObjectOS 企业版（单一版本，私有部署）', '不含产品内 AI Build：与 Community 一样由编码 Agent 修改元数据源码；AI 治理覆盖界面内 AI 的每次工具调用：审计、护栏、权限限定；部署在你自己的基础设施上，另支持自带模型', '同上（预览版），Ask 的工具调用受审计与护栏约束，另支持本地模型'],
       ],
     },
     faqs: [
