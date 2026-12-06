@@ -9,11 +9,11 @@ const page = {
     eyebrow: 'AI Build & Ask',
     heroTitle: '描述变更，审阅 diff，上线应用。',
     lead:
-      '开发者把 Claude Code 这类编码 Agent 指向源码项目来构建 ObjectStack 应用。ObjectOS 为团队增加第二条路径：业务人员在 ObjectOS Cloud（托管版）或 ObjectOS 企业版（私有部署）中通过对话描述变更。两条路径都产出同一种类型化 ObjectStack 元数据，并运行在同一受治理运行时上；ObjectOS AI Ask 则在提问者本人的权限内回答实时数据并执行动作。',
+      '开发者把 Claude Code 这类编码 Agent 指向源码项目来构建 ObjectStack 应用。ObjectOS 为团队增加第二条路径：管理员在产品内的 AI 助手里用对话描述变更，ObjectOS Cloud（托管版）团队方案及以上提供，ObjectOS 企业版（私有部署）以预览版提供。两条路径都产出同一种类型化 ObjectStack 元数据，并运行在同一受治理运行时上；ObjectOS AI Ask 则在提问者本人的权限内回答实时数据并执行动作。',
     primary: { label: '对比版本与定价', href: '/en/pricing/' },
     secondary: { label: '看 Agent 如何编写元数据', href: '/en/agent-developer/' },
     metrics: [
-      { value: '2 条路径', label: '在源码里用编码 Agent，或在云端用对话' },
+      { value: '2 条路径', label: '在源码里用编码 Agent，或在产品内的 AI 助手里用对话' },
       { value: '整体装下', label: '应用小到 AI 能整体装下——README 自带的示例 CRM 可端到端读完' },
       { value: 'ObjectOS 企业版', label: 'AI 动作审计、护栏与权限限定属于 ObjectOS 企业版' },
     ],
@@ -24,8 +24,8 @@ const page = {
         '这个闭环的设计原则是：速度永远不越过控制——AI 快速起草，决定权在人。',
       steps: [
         '描述：“跟踪供应商合同，带续约提醒，超过 5 万美元的合同需要审批。”',
-        '你的 AI——源码里的编码 Agent，或产品内的构建器——起草对象、字段、视图和续约流程。',
-        '在源码里，变更是一份由你审阅的紧凑 git diff；在 ObjectOS Cloud 中，对已上线且已有记录的应用所做的变更存为草稿，由人来发布。',
+        '你的 AI——源码里的编码 Agent，或管理员使用的产品内 AI 助手——起草对象、字段、视图和续约流程。',
+        '在源码里，变更是一份由你审阅的紧凑 git diff；在产品内的 AI 助手里，每项变更都存为草稿，由人审阅后发布。',
         '合并或发布之后，ObjectStack 运行时派生并上线表、API、界面、自动化和审计。',
         'AI Ask 随即可以为每个用户回答合同问题，范围以其可见数据为界。',
       ],
@@ -36,15 +36,15 @@ const page = {
         eyebrow: 'AI Build',
         title: '两种构建方式，同一份可审阅的定义',
         copy:
-          '无论 AI 是在你的代码仓库里工作，还是在 ObjectOS 聊天面板里工作，产出都是由人审阅并拥有的同一种 ObjectStack 类型化元数据。整份定义小到 Agent 能整体装下：objectstack README 自带的示例 CRM——对象、视图、仪表盘、线索转化流程、权限集、动作、翻译——可以端到端读完，并在一次变更里整体重构。',
+          '无论 AI 是在你的代码仓库里工作，还是在 ObjectOS 的 AI 助手里工作，产出都是由人审阅并拥有的同一种 ObjectStack 类型化元数据。整份定义小到 Agent 能整体装下：objectstack README 自带的示例 CRM——对象、视图、仪表盘、线索转化流程、权限集、动作、翻译——可以端到端读完，并在一次变更里整体重构。',
         items: [
           {
             title: '在源码里，用你的编码 Agent',
             body: '开发者把 Claude Code、Cursor 或任意编码 Agent 指向项目；它以源码文件写出全部类型的元数据，在浏览器中预览、以 git diff 审阅——类 Salesforce DX 的工作流。',
           },
           {
-            title: '在云端，用对话',
-            body: 'ObjectOS Cloud 与 ObjectOS 企业版中，业务人员在聊天里描述变更；产品内构建器把它起草成 ObjectStack 元数据并实时预览——Airtable 式的易用，配运行时治理。',
+            title: '在产品内，用对话',
+            body: 'ObjectOS Cloud 团队方案及以上，以及 ObjectOS 企业版（预览版）中，管理员在产品内的 AI 助手里描述变更；助手把它起草成 ObjectStack 元数据，并按平台的发布规则逐份检查草稿——Airtable 式的易用，配运行时治理。',
           },
           {
             title: '可视化设计器微调',
@@ -52,7 +52,7 @@ const page = {
           },
           {
             title: '已上线应用的改动由人发布',
-            body: '在源码里，Agent 的改动是一份由你审阅、合并的 git diff。在 ObjectOS Cloud 中，构建器会立即发布第一次构建；应用上线并有了记录之后，改动先存为草稿，等人发布后才生效。',
+            body: '在源码里，Agent 的改动是一份由你审阅、合并的 git diff。在产品内的 AI 助手里，AI 从不自己发布：每项改动都是草稿，由人在对话的审阅卡片或 Studio 里发布后才生效。',
           },
         ],
       },
@@ -136,7 +136,7 @@ const page = {
           },
           {
             title: '同一运行时，治理按版本',
-            body: '在开源运行时上，MCP 工具调用在调用者权限内执行。ObjectOS 按版本提供产品内 AI：Free（免费方案）提供 Ask，Team（团队方案）提供 Ask，管理员还可用产品内 AI Build；ObjectOS 企业版提供产品内 AI Ask（预览版），另加 AI 治理——界面内 AI 每次工具调用的审计、护栏、权限限定。',
+            body: '在开源运行时上，MCP 工具调用在调用者权限内执行。ObjectOS 按版本提供产品内 AI：Free（免费方案）提供 Ask，Team（团队方案）提供 Ask，管理员还可用产品内 AI Build；ObjectOS 企业版提供产品内 AI Ask 和管理员 AI Build（预览版），另加 AI 治理——界面内 AI 每次工具调用的审计、护栏、权限限定。',
           },
         ],
       },
@@ -147,14 +147,14 @@ const page = {
         ['ObjectOS Community（开源）', '编码 Agent 编辑元数据源码文件，以 git diff 审阅', '任意 MCP 客户端用你自己的模型查询受治理对象'],
         ['ObjectOS Cloud Free', '不含产品内 AI Build：仅付费方案', '产品内 AI Ask，整个组织每周约 30 次'],
         ['ObjectOS Cloud Team', '管理员在 AI 助手里搭建；助手只存草稿，由人审阅后发布', '产品内 AI Ask 回答时标明来源，并提出由用户确认的记录修改'],
-        ['ObjectOS 企业版（单一版本，私有部署）', '不含产品内 AI Build：与 Community 一样由编码 Agent 修改元数据源码；AI 治理覆盖界面内 AI 的每次工具调用：审计、护栏、权限限定；部署在你自己的基础设施上，另支持自带模型', '同上（预览版），Ask 的工具调用受审计与护栏约束，另支持本地模型'],
+        ['ObjectOS 企业版（单一版本，私有部署）', '预览版：运维打开后，管理员可在 AI 助手里搭建，存为草稿、由人发布；也可与 Community 一样由编码 Agent 修改元数据源码。AI 治理覆盖界面内 AI 的每次工具调用：审计、护栏、权限限定；部署在你自己的基础设施上，另支持自带模型', '同上（预览版），Ask 的工具调用受审计与护栏约束，另支持本地模型'],
       ],
     },
     faqs: [
       {
         question: '怎么防止 AI 弄坏生产环境？',
         answer:
-          '对任何经 MCP 工作的 Agent，ObjectStack 运行时都在发起用户的权限之内执行每次工具调用。在产品内，AI 提出的记录修改要等用户确认后才执行；在 ObjectOS Cloud 中，对已上线且已有记录的应用所做的变更存为草稿，由人来发布。ObjectOS 企业版为产品内 AI 另加 AI 治理——每次工具调用的审计、护栏、权限限定。',
+          '对任何经 MCP 工作的 Agent，ObjectStack 运行时都在发起用户的权限之内执行每次工具调用。在产品内，AI 提出的记录修改要等用户确认后才执行；产品内 AI 助手起草的应用改动存为草稿，由人来发布。ObjectOS 企业版为产品内 AI 另加 AI 治理——每次工具调用的审计、护栏、权限限定。',
       },
       {
         question: '用的是什么模型？',

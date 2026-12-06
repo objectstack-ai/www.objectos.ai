@@ -80,7 +80,10 @@ export interface ComparisonGroup {
  * Building apps is the `ai-build` row: the agent writes metadata in the
  * repository and os verify checks it. Building through MCP (`mcp-build`) is
  * in development for both editions (maintainer, 2026-11-17); today the MCP
- * build tools are Cloud-only. Customer-managed keys cover secrets only
+ * build tools are Cloud-only. In-app building (`in-app-build`) is the in-app
+ * assistant's admin skill: off by default on the Enterprise image until the
+ * operator turns it on (`OS_AI_ADMIN_SKILL`), listed as a preview (maintainer,
+ * 2026-12-06). Customer-managed keys cover secrets only
  * (/docs/deploy/licensing). Single sign-on is not on the table or the cards
  * (maintainer, 2026-11-17): Enterprise turns SCIM on by default, so the row
  * is SCIM only, and Community's — means "not on by default and supported".
@@ -289,7 +292,7 @@ const pricingEn: PricingCopy = {
           price: 'Contact sales',
           tagline: 'For organizations that want the in-app AI and enterprise controls on their own infrastructure.',
           features: [
-            'Everything in Community, plus in-app AI that answers questions about your data (preview) and AI governance',
+            'Everything in Community, plus in-app AI that answers questions about your data and lets admins build apps by chat (preview), and AI governance',
             'SCIM provisioning on by default, with our support; a SCIM console is coming soon',
             'Standard support; priority and SLA by contract',
           ],
@@ -433,6 +436,12 @@ const pricingEn: PricingCopy = {
               {
                 id: 'in-app-ai',
                 feature: 'In-app AI: ask your data',
+                community: no(),
+                enterprise: yes('(preview)'),
+              },
+              {
+                id: 'in-app-build',
+                feature: 'In-app AI: admins build apps by chat, as drafts a person publishes',
                 community: no(),
                 enterprise: yes('(preview)'),
               },
@@ -604,7 +613,7 @@ const pricingZhHans: PricingCopy = {
           price: '联系销售',
           tagline: '面向要在自己基础设施上使用产品内 AI 与企业级管控的组织。',
           features: [
-            'Community 的全部能力，另加产品内 AI 问数据（预览版）与 AI 治理',
+            'Community 的全部能力，另加产品内 AI 问数据、管理员对话搭建应用（预览版）与 AI 治理',
             'SCIM 用户同步默认开启，享官方支持；SCIM 管理台即将发布',
             '标准支持；优先支持与 SLA 按合同提供',
           ],
@@ -748,6 +757,12 @@ const pricingZhHans: PricingCopy = {
               {
                 id: 'in-app-ai',
                 feature: '产品内 AI 问数据',
+                community: no(),
+                enterprise: yes('（预览）'),
+              },
+              {
+                id: 'in-app-build',
+                feature: '产品内 AI 对话搭建：管理员用对话搭建应用，存为草稿，由人审阅后发布',
                 community: no(),
                 enterprise: yes('（预览）'),
               },
