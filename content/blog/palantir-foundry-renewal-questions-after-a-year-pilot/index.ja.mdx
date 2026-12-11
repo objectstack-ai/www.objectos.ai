@@ -1,0 +1,253 @@
+---
+title: "1 年の試験導入後、Palantir Foundry を更新すべきか？"
+description: "Palantir Foundry の試験導入を更新する前に問うべき五つの質問と、持ち出しテスト：オープンなオントロジーランタイムが置き換えられるもの、置き換えられないもの。"
+author: ObjectStack Team
+date: 2026-12-11
+status: published
+topic: modernization
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Palantir Foundry
+  - Palantir
+  - オントロジー
+  - ベンダーロックイン
+  - 契約更新
+---
+
+Foundry の試験導入が、多数の大規模データソースをつなぎ、その上で分析を行うことで元を取ったのなら、更新しましょう。そのうえで利用量レポートを交渉の場に持ち込んでください。この記事で紹介するものは、そのデータ統合エンジンも、分析ツールも、Palantir がプラットフォームを運用してくれることも置き換えません。試験導入が生んだのが、オブジェクト、アクション、権限からなる小さなモデルの上の数個の業務アプリだけなら、そのモデルを持ち出して別の場所で動かせるかが分かるまで署名しないでください。持ち出せるなら、二つ目の選択肢と、価格と範囲での交渉力が手に入ります。持ち出せないなら、その選択肢なしで交渉することになります。
+
+*ObjectStack 19.0.0（2026 年 12 月 11 日に新規インストールで入ったバージョン）で、新しいプロジェクトを使って計測しました。Foundry についての記述はすべて Palantir の公開ドキュメントにリンクしており、同じ日に読んだものです。コマンド、出力、出典の一覧は[証拠](#証拠)にあります。*
+
+*Palantir、Foundry、Apollo は Palantir Technologies Inc. の商標です。その他の製品名は各所有者の商標です。ObjectStack は Palantir と提携しておらず、その承認も受けておらず、Foundry の機能の一部と競合しています。*
+
+## 持ち出しテスト
+
+Palantir はオントロジーを「the system at the heart of Palantir's architecture」（Palantir のアーキテクチャの中核にあるシステム）と説明しており（[公式ドキュメント](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)）、データ、ロジック、アクション、セキュリティの四つで構成されるとしています。だからこそ、更新の判断は難しくなります。1 年たつと、オントロジーには自社が物事に付けた呼び名、人がそれに対して行うアクション、誰がそれを行えるかのルールが入っており、しかもそれを支えるパイプラインの上に載っています。
+
+自社の試験導入についての五つの質問が、それを持ち出せるかどうかを教えてくれます。五つをまとめたものが持ち出しテストで、オントロジーの各部分に一つだけ問いかけます。**来四半期に支払いを止めたら、何をまだ動かせるか？** これは離脱の計画ではありません。実際に何にお金を払っているのかを教えてくれる問いであり、どちらに決めても役に立ちます。答えを知っているチームと知らないチームでは、交渉の仕方が変わります。
+
+## 自社の試験導入に向ける五つの質問
+
+**1. 実際に何を使ったか？** Foundry の Resource Management アプリは「a breakdown of compute and storage resources consumed by Projects and Ontologies」（プロジェクトとオントロジー別のコンピュートとストレージの消費内訳）を表示します（[利用タイプのドキュメント](https://www.palantir.com/docs/foundry/resource-management/usage-types)）。試験導入の 1 年分のレポートを出し、支出を三つの山に分けてください。データ統合（接続、パイプライン、同期）、分析（ダッシュボード、ノートブック、アドホッククエリ）、業務アプリ（人が仕事に使う画面とアクション）です。それぞれの山の大きさで、この先の結論のほとんどが決まります。
+
+**2. オントロジーには何が入っていて、取り出せるか？** Foundry では[オントロジーの作業状態を JSON ファイルとしてエクスポート](https://www.palantir.com/docs/foundry/ontology-manager/export-import)し、編集してからインポートし直せます。同じページには「You should not depend on the exported JSON schema as it may change over time.」（エクスポートされた JSON スキーマは変わる可能性があるので依存しないでください）という注意があります。ベータ版の [SuperRepo](https://www.palantir.com/docs/foundry/superrepo/overview) は、アプリのオントロジー型をリポジトリ内のコードとして定義し、最初に UI で作った型も取り込めます。Palantir によれば、元データは「in its original format (such as CSV, Iceberg, or Parquet)」（CSV、Iceberg、Parquet などの元の形式）で保存され（[相互運用性のドキュメント](https://www.palantir.com/docs/foundry/architecture-center/interoperability)）、標準インターフェースから利用できます。そこで、担当のアカウントチームに二つの具体的な質問をしてください。オブジェクト型、リンク、アクション、権限ルールはどの形式で受け取れるのか。そして、そのファイルが Foundry の外に出たとき、何がそれを実行するのか。
+
+**3. 誰が変更でき、誰が変更をレビューしたか？** プロジェクトベースの権限を使うオントロジー（新規作成時の既定）では、オントロジーのリソースは[プロジェクトに保存され、誰が閲覧、編集、管理できるかはプロジェクトが決めます](https://www.palantir.com/docs/foundry/object-permissioning/ontology-permissions)。プロジェクトの Editor は、その中のオブジェクト型を編集できます。リソースは保護することもでき、その場合は変更を[ブランチで行い、レビュー付きの提案を通じてマージしなければなりません](https://www.palantir.com/docs/foundry/ontologies/branching-ontology)。試験導入の期間中に保護されていたオブジェクト型はいくつあったか、レビュー付きの提案を経た変更はいくつあったかを聞いてください。答えが「少ない」なら、それは製品ではなく自社のプロセスについての発見です。
+
+**4. コストを決めているのは何か？** Foundry は計算作業を [compute-seconds](https://www.palantir.com/docs/foundry/resource-management/usage-types) で計測し、バッチ、インタラクティブ、継続実行のジョブにまたがります。インタラクティブなクエリは常にアイドル状態のコンピュートを確保しているため「more expensive than batch evaluation」（バッチ評価より高価）だと説明されています。[Resource Management](https://www.palantir.com/docs/foundry/resource-management/overview) はストレージも計上し、利用量を enrollment レベルの上限と比較します。私たちが読んだドキュメントが説明しているのは利用量の計測方法であって、金額ではありません。私たちは Palantir の価格も契約も見ておらず、この記事は価格を一切引用しません。料金と上限は自社の契約で確認してください。質問 1 の三つの山のうちどれが compute-seconds を消費したのか、試験導入で最も負荷の高いワークロードが 3 倍になったら契約上どうなるのかを聞いてください。
+
+**5. 何を持ち出せるか、部分ごとに見ると？** プラットフォーム全体ではなく部分ごとに見て、何を持ち出せるかを書き出してください。
+
+- **データ**：Palantir 自身の説明によれば持ち出せます。オープンな形式、標準インターフェース、そして[外部システムへのエクスポート](https://www.palantir.com/docs/foundry/data-connection/export-overview)があります。ただしエクスポートはまだすべてのソース種別に対応していないので、自社のものを確認してください。
+- **オントロジー定義**：読むことも、コピーして持ち出すこともできます。私たちが読んだ Palantir のページは、Foundry 以外でそれを実行するランタイムを挙げていません。Palantir が提供しているのは、再インポート用の JSON エクスポート（そのスキーマには依存しないよう案内されています）、オントロジーの全要素への REST アクセス、そしてベータ版の、自社でホストするリポジトリにコードとして置く定義です。どれも Foundry のオントロジーを読み書きするための手段なので、ほかに何がそれを実行できるのかを Palantir に聞いてください。
+- **その上に作ったアプリ**：コードは自社のもの、バックエンドはそうではありません。Ontology SDK は「treating Foundry as your backend」（Foundry をバックエンドとして扱う）ために作られており（[SDK のドキュメント](https://www.palantir.com/docs/foundry/ontology-sdk/overview)）、これらのアプリは Foundry を呼び出すので、Foundry なしで動かすには新しいバックエンドが必要です。自社のアプリのうち、どれが自社で保有する SDK コードで、どれが Foundry の中にしか存在しないのかを聞いてください。
+- **デプロイ**：Palantir の [Apollo](https://www.palantir.com/docs/apollo/core/introduction) は、クラウド、オンプレミス、切断された環境にまたがって Foundry を更新、管理します。置き換えるべきなのはこのサービスであって、ファイルではありません。
+
+## オープンなランタイムが置き換えられるもの、置き換えられないもの
+
+私たちは反対側でも持ち出しテストを行いました。新しい ObjectStack プロジェクトに、業務オブジェクトを一つ（作業指示）と権限セットを一つ（計画担当者は作業指示を作成、編集でき、自分の作業指示を読めるが、削除はできない）追加しました。ObjectStack は Apache 2.0 ライセンスのオープンソースのオントロジーランタイムで、この記事の発行元でもあります。表の最後の 3 行は、何かを実行するのではなく、ObjectStack 自身のドキュメントを引用しています。それらは ObjectStack 自身が「やらない」と書いている部分だからです。
+
+この表の「置き換え可能」は、このサイズのアプリでオープンなランタイムがその持ち出しチェックに通ったという意味です。Foundry のアプリを作り直したという意味ではありません。レコードは作成しておらず、リンクやアクションも定義しておらず、計画担当者としてサインインして削除を試してもいません。
+
+| 確認したこと | オープンなランタイムの答え | 更新判断にとっての意味 |
+|:--|:--|:--|
+| 定義は自社が保有するファイル群か？ | 定義は、通常の git リポジトリの一つのフォルダーにある 40 個の小さな TypeScript ファイルで、その大半はスキャフォールドが今では同梱するスターターアプリです。最初のチェックがそれらを読み、警告 1 件付きで通りました。警告は、新しい作業指示を開くメニュー項目がまだないというものです。 | 置き換え可能（アプリ規模のモデルの場合）。定義は初日からリポジトリにあります。 |
+| 一つにまとめて取り出せるか？ | ビルドは定義全体を 127,634 バイトの一つのファイルに書き出しました。作業指示とその権限セットに加え、スターターのサンプルオブジェクト 3 つ、権限セット 2 つ、サンプルデータ、11 言語のラベルが載っていました。 | 置き換え可能（この規模のアプリの場合）。起動時にランタイムが自らの成果物として名指しするのがこのファイルです。 |
+| 誰が何をできるか：変更とレビュー | 計画担当者に作業指示の削除を許可する変更は、一つのファイルの 1 行で、ビルドされたファイルにも同じ 1 行の変更が現れました。 | 変更のレビューについては置き換え可能。権限の変更は、人が読んで承認する変更前後の差分です。Foundry のレビュー付きブランチ提案も、保護されたリソースでは同等の記録を残します。実際の強制は試していません。 |
+| ベンダーのアカウントなしで動くか？ | 自分たちのマシン上でローカルのデータベースファイルを使って起動し、プログラミングインターフェースを提供し、匿名の読み取りを拒否しました：「Authentication is required」（認証が必要です）。 | 置き換え可能。ただし運用は自社の仕事になります。バックアップ、アップグレード、セキュリティパッチは自社持ちです。 |
+| 多数の大規模ソースシステムの統合 | 同社のドキュメント：外部データベースへの接続は「early and read-only by default」（初期段階で、既定では読み取り専用）であり、「not a way to put one model over an existing estate」（既存のシステム群の上に一つのモデルをかぶせる手段ではない）。 | 置き換え不可。ここは Foundry か、別の統合プラットフォームに任せてください。 |
+| データレイク上の分析 | 同社のドキュメント：分析層はアプリ自身のオブジェクトを対象とし、「is not built to query a lake」（レイクを問い合わせるためには作られていない）。 | 置き換え不可。Foundry の分析ツールを残すか、専用の分析基盤に移してください。 |
+| 認定が必要な拠点や切断された拠点へのデプロイ | 同社のドキュメント：「open-source software you deploy and operate」（自社でデプロイし運用するオープンソースソフトウェア）であり、「no compliance certification of its own」（独自のコンプライアンス認証はない）。 | 置き換え不可。Apollo のマネージドなロールアウトに相当するものはありません。デプロイの認証取得は自社の仕事です。 |
+
+平たく言えば、スターターアプリに自前のオブジェクト一つと権限セット一つを加えたアプリで、オープンなランタイムは私たちが行った四つの持ち出しチェックに通りました。これは、試験導入のうち「控えめなモデルの上の業務アプリ」の部分で試す価値があるという根拠であって、自社のアプリを支えきれることの証明ではありません。データを大規模に動かして分析する部分や、Palantir がプラットフォームを運用してくれる部分については、このテストに答えられません。
+
+レビュー担当者から見た 1 行の変更：
+
+```diff
+       allowEdit: true,
+-      allowDelete: false,
++      allowDelete: true,
+       readScope: 'own',
+```
+
+## 更新を支持する理由
+
+更新を支持する最も強い論拠は、まさにこの記事が新しいプロジェクトでは答えられないものです。Palantir によれば、Foundry は「to serve as the data integration backbone for the most complex environments in the world」（世界で最も複雑な環境のデータ統合の基幹となる）ように設計されています（[データ統合のドキュメント](https://www.palantir.com/docs/foundry/data-integration/overview)）。構造化データと非構造化データのソースへの接続、バッチとストリーミングでの転送、すべてのデータバージョンのリネージ、本番パイプラインのリリースチェックを備えています。試験導入の価値がそこから来ていたのなら、アプリケーションランタイムは代わりにはならず、そうでないふりをすれば、うまくいっていたものを失うことになります。
+
+ほかにも Foundry に有利な点が四つあります。
+
+- **分析が最初から入っている。** Contour、Quiver、Notepad、Fusion、そして旧来の Code Workbook（Palantir のドキュメントでは legacy と表示）が、表、グラフ、コード、スプレッドシートによる分析をカバーし、既存のツールにつなぐ [Power BI と Tableau のコネクター](https://www.palantir.com/docs/foundry/analytics/overview)もあります。
+- **運用を任せられる。** Apollo は [FedRAMP、IL5、IL6 の認定に必要な統制](https://www.palantir.com/docs/apollo/core/introduction)を備え、切断された環境も更新します。これを自前で作るのは一つのタスクではなく、一つのチームの仕事です。
+- **Foundry にもレビュー可能な定義がある。** SuperRepo のオントロジー・アズ・コード、JSON エクスポート、レビュー付きのブランチ提案があるので、「バージョン管理されレビューできる」ことはオープンなランタイムだけの特長ではありません。SuperRepo はベータ版なので、自社の enrollment で使えるか確認してください。
+- **エージェントから使える。** [Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview) を使うと、外部の AI エージェントがアプリのオブジェクトを読み、アクションを実行し、データを照会できます。範囲は、サインインしたユーザーの権限とアプリが設定した制限の内側です。MCP は、AI エージェントがシステムのツールを呼び出すためのオープン標準です。
+
+より詳しい[エンタープライズ向けオントロジープラットフォームの比較](/en/blog/enterprise-ontology-platform-comparison/)では、Foundry を Microsoft Fabric IQ、Databricks、Snowflake、Looker と並べています。ここでは繰り返しません。
+
+## どう決めるか
+
+**そのまま更新する**のは、質問 1 の支出の大半が統合と分析である場合、オントロジーが主にほかのシステムにあるデータを記述している場合、または認定が必要な環境や切断された環境へのデプロイが必要な場合です。
+
+**範囲を絞って更新する**のは、支出が分かれている場合です。Foundry は[クレンジング済みのデータをデータウェアハウスやデータレイクなどのシステムに同期](https://www.palantir.com/docs/foundry/data-connection/export-overview)できます。その上に作る業務アプリは自社チームが保有する定義に置き、統合は Foundry が続けるという形が考えられます。この組み合わせはこの記事では計測していません。約束する前に、小さな検証で費用を見積もってください。
+
+**更新しない**のは、試験導入で統合や分析をほとんど使わず、価値が少数の業務アプリにあり、ソフトウェアを自社で運用する準備ができている場合に限ります。それでもアプリの作り直しは実際の作業です。自動で移行する道はありません。
+
+## ObjectStack が解決しないこと
+
+- **大規模なデータ統合。** 外部データベースへの接続は初期段階で、既定では読み取り専用です。試験導入の価値が数十のシステムをつなぐことにあったのなら、ObjectStack はそれを置き換えません。
+- **大量データの分析。** レポートとダッシュボードが対象とするのはアプリ自身のレコードで、データレイクではありません。
+- **プラットフォームの運用と認証。** 自社でデプロイし運用するソフトウェアで、独自のコンプライアンス認証はありません。稼働率、バックアップ、アップグレード、認証のための監査は自社持ちです。
+- **Foundry のよりきめ細かいセキュリティ。** 私たちが計測したのはオブジェクト単位の権限と、「自分のレコード」という一つの読み取り範囲です。Foundry のオブジェクトやプロパティのセキュリティポリシー、マーキング、分類ベースのアクセス制御とは比較していません。試験導入がそれらに依存しているなら、まずそこを試してください。
+- **移行そのもの。** ObjectStack には Foundry のオントロジーエクスポートを取り込むインポーターがありません。計測したバージョンのリポジトリを検索しましたが、見つかりませんでした。エージェントはオブジェクト型を定義として書き直せますが、一つずつ誰かが確認する必要があります。
+- **成熟度。** ObjectStack は Foundry より新しく、同等のパートナーネットワークも大規模導入の実績もありません。自前で作る部分が多くなると考えてください。
+
+[実行可能なビジネスオントロジーが適切でないケース](/ja/blog/when-not-to-use-an-executable-business-ontology/)については、別の記事で詳しく扱っています。
+
+## エージェントに定義を書かせる
+
+持ち出しテストの結果、試験導入の一部は自社が保有する定義にすべきだと分かったら、まずその部分で試してください。[エージェントに ObjectStack を使わせる](/en/blog/how-to-point-your-agent-at-objectstack/)ように設定し、試験導入のアプリの一つを定義として書かせ、その差分をレビューします。マスターコピーの置き場所がなぜ重要かは、[業務アプリはデータベースに置くべきか、リポジトリに置くべきか？](/ja/blog/where-should-a-business-app-definition-live/)で説明しています。
+
+{/* the-proof */}
+## 証拠
+
+ここまでの内容はすべて 2026-12-11 に ObjectStack **19.0.0** で計測し、Palantir の各ページも同じ日に読みました。コマンドは実行したとおりで、出力は抜粋です。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 1. 新しいプロジェクト
+
+```text
+$ npm create objectstack@latest -- pilot-renewal --skip-skills
+  ...
+  Template: starter — Companies, contacts and help articles, with tasks and notes from the platform in the menu — ready to extend
+  ...
+  ✓ Environment created!
+$ cd pilot-renewal
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+$ git init -q && git add -A && git commit -qm scaffold
+$ npx os generate object work_order
+  ✓ Created src/objects/work_order.object.ts
+  ✓ Updated src/objects/index.ts with export
+  ...
+  ⚠ No permission set grants pilot_renewal_work_order yet: only an administrator can open it
+$ npx os generate permission planner --object work_order
+  ✓ Created src/security/planner.permission.ts
+  ✓ Updated src/security/index.ts with export
+$ find src -type f | wc -l
+40
+```
+
+生成された権限セット `src/security/planner.permission.ts` は、`pilot_renewal_work_order` に `allowRead`、`allowCreate`、`allowEdit` を付与し、`allowDelete: false` と `readScope: 'own'` を設定しています。19.0.0 では、スキャフォールドの既定テンプレートは会社、連絡先、ヘルプ記事を備えたスターターアプリで、サンプルデータと 11 言語のラベルが付いています。私たちが追加したのは作業指示と planner の権限セットの二つだけです。
+
+### 2. チェックとビルド
+
+```text
+$ npx os validate > 03-validate.txt 2>&1; echo exit=$?
+exit=0
+$ cat 03-validate.txt
+  → Running author-time rules (92)...
+  ✓ Validation passed (196ms)
+  Data: 4 Objects  19 Fields
+  UI: 1 Apps  3 Views  1 Dashboards
+  Security: 3 Permissions
+  ⚠ object "pilot_renewal_work_order": no navigation entry opens object "pilot_renewal_work_order" (...), so the app shell offers no way to its list
+$ npx os build > 04-build.txt 2>&1; echo exit=$?
+exit=0
+$ cat 04-build.txt
+  ✓ Build complete (261ms)
+  ⚠ 1 author-time warning(s) — see above
+  Artifact: dist/objectstack.json (116.1 KB)
+$ wc -c dist/objectstack.json
+127634 dist/objectstack.json
+$ node -e 'const j=require("./dist/objectstack.json");console.log(Object.keys(j));console.log((j.objects||[]).map(o=>o.name));console.log(j.permissions.map(p=>p.name));console.log(JSON.stringify(j.permissions.find(p=>p.name==="pilot_renewal_planner")))'
+[ 'manifest', 'translations', 'i18n', 'objects', 'picklists', 'apps', 'views', 'dashboards',
+  'datasets', 'actions', 'flows', 'permissions', 'skills', 'knowledgeSources', 'data', 'requires' ]
+[ 'pilot_renewal_article', 'pilot_renewal_company', 'pilot_renewal_contact', 'pilot_renewal_work_order' ]
+[ 'pilot_renewal_member', 'pilot_renewal_staff', 'pilot_renewal_planner' ]
+{"name":"pilot_renewal_planner","label":"Planner","isDefault":false,
+  "objects":{"pilot_renewal_work_order":{"allowCreate":true,"allowRead":true,"allowEdit":true,
+  "allowDelete":false,"allowTransfer":false,"viewAllRecords":false,"modifyAllRecords":false,
+  "readScope":"own"}}}
+```
+
+警告は、新しい作業指示を開くメニュー項目がまだなく、アプリのシェルからその一覧へたどり着けないというものです。`os generate` はオブジェクトを追加しましたが、メニュー項目は追加していません。チェックもビルドも止めません。ビルドが表示する「116.1 KB」は文字数（118,884 ÷ 1,024）です。翻訳されたラベルがマルチバイト文字を使うため、ファイルは 127,634 バイトあります。最後の行はビルドされたファイルの `permissions` のうち planner のエントリで、ここでは幅に合わせて折り返しています。
+
+### 3. 権限の変更は 1 行
+
+```text
+$ git add -A && git commit -qm generated
+$ sed -i 's/allowDelete: false,/allowDelete: true,/' src/security/planner.permission.ts
+$ git diff --stat
+ src/security/planner.permission.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+$ npx os validate > 06b-validate.txt 2>&1; echo validate=$?
+validate=0
+$ npx os build > 06c-build.txt 2>&1; echo build=$?
+build=0
+$ diff <(node -e 'console.log(JSON.stringify(require(process.argv[1]),null,2))' before.json) \
+>      <(node -e 'console.log(JSON.stringify(require(process.argv[1]),null,2))' $PWD/dist/objectstack.json)
+3818c3818
+<           "allowDelete": false,
+---
+>           "allowDelete": true,
+$ git checkout -- .
+```
+
+`before.json` は変更前にコピーしたビルド済みファイルです（実際の実行ではフルパスで指定）。
+
+### 4. アカウントなしで動かす
+
+```text
+$ npx os build > /dev/null 2>&1
+$ nohup npx os start -p 3463 > 07-start.txt 2>&1 &
+$ cat 07-start.txt
+  📦 Artifact: dist/objectstack.json
+  ...
+  ✓ Server is ready
+  ➜  API:       http://localhost:3463/
+  ➜  Console:   http://localhost:3463/_console/
+  ➜  MCP:       http://localhost:3463/api/v1/mcp
+  Driver:  SqlDriver(better-sqlite3)  → .../pilot-renewal/.objectstack/data/objectstack.db
+  Seeds:   com.example.pilot-renewal 15 rows
+
+$ curl -s http://localhost:3463/api/v1 | head -c 600
+{"version":"19.0.0","name":"ObjectStack API","apiName":"ObjectStack API","environment":"production",...
+$ curl -s -w '\nHTTP %{http_code}\n' http://localhost:3463/api/v1/data/pilot_renewal_work_order
+{"error":"UNAUTHENTICATED","code":"UNAUTHENTICATED","message":"Authentication is required to access this endpoint."}
+HTTP 401
+```
+
+サーバーはバックグラウンドで起動し、この二つのリクエストのあとに停止しました。
+
+### 5. ObjectStack 自身が書いている限界（19.0.0 タグ時点）
+
+タグ `@objectstack/cli@19.0.0` はコミット [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c) です。
+
+- `content/docs/concepts/when-to-use.mdx` [37–42 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L37-L42)（多数の既存システムの統合：フェデレーションは「is early and read-only by default」）、[43–45 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L43-L45)（分析は「is not built to query a lake」）、[51–53 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L51-L53)（「open-source software you deploy and operate, and it carries no compliance certification of its own」）。
+- `content/docs/concepts/compare.mdx` [43–56 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/compare.mdx#L43-L56)（運用型オントロジー。Palantir Ontology を「the reference」としている）と [103–107 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/compare.mdx#L103-L107)（フェデレーションは「is not a way to put one model over an existing estate」）。
+- `content/docs/data-modeling/external-datasources.mdx` [449 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/external-datasources.mdx#L449)（「Federation is read-only by default」）。
+- `LICENSE` [2 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/LICENSE#L2)（Apache License, Version 2.0）。
+- Foundry のインポーターはない：タグ時点のリポジトリ全体に `git grep -il 'foundry\|palantir'` をかけると四つのファイルが該当します。上の `compare.mdx`、比較表の「CloudFoundry」のセル、エッセイ、設計記録です。どれもインポーターではありません。
+
+### 6. Palantir の出典（すべて 2026-12-11 に閲覧）
+
+- [The Ontology system](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)：アーキテクチャの中核としてのオントロジー。データ、ロジック、アクション、セキュリティ。
+- [Usage types](https://www.palantir.com/docs/foundry/resource-management/usage-types)：プロジェクトとオントロジー別の利用量、compute-seconds、バッチ・インタラクティブ・継続のコンピュート、インタラクティブクエリの方が高価。
+- [Resource Management](https://www.palantir.com/docs/foundry/resource-management/overview)：コンピュートとストレージのコスト、enrollment レベルの上限。
+- [Export, edit, and import an Ontology](https://www.palantir.com/docs/foundry/ontology-manager/export-import)：JSON のエクスポートと再インポート。「You should not depend on the exported JSON schema as it may change over time.」
+- [SuperRepo](https://www.palantir.com/docs/foundry/superrepo/overview)：ベータ版、オントロジー・アズ・コード、UI で作った型を取り込める。
+- [Interoperability](https://www.palantir.com/docs/foundry/architecture-center/interoperability)：元の形式とオープンな形式のデータに REST、JDBC、S3 互換でアクセス、オントロジー要素は REST API で利用可能。
+- [Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview)：外部エージェントがオブジェクトを読み、アクションを実行し、オントロジーのデータを照会するための MCP サーバー。範囲はユーザーの権限とアプリ側の制限の内側。
+- [Ontology permissions](https://www.palantir.com/docs/foundry/object-permissioning/ontology-permissions)：プロジェクトベースの権限、プロジェクトの Editor はそのオブジェクト型を編集できる。
+- [Branching the ontology](https://www.palantir.com/docs/foundry/ontologies/branching-ontology)：保護されたリソースはブランチで変更し、レビュー付きの提案でマージする。
+- [Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview)：「treating Foundry as your backend」。
+- [Exports](https://www.palantir.com/docs/foundry/data-connection/export-overview)：データセットとストリームの外部システムへのエクスポート。
+- [Data connectivity and integration](https://www.palantir.com/docs/foundry/data-integration/overview)：「the data integration backbone for the most complex environments in the world」。
+- [Analytics](https://www.palantir.com/docs/foundry/analytics/overview)：Contour、Quiver、Code Workbook（サイドバーでは legacy と表示）、Notepad、Fusion、Power BI と Tableau のコネクター。
+- [Apollo introduction](https://www.palantir.com/docs/apollo/core/introduction)：クラウド、オンプレミス、エアギャップ環境で Palantir のソフトウェアを管理。FedRAMP、IL5、IL6 向けの統制。

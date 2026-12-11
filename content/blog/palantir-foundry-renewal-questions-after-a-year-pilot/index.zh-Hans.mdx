@@ -1,0 +1,253 @@
+---
+title: 试点 Palantir Foundry 一年后，该不该续约？
+description: 续约 Palantir Foundry 试点前该问的五个问题，以及一次「能否带走」测试：开源本体运行时能替代什么，不能替代什么。
+author: ObjectStack Team
+date: 2026-12-11
+status: published
+topic: modernization
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Palantir Foundry
+  - Palantir
+  - 本体
+  - 厂商锁定
+  - 续约
+---
+
+如果你的 Foundry 试点之所以值回票价，是因为它把许多大型数据源接到一起、再在上面做分析，那就续约，并把你的用量报告带到谈判桌上：本文提到的任何东西都替代不了那套数据集成引擎、那些分析工具，也替代不了由 Palantir 替你运营平台。如果试点只产出了几个业务应用，背后是一个由对象、操作和权限组成的小模型，那么在弄清这个模型能否随你带走、在别处运行之前，先别签字。能带走，你就多了一个选项，在价格和范围上也更有底气；带不走，你谈判时就没有这个选项。
+
+*测量基于 ObjectStack 19.0.0，即 2026 年 12 月 11 日新安装得到的版本，在一个全新项目上进行；关于 Foundry 的每一条说法都链接到 Palantir 的公开文档，阅读日期同为当天。命令、输出和完整的来源清单见[证据](#证据)。*
+
+*Palantir、Foundry 和 Apollo 是 Palantir Technologies Inc. 的商标。其他产品名称是其各自所有者的商标。ObjectStack 与 Palantir 没有任何隶属或背书关系，并与 Foundry 的部分功能存在竞争。*
+
+## 「能否带走」测试
+
+Palantir 把本体（Ontology）描述为「the system at the heart of Palantir's architecture」（Palantir 架构的核心系统），见[官方文档](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)，由四样东西构成：数据、逻辑、操作和安全。这也正是续约难以判断的原因。一年下来，本体里装着你们业务对各种事物的叫法、人们对它们采取的操作、以及谁可以采取这些操作的规则，而且它建在为它供数的数据管道之上。
+
+关于你们自己试点的五个问题，会告诉你它能不能随你带走。合在一起，它们就是一次「能否带走」测试，对本体的每个部分只问一件事：**如果下个季度停止付费，你还能运行什么？** 这不是离开的计划，而是一个能告诉你到底在为什么付钱的问题，无论最终怎么决定都用得上。知道答案的团队，谈判方式和不知道的团队不一样。
+
+## 拿来问自己试点的五个问题
+
+**1. 你们实际用了什么？** Foundry 的 Resource Management 应用会展示「a breakdown of compute and storage resources consumed by Projects and Ontologies」（按项目和本体拆分的计算与存储资源消耗），见[用量类型文档](https://www.palantir.com/docs/foundry/resource-management/usage-types)。把试点这一年的报告拉出来，把支出分成三堆：数据集成（连接、管道、同步）、分析（看板、笔记本、临时查询）和业务应用（人们用来完成工作的界面和操作）。每一堆的大小，基本决定了后面的结论。
+
+**2. 本体里有什么，能不能拿出来？** Foundry 允许你[把本体的工作状态导出为 JSON 文件](https://www.palantir.com/docs/foundry/ontology-manager/export-import)，编辑后再导回去。同一页面提醒：「You should not depend on the exported JSON schema as it may change over time.」（不要依赖导出的 JSON 结构，它可能随时间变化。）处于 beta 阶段的 [SuperRepo](https://www.palantir.com/docs/foundry/superrepo/overview) 可以在代码仓库里以代码定义一个应用的本体类型，也能导入最初在界面里创建的类型。Palantir 表示，底层数据以「in its original format (such as CSV, Iceberg, or Parquet)」（原始格式，如 CSV、Iceberg 或 Parquet）保存，见[互操作性文档](https://www.palantir.com/docs/foundry/architecture-center/interoperability)，并可通过标准接口访问。所以请向客户团队问两个精确的问题：我们的对象类型、链接、操作和权限规则以什么格式交付？这个文件离开 Foundry 之后，由什么来运行？
+
+**3. 谁能改它，谁审过这些改动？** 在使用基于项目的权限的本体上（新建本体默认如此），本体资源[保存在某个项目里，由项目决定谁能查看、编辑和管理](https://www.palantir.com/docs/foundry/object-permissioning/ontology-permissions)：项目的 Editor 可以编辑其中的对象类型。资源还可以设为受保护，这样改动[必须在分支上进行，并通过带评审的提案合并](https://www.palantir.com/docs/foundry/ontologies/branching-ontology)。问一问：试点期间有多少对象类型是受保护的？有多少改动走了带评审的提案？如果答案是「很少」，那是关于你们流程的发现，而不是关于产品的。
+
+**4. 成本由什么驱动？** Foundry 用 [compute-seconds](https://www.palantir.com/docs/foundry/resource-management/usage-types) 计量计算工作，覆盖批处理、交互式和持续运行的作业，并指出交互式查询「more expensive than batch evaluation」（比批处理更贵），因为这些系统要一直保留空闲算力。[Resource Management](https://www.palantir.com/docs/foundry/resource-management/overview) 还会统计存储，并把用量与 enrollment 级别的上限对比。我们读到的文档讲的是用量如何计量，而不是要花多少钱。我们没有见过 Palantir 的价格或合同，本文也不引用任何价格：费率和上限请以你们自己的协议为准。问一问：第 1 题里的三堆中，是哪一堆消耗了 compute-seconds？如果试点里最忙的工作负载增长到三倍，你们的协议规定会怎样？
+
+**5. 哪些能随你带走，逐块看？** 把每一块分开看，而不是把平台当成一个整体，并写下哪些能随你带走：
+
+- **数据**：按 Palantir 自己的说法，它能带走：开放格式、标准接口，以及[导出到外部系统](https://www.palantir.com/docs/foundry/data-connection/export-overview)。导出功能尚未覆盖所有数据源类型，请核对你们用的那些。
+- **本体定义**：你能读到它，也能把它复制出来。我们读过的 Palantir 页面没有提到 Foundry 之外有哪个运行时能运行它。Palantir 提供为重新导入而设计的 JSON 导出（其结构官方提醒不要依赖）、对每个本体元素的 REST 访问，以及处于 beta 阶段、放在你自己托管的仓库里的代码化定义。这些都是读写 Foundry 本体的方式，所以要问 Palantir：还有什么能运行它？
+- **在它之上构建的应用**：代码是你的，后端不是。Ontology SDK 是为「treating Foundry as your backend」（把 Foundry 当作后端）而设计的，见 [SDK 文档](https://www.palantir.com/docs/foundry/ontology-sdk/overview)，所以这些应用调用的是 Foundry，离开它就需要一个新的后端才能运行。问一问：我们的应用里，哪些是自己持有的 SDK 代码，哪些只存在于 Foundry 内部？
+- **部署**：Palantir 的 [Apollo](https://www.palantir.com/docs/apollo/core/introduction) 负责在云端、本地和断网环境中升级和管理 Foundry。要替代的是这项服务，而不是一个文件。
+
+## 开源运行时能替代什么，不能替代什么
+
+我们在另一边也做了这次测试：一个全新的 ObjectStack 项目，加了一个业务对象（工单）和一组权限（计划员可以创建和编辑工单、读取自己的工单，但不能删除）。ObjectStack 是一个以 Apache 2.0 许可证发布的开源本体运行时，本文也由它发布。表格最后三行引用的是它自己的文档，而不是运行结果，因为那些正是它说自己不做的部分。
+
+本表中的「能替代」，意思是开源运行时在这个规模的应用上通过了那一项检查，并不表示我们重建了一个 Foundry 应用：我们没有创建任何记录，没有定义链接或操作，也没有以计划员身份登录去尝试删除。
+
+| 我们检查了什么 | 开源运行时的回答 | 对你的续约意味着什么 |
+|:--|:--|:--|
+| 定义是不是一组你自己持有的文件？ | 定义是普通 git 仓库中一个文件夹里的 40 个小 TypeScript 文件，其中大多是脚手架现在自带的起步应用。第一道检查读取了它们并通过，给出一条警告：还没有菜单项能打开新加的工单。 | 能替代，限于应用规模的模型：定义从第一天起就在你的仓库里。 |
+| 能否整体拿出来？ | 构建把整个定义写进一个 127,634 字节的文件：工单和它的那组权限，加上起步应用的三个示例对象、两组权限、示例数据和 11 种语言的标签。 | 能替代，限于这种规模的应用。运行时启动时，指明的产物就是这个文件。 |
+| 谁能做什么：修改与评审 | 允许计划员删除工单，是一个文件里的一行改动，构建出的文件里也出现了同样的一行改动。 | 能替代，限于改动的评审：权限改动是一份由人阅读并签字的前后对比。Foundry 的带评审分支提案在受保护资源上也能给你类似的记录。我们没有测试权限的实际执行。 |
+| 不需要厂商账号也能运行吗？ | 它在我们自己的机器上用一个本地数据库文件启动，提供了编程接口，并拒绝了一次匿名读取：「Authentication is required」（需要身份验证）。 | 能替代，但从此由你来运行：备份、升级和安全补丁都归你。 |
+| 集成许多大型源系统 | 它的文档：连接外部数据库「early and read-only by default」（尚处早期，默认只读），也「not a way to put one model over an existing estate」（不是在现有系统群之上铺一个统一模型的方式）。 | 不能替代。这部分留给 Foundry，或另一个集成平台。 |
+| 数据湖上的分析 | 它的文档：分析层覆盖的是应用自己的对象，「is not built to query a lake」（不是为查询数据湖而建）。 | 不能替代。Foundry 的分析工具留下，或迁到专门的分析技术栈。 |
+| 部署到需认证和断网的站点 | 它的文档：它是「open-source software you deploy and operate」（由你部署和运维的开源软件），「no compliance certification of its own」（自身不带合规认证）。 | 不能替代。这里没有对应 Apollo 托管发布的东西；为你的部署取得认证是你自己的工作。 |
+
+说白了：在起步应用加上我们自己的一个对象和一组权限上，开源运行时通过了我们做的四项检查。这说明它值得在试点中「业务应用加中等规模模型」的那部分上试一试，但不能证明它扛得住你们的应用。对于大规模搬运和分析数据的那部分，以及由 Palantir 替你运营平台这件事，它回答不了这次测试。
+
+评审者看到的那一行改动：
+
+```diff
+       allowEdit: true,
+-      allowDelete: false,
++      allowDelete: true,
+       readScope: 'own',
+```
+
+## 续约的理由
+
+支持续约最有力的论据，恰恰是本文用一个全新项目无法回答的。Palantir 表示，Foundry 的设计目标是「to serve as the data integration backbone for the most complex environments in the world」（成为全球最复杂环境中的数据集成骨干），见[数据集成文档](https://www.palantir.com/docs/foundry/data-integration/overview)：连接结构化和非结构化数据源，支持批量和流式传输，每个数据版本都有血缘，生产管道有发布检查。如果你们试点的价值来自这里，应用运行时就不是替代品，假装是的话，你会丢掉真正起作用的东西。
+
+还有四点对 Foundry 有利：
+
+- **分析开箱即用。** Contour、Quiver、Notepad、Fusion，以及较早的 Code Workbook（Palantir 文档中标为 legacy），覆盖表格、图表、代码和电子表格式分析，并有[连接 Power BI 和 Tableau 的连接器](https://www.palantir.com/docs/foundry/analytics/overview)，可以接上你们已有的工具。
+- **有人替你运营。** Apollo 带有 [FedRAMP、IL5 和 IL6 认证所要求的控制措施](https://www.palantir.com/docs/apollo/core/introduction)，还能升级断网环境。自己搭这些需要一个团队，而不是一项任务。
+- **Foundry 也有可评审的定义。** SuperRepo 中的本体即代码、JSON 导出和带评审的分支提案说明，「有版本、可评审」并不是开源运行时独有的。SuperRepo 处于 beta 阶段，请确认你们的 enrollment 上是否可用。
+- **Agent 能接入它。** 通过 [Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview)，外部 AI Agent 可以读取一个应用的对象、执行它的操作、查询它的数据，范围限于登录用户的权限和该应用设置的限制。MCP 是 AI Agent 调用系统工具的开放标准。
+
+我们更长的一篇[企业本体平台对比](/en/blog/enterprise-ontology-platform-comparison/)把 Foundry 与 Microsoft Fabric IQ、Databricks、Snowflake 和 Looker 放在一起比较，这里不再重复。
+
+## 怎么决定
+
+**照原样续约**：第 1 题的支出大多花在集成和分析上；本体主要描述的是存放在其他系统里的数据；或者你们需要部署到需认证或断网的环境。
+
+**缩小范围续约**：支出分散时。Foundry 可以[把清洗后的数据同步到数据仓库或数据湖等系统](https://www.palantir.com/docs/foundry/data-connection/export-overview)；建在上面的业务应用就可以放进由你们团队持有的定义里，而 Foundry 继续负责集成。本文没有测量这种组合：承诺之前，先用一个小规模验证把它算清楚。
+
+**不续约**：只有在试点几乎没用集成和分析、价值在于少数几个业务应用、而且你们准备好自己运行软件时才考虑。重建这些应用仍然是实打实的工作：没有自动迁移的路。
+
+## ObjectStack 解决不了什么
+
+- **大规模数据集成。** 它连接外部数据库的能力尚处早期，默认只读。如果试点的价值在于打通几十个系统，ObjectStack 替代不了。
+- **大数据上的分析。** 它的报表和看板覆盖的是应用自己的记录，而不是数据湖。
+- **运营和认证平台。** 它是由你部署和运维的软件，自身不带合规认证。可用性、备份、升级以及认证所需的审计都归你。
+- **Foundry 更细粒度的安全控制。** 我们测量的是对象级权限和一个「只读自己的记录」的读取范围，没有拿它们与 Foundry 的对象和属性安全策略、标记（markings）或基于分类的访问控制作比较。如果你们的试点依赖这些，先测这一项。
+- **迁移本身。** ObjectStack 没有提供 Foundry 本体导出的导入工具；我们在所测版本的仓库里搜索过，没有找到。Agent 可以把你们的对象类型改写成定义，但每一个都得有人检查。
+- **成熟度。** ObjectStack 比 Foundry 年轻，没有可比的合作伙伴网络，也没有大规模部署的记录。预计要自己多建一些。
+
+[什么情况下可执行业务本体是错误的工具](/zh-Hans/blog/when-not-to-use-an-executable-business-ontology/)，在另一篇文章里有更深入的讨论。
+
+## 让你的 Agent 指向定义
+
+如果测试表明试点的某一部分应该成为你自己持有的定义，就先在那一部分上试：[让你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)，让它把试点中的一个应用写成定义，然后评审这份 diff。主副本放在哪里为什么重要，见[业务应用该放在数据库里，还是放在代码仓库里？](/zh-Hans/blog/where-should-a-business-app-definition-live/)
+
+{/* the-proof */}
+## 证据
+
+以上所有内容均于 2026-12-11 在 ObjectStack **19.0.0** 上测量，每个 Palantir 页面也在同一天阅读。命令按实际运行列出，输出有删节。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 1. 一个全新项目
+
+```text
+$ npm create objectstack@latest -- pilot-renewal --skip-skills
+  ...
+  Template: starter — Companies, contacts and help articles, with tasks and notes from the platform in the menu — ready to extend
+  ...
+  ✓ Environment created!
+$ cd pilot-renewal
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+$ git init -q && git add -A && git commit -qm scaffold
+$ npx os generate object work_order
+  ✓ Created src/objects/work_order.object.ts
+  ✓ Updated src/objects/index.ts with export
+  ...
+  ⚠ No permission set grants pilot_renewal_work_order yet: only an administrator can open it
+$ npx os generate permission planner --object work_order
+  ✓ Created src/security/planner.permission.ts
+  ✓ Updated src/security/index.ts with export
+$ find src -type f | wc -l
+40
+```
+
+生成的权限组 `src/security/planner.permission.ts` 在 `pilot_renewal_work_order` 上授予 `allowRead`、`allowCreate` 和 `allowEdit`，并设置 `allowDelete: false` 和 `readScope: 'own'`。在 19.0.0 上，脚手架的默认模板是一个起步应用，含公司、联系人和帮助文章，带示例数据和 11 种语言的标签；工单和 planner 这组权限是我们仅有的两项添加。
+
+### 2. 检查与构建
+
+```text
+$ npx os validate > 03-validate.txt 2>&1; echo exit=$?
+exit=0
+$ cat 03-validate.txt
+  → Running author-time rules (92)...
+  ✓ Validation passed (196ms)
+  Data: 4 Objects  19 Fields
+  UI: 1 Apps  3 Views  1 Dashboards
+  Security: 3 Permissions
+  ⚠ object "pilot_renewal_work_order": no navigation entry opens object "pilot_renewal_work_order" (...), so the app shell offers no way to its list
+$ npx os build > 04-build.txt 2>&1; echo exit=$?
+exit=0
+$ cat 04-build.txt
+  ✓ Build complete (261ms)
+  ⚠ 1 author-time warning(s) — see above
+  Artifact: dist/objectstack.json (116.1 KB)
+$ wc -c dist/objectstack.json
+127634 dist/objectstack.json
+$ node -e 'const j=require("./dist/objectstack.json");console.log(Object.keys(j));console.log((j.objects||[]).map(o=>o.name));console.log(j.permissions.map(p=>p.name));console.log(JSON.stringify(j.permissions.find(p=>p.name==="pilot_renewal_planner")))'
+[ 'manifest', 'translations', 'i18n', 'objects', 'picklists', 'apps', 'views', 'dashboards',
+  'datasets', 'actions', 'flows', 'permissions', 'skills', 'knowledgeSources', 'data', 'requires' ]
+[ 'pilot_renewal_article', 'pilot_renewal_company', 'pilot_renewal_contact', 'pilot_renewal_work_order' ]
+[ 'pilot_renewal_member', 'pilot_renewal_staff', 'pilot_renewal_planner' ]
+{"name":"pilot_renewal_planner","label":"Planner","isDefault":false,
+  "objects":{"pilot_renewal_work_order":{"allowCreate":true,"allowRead":true,"allowEdit":true,
+  "allowDelete":false,"allowTransfer":false,"viewAllRecords":false,"modifyAllRecords":false,
+  "readScope":"own"}}}
+```
+
+这条警告说的是还没有菜单项能打开新加的工单，所以应用外壳没有通往它列表的入口：`os generate` 添加了对象，但没有添加菜单项。它不会阻止检查或构建。构建输出的「116.1 KB」数的是字符（118,884 ÷ 1,024）；文件是 127,634 字节，因为翻译后的标签用的是多字节字符。最后一行是构建文件 `permissions` 中 planner 那一条，此处为排版而换行。
+
+### 3. 权限改动只有一行
+
+```text
+$ git add -A && git commit -qm generated
+$ sed -i 's/allowDelete: false,/allowDelete: true,/' src/security/planner.permission.ts
+$ git diff --stat
+ src/security/planner.permission.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+$ npx os validate > 06b-validate.txt 2>&1; echo validate=$?
+validate=0
+$ npx os build > 06c-build.txt 2>&1; echo build=$?
+build=0
+$ diff <(node -e 'console.log(JSON.stringify(require(process.argv[1]),null,2))' before.json) \
+>      <(node -e 'console.log(JSON.stringify(require(process.argv[1]),null,2))' $PWD/dist/objectstack.json)
+3818c3818
+<           "allowDelete": false,
+---
+>           "allowDelete": true,
+$ git checkout -- .
+```
+
+`before.json` 是改动前复制的构建文件（我们运行时用的是完整路径）。
+
+### 4. 不需要账号就能运行
+
+```text
+$ npx os build > /dev/null 2>&1
+$ nohup npx os start -p 3463 > 07-start.txt 2>&1 &
+$ cat 07-start.txt
+  📦 Artifact: dist/objectstack.json
+  ...
+  ✓ Server is ready
+  ➜  API:       http://localhost:3463/
+  ➜  Console:   http://localhost:3463/_console/
+  ➜  MCP:       http://localhost:3463/api/v1/mcp
+  Driver:  SqlDriver(better-sqlite3)  → .../pilot-renewal/.objectstack/data/objectstack.db
+  Seeds:   com.example.pilot-renewal 15 rows
+
+$ curl -s http://localhost:3463/api/v1 | head -c 600
+{"version":"19.0.0","name":"ObjectStack API","apiName":"ObjectStack API","environment":"production",...
+$ curl -s -w '\nHTTP %{http_code}\n' http://localhost:3463/api/v1/data/pilot_renewal_work_order
+{"error":"UNAUTHENTICATED","code":"UNAUTHENTICATED","message":"Authentication is required to access this endpoint."}
+HTTP 401
+```
+
+服务器在后台启动，完成这两次请求后即停止。
+
+### 5. ObjectStack 自己写明的局限，位于 19.0.0 标签
+
+标签 `@objectstack/cli@19.0.0` 对应提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)。
+
+- `content/docs/concepts/when-to-use.mdx` [第 37–42 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L37-L42)（集成许多现有系统：联邦「is early and read-only by default」）、[第 43–45 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L43-L45)（分析层「is not built to query a lake」）和[第 51–53 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L51-L53)（「open-source software you deploy and operate, and it carries no compliance certification of its own」）。
+- `content/docs/concepts/compare.mdx` [第 43–56 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/compare.mdx#L43-L56)（运营型本体，以 Palantir Ontology 为「the reference」）和[第 103–107 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/compare.mdx#L103-L107)（联邦「is not a way to put one model over an existing estate」）。
+- `content/docs/data-modeling/external-datasources.mdx` [第 449 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/external-datasources.mdx#L449)（「Federation is read-only by default」）。
+- `LICENSE` [第 2 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/LICENSE#L2)（Apache License, Version 2.0）。
+- 没有 Foundry 导入工具：在该标签下对整个仓库运行 `git grep -il 'foundry\|palantir'`，命中四个文件：上面的 `compare.mdx`、一张对比表里的「CloudFoundry」单元格、一篇随笔和一份设计记录。其中没有一个是导入工具。
+
+### 6. Palantir 来源，均于 2026-12-11 阅读
+
+- [The Ontology system](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)：本体是架构的核心；数据、逻辑、操作和安全。
+- [Usage types](https://www.palantir.com/docs/foundry/resource-management/usage-types)：按项目和本体统计用量；compute-seconds；批处理、交互式和持续计算；交互式查询更贵。
+- [Resource Management](https://www.palantir.com/docs/foundry/resource-management/overview)：计算和存储成本；enrollment 级别的上限。
+- [Export, edit, and import an Ontology](https://www.palantir.com/docs/foundry/ontology-manager/export-import)：JSON 导出与重新导入；「You should not depend on the exported JSON schema as it may change over time.」
+- [SuperRepo](https://www.palantir.com/docs/foundry/superrepo/overview)：beta；本体即代码；可导入在界面中创建的类型。
+- [Interoperability](https://www.palantir.com/docs/foundry/architecture-center/interoperability)：数据以原始和开放格式保存，可通过 REST、JDBC 和 S3 兼容接口访问；本体元素可通过 REST API 访问。
+- [Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview)：一个 MCP 服务器，外部 Agent 通过它读取对象、执行操作、查询本体数据，范围限于用户权限和应用限制。
+- [Ontology permissions](https://www.palantir.com/docs/foundry/object-permissioning/ontology-permissions)：基于项目的权限；项目的 Editor 可以编辑其中的对象类型。
+- [Branching the ontology](https://www.palantir.com/docs/foundry/ontologies/branching-ontology)：受保护资源在分支上修改，并通过带评审的提案合并。
+- [Ontology SDK](https://www.palantir.com/docs/foundry/ontology-sdk/overview)：「treating Foundry as your backend」。
+- [Exports](https://www.palantir.com/docs/foundry/data-connection/export-overview)：把数据集和数据流导出到外部系统。
+- [Data connectivity and integration](https://www.palantir.com/docs/foundry/data-integration/overview)：「the data integration backbone for the most complex environments in the world」。
+- [Analytics](https://www.palantir.com/docs/foundry/analytics/overview)：Contour、Quiver、Code Workbook（侧栏中标为 legacy）、Notepad、Fusion；Power BI 和 Tableau 连接器。
+- [Apollo introduction](https://www.palantir.com/docs/apollo/core/introduction)：在云端、本地和隔离网络环境中管理 Palantir 软件；具备 FedRAMP、IL5 和 IL6 所需的控制措施。
