@@ -1,0 +1,314 @@
+---
+title: AI 报出的各阶段销售管道金额，能信吗？
+description: 信 AI 给出的销售数字之前先核三件事：数字由系统算出，只算提问者自己能看到的记录，换一种方式再算一遍结果一致。两位销售得到两个不同的合计，都对；一个跨两类记录的问题被拒绝。
+author: ObjectStack Team
+date: 2026-12-16
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - AI Agent
+  - Agent 权限
+  - 语义层
+  - 销售管道
+---
+
+**简短的回答。** AI 报出的销售管道数字，满足三个条件就可以信：数字是系统算的，不是模型算的；只算了提问者有权看到的商机；一份报表能给出同样的数字。这样一来，两位销售问同一个问题会得到不同的合计，而且都对。先确认一件事：有没有人把「销售管道」定义成助手能查到的一个具名数字。我们的测试里没有人定义过，于是系统让助手去问用户指的是哪个数字。一个跨两类记录的问题，在有人写好并审过定义之前会被拒绝。
+
+*基于 ObjectStack 19.0.0 实测，即今天新安装得到的版本；用的是发布标签下的开源 CRM 示例，改成每位销售只能看到自己的商机。所有请求和响应见[证据](#证据)。*
+
+## 三项检查，以及回答它们的那一行
+
+销售主管在 AI 助手里输入「每个阶段的销售管道有多少？」，得到一张整齐的表。要不要把这张表放到董事会面前，取决于三个谁都能核对的问题：
+
+1. **算术是谁做的？** 语言模型读一串商机、在「脑子里」相加，可能漏掉一行、重复一行，甚至编出一行。由数据库算好再交回来的合计不会有这种问题。
+2. **算的是谁的商机？** 只能看自己商机的销售，拿到的应该是自己商机的合计。如果助手把所有人的都算进去，就等于把公司的管道泄露给了一位销售。如果只算了这位销售的，而主管把它当成公司合计，董事会看到的就是错的数字。
+3. **报表对得上吗？** 无法用另一种方式复现的数字，是无法辩护的数字。
+
+在 ObjectStack 上，这三个问题的答案和数字一起到达。计数工具交回给我们的每一个合计，都附带一行说明：算了什么、怎么算、多少条记录，并说明只计入了提问者能看到的记录。这一行由系统写出，不是模型写的。我们把它叫做**收据**：
+
+```text
+Source: Opportunities (crm_opportunity); sum of Deal Value, count; grouped by Stage; 4 records; only records visible to you.
+```
+
+有了收据，没看着数字产生过程的人也能核对它。「4 records」和「only records visible to you」告诉读者：这个合计只限于提问者自己的视野，以及有多少条商机计入其中。工具自己的说明也要求 Agent 在给出任何数字时，把这一行作为出处引用。
+
+## 我们问了什么，得到了什么
+
+我们搭起开源 CRM 示例，里面有十二条商机和两位销售。Ada 拥有一位客户的四条商机，Ben 拥有另一位客户的四条，剩下四条两人都不拥有。然后我们分别以这两个人的身份调用应用内置的 Agent 连接，各自使用在本人账户上创建的访问密钥。一位能看到全部商机的管理员也问了同样的问题，作为对照。每一次工具调用都由我们自己发出，和 Agent 发出的完全一样；我们没有测量模型如何选择这些调用。
+
+| 我们做了什么 | 系统怎么回答 | 对你意味着什么 |
+|:--|:--|:--|
+| 用问题原本的词「pipeline」和「stage」去问 | 什么都没算。「pipeline」不等于任何已定义的数字；系统说它最多只能对应「阶段」这个分组，而单有分组不构成答案。Agent 被告知**去问用户指的是哪个数字**。 | 这个词在不同公司意思不同。最接近的已定义数字是商机总额，它包含赢单和输单，所以猜就会猜错。系统让 Agent 去问，而不是去猜。 |
+| 以 Ada 的身份问各阶段的商机金额 | 三个阶段，4 条商机，合计 **345,000**。收据写着「only records visible to you」。 | Ada 的答案就是 Ada 的商机，而且答案自己说明了这一点。 |
+| 以 Ben 的身份问同一个问题 | 两个阶段，4 条商机，**915,000**。 | 同一个问题，不同的合计。两个都对。 |
+| 对销售管道仪表盘所用的那个已保存指标问同一个问题，再把每个人的商机列表按阶段相加 | Ada、Ben 和管理员，逐个阶段都是同样的数字。 | 助手的数字可以拿应用自己的报表数据、也可以拿商机本身来核对。 |
+| 以能看到全部商机的管理员身份问同一个问题 | 五个阶段，12 条商机，**1,415,000**：Ada 的 345,000，Ben 的 915,000，以及两人都不拥有的 155,000。 | 各人的视野能加总对上，没有重复计算，也没有遗漏。 |
+| 按客户所属行业分组问商机金额，而行业记在客户记录上，不在商机上 | **拒绝，什么都没算。**提示信息给出了两种改问的办法。 | 它宁可说不，也不交回一个看似合理的错数字。 |
+| 新增一个定义「按行业的金额」，把商机和客户连起来，再问一遍 | 按每个人的权限作答：Ada，Technology 345,000。Ben，Finance 915,000。管理员，Finance 915,000 和 Technology 500,000。 | 跨两类记录的问题，要有人定义之后才能回答，而不是靠模型临场发挥。 |
+
+## 一个问题，两个正确答案
+
+Ada 和 Ben 问了同一件事，得到 345,000 和 915,000。两个数字都没错。每个人算的都是自己有权看到的商机，因为计数工具以连接 Agent 的那个人的身份运行，遵循的规则和决定这个人在界面上能看到什么的规则相同。ObjectStack 的文档[也是这么说的](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L20-L23)：数据工具以调用者本人的身份运行，所以「谁能看到哪些记录」的规则对 Agent 和对应用其他部分完全一样。说白了：Agent 看到的就是它的用户看到的，一点不多。
+
+这消除的是一种悄无声息的风险。如果助手用一个能看到一切的共享服务账号连接，Ada 和 Ben 拿到的都会是公司合计。这就是数据泄露，而且答案里看不出来，因为那个数字看起来很合理。这里收据能帮上忙：它说明合计只覆盖提问者能看到的记录，以及一共多少条。它不会写出提问者是谁，所以真正的保护在于 Agent 怎么连接：每个人用自己的密钥，而不是一把共享的密钥。需要公司合计的销售主管，要以能看到全公司的身份来问，得到 1,415,000。
+
+我们还以每个人的身份，用另外两种方式核对了计数工具的数字。第一种是示例的销售管道仪表盘所依据的那个已保存指标，直接通过应用的报表接口查询。我们没有打开仪表盘界面；它自己的卡片只显示未结束的商机，所以不会显示赢单和输单阶段。第二种是这个人能打开的商机列表，在平台之外按阶段相加。后者才是独立的核对，因为指标和计数工具跑在同一个引擎上。三种方式对三个人逐个阶段全部一致。文档还说，对某些人隐藏个别字段（比如商机金额）的规则，同样适用于 Agent。这一点我们没有测试：我们测的是每个人能看到哪些商机，没有对任何人隐藏字段。
+
+## 「销售管道」是个词，不是个数字
+
+整次测试里最有用的回答是一个反问。用「pipeline」和「stage」这两个词去问时，系统什么都没算。它告诉 Agent：「pipeline」不等于应用定义的任何东西，最多只能对应「阶段」这个分组；「stage」是分组方式，不是数字；并且「a grouping alone is no answer: ask the user which number they mean」，即单有分组不构成答案，要问用户指的是哪个数字。
+
+这样处理是对的，因为最接近的已定义数字并不是销售管道。CRM 示例用自己的话把商机总额定义为[「每个阶段所有商机金额之和，未结束、赢单、输单一律计入，所以它既不是未结束的销售管道，也不是已入账的收入」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/datasets/opportunity.dataset.ts#L83-L85)。如果 Agent 悄悄用这个总额回答「销售管道」，就会把赢单和输单都算成管道。对管理员来说，那是 1,415,000，而三个未结束阶段实际只有 710,000。示例应用用文字描述过未结束的管道，仪表盘上也有一张对应的卡片，但没有人把它定义成助手能查到的具名数字。在有人这么做之前，反问是唯一诚实的回答，代价只是用户多回一句话。
+
+背后的机制是**受治理的指标**：由人定义一次的数字，带名称、通俗说明和人们平时用来称呼它的词，这样「商机金额」永远指同一个求和。同样的思路有时也叫[语义层](/zh-Hans/glossary/semantic-layer/)。在 19.0.0 上，Agent 连接被要求先找这样的指标，答案不是来自指标时要说明；[连接指南](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)描述了这条规则。我们改用「deal value」再问时，系统恰好匹配到一个已定义的数字，用它作答，并注明该指标是出处。
+
+## 它不肯回答的问题
+
+开源的计数工具一次只数一类记录。ObjectStack 自己的指南也这么说：用它的原话，它[「does not join across objects」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L25-L34)，意思是它不能在一个答案里把商机和客户合在一起算。我们让它按客户所属行业统计商机金额，而行业存在客户上，不在商机上。它在执行任何查询之前就拒绝了，并说明原因：它只按商机自己的字段分组，可以改为按客户分组，或者去统计客户本身。
+
+有两个细节关乎信任。第一，没有返回任何看起来像答案的东西：没有零，也没有空表。第二，范围更窄的问题是可以的。「只看科技行业客户，各阶段的商机金额」得到了回答，因为按关联记录筛选是支持的，按它分组则不支持。Ada 得到她的 345,000；Ben 的客户在金融行业，他没有得到任何行，收据写着「0 records」；管理员得到五个阶段共 500,000。
+
+我们一定义，这个跨对象的问题就能回答了。我们给应用加了一个文件：一个叫「按行业的金额」的指标，把商机和客户连起来。数据集参考文档说，平台根据记录之间的关联推导连接，并[对每个被连接的对象分别应用每个人的权限](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)。我们只在商机这一侧验证了这一点：示例里每个用户都能看到所有客户。通过 Agent 连接去问，Ada 看到 Technology 345,000；Ben 看到 Finance 915,000；管理员看到 Finance 915,000 和 Technology 500,000，其中包括两位销售都不拥有的商机。这个定义是几十行代码。由开发者或编码 Agent 来写；对这个数字负责的人应当在上线前读它的通俗说明并批准。跨对象的数字应当放在这里：放在应用的定义里，而不是放在模型对连接方式的猜测里。这是每遇到一个这样的问题都要有人去做的工作，不是销售主管在聊天窗口里一个人就能完成的。
+
+## 支持 BI 工具加分析师的理由
+
+在数据仓库上跑商业智能工具，由一位掌握定义的分析师负责，是解决整个问题的有力方案，对很多公司来说也是更好的方案。
+
+- **它本来就能回答跨对象的问题。**连接、历史数据、来自多个系统的数据，正是数据仓库的用途。这里的开源计数工具，没有已定义的指标就做不到这些。
+- **分析师本人就是定义。**好的分析师知道「销售管道」不含赢单，也知道某个区域用另一种货币记账。受治理的指标只有在有人把这些写下来时才能体现。
+- **它的数字已经被信任。**如果董事会材料出自 BI 工具，在两边对齐之前，第二个事实来源是成本，而不是功能。
+
+Agent 这条路补上的东西更窄。它在商机所在的应用里作答，用的是实时数据，按提问者自己的权限，不需要再维护第二套权限模型，并且每个数字都附带收据。数据仓库里的副本往往用服务账号连接、按计划刷新，所以「这位销售此刻能看到什么」，只有在有人把规则在那边重建一遍时它才答得上来。很多团队会两者都要：董事会用 BI 工具，销售在某个周二下午随口一问用 Agent。
+
+## 它解决不了的事
+
+- **它控制不了模型。**收据和「去问用户」的指示都交给了 Agent。模型是引用收据、是去问，还是两者都跳过，取决于模型和客户端。我们没有测量模型；调用是我们自己发出的。
+- **它不替你定义数字。**系统让 Agent 去问「销售管道」指什么。仍然要有人来决定，把它写成指标，并保持更新。
+- **它不能让数据变对。**停在错误阶段的商机，多打了一个零的金额，都会被如实计入。收据告诉你算了什么，不告诉你该不该算。
+- **它不会自己做连接。**在开源框架里，跨两类记录的数字需要一个已定义的指标，如上所述，而这个指标是一次代码改动，由一个人写、另一个人审。ObjectStack 的文档说，其托管产品的内置助手另有一个跨对象汇总工具；我们没有测量它。
+- **多币种需要小心。**计数工具自己的说明写着：如果各条记录的金额币种不同，只能按币种分组作答。我们的示例只用了一种币种，所以没有测试。
+- **大的分组会被截断。**每次最多返回 50 个分组（比如一次分组里超过 50 个客户或产品），答案会说明还有更多。
+
+## 把你的 Agent 指向它
+
+如果你希望团队的 Agent 用站得住脚的数字回答销售问题，就让它以每个用户本人的身份连接应用，而不是以管理员身份，并给它你的销售主管认可的受治理指标。[把你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)，让它把这些指标写成一次可评审的改动。CRM 里的 AI 从哪里起步，见[CRM 里的 Agent 如何在权限内读取客户数据](/zh-Hans/blog/crm-ai-understands-customers/)；为什么工具列表对每个人都一样、答案却不同，见[Agent 可操作的应用](/zh-Hans/blog/agent-operable-apps-mcp-tools-user-permissions/)。相关术语见词汇表中的[行级安全](/zh-Hans/glossary/row-level-security/)。
+
+{/* the-proof */}
+## 证据
+
+以上内容均于 2026-12-11 在 ObjectStack **19.0.0** 上测量。响应只保留了相关字段；`…` 表示有删节，`$B` 即 `http://localhost:3465`。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 准备
+
+使用标签 `@objectstack/cli@19.0.0`（提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）下的 CRM 示例，基于已发布的 19.0.0 软件包安装：把它的 `workspace:*` 依赖改为 `19.0.0`，去掉测试和仅供测试的开发依赖。
+
+```text
+$ git -C ~/objectstack archive '@objectstack/cli@19.0.0' examples/app-crm | tar -x --strip-components=2
+$ npm install
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+两处改动，都只在证据里出现。第一，把商机设为私有，让每位销售只能看到自己拥有的商机。示例原本是[在整个组织内共享](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/objects/opportunity.object.ts#L12)的：
+
+```diff
+-  sharingModel: 'public_read_write',
++  sharingModel: 'private',
+```
+
+在这处改动记入应用的访问快照之前，平台拒绝启动应用，而访问快照正是评审者要读的文件：
+
+```text
+$ npx os dev --fresh -p 3465
+  ✗ Access matrix drift (1 change) — capability changes must be reviewed
+  • 'crm_opportunity' record baseline (OWD): public_read_write → private (affects every principal)
+  If intended, re-run with --update-access-matrix and commit the snapshot — its diff IS the review artifact.
+  ✗ objectstack.config did not load or compile — the reason is printed above; fix it before starting dev server
+$ npx os compile --update-access-matrix
+```
+
+第二，一个把商机和客户连起来的受治理指标 `src/datasets/pipeline-by-industry.dataset.ts`，从 `src/datasets/index.ts` 导出：
+
+```typescript
+export const PipelineByIndustryDataset = defineDataset({
+  name: 'crm_pipeline_by_industry',
+  label: 'Pipeline by Industry',
+  description: 'Opportunity amounts grouped by the industry of the customer account',
+  object: 'crm_opportunity',
+  include: ['account'],
+  dimensions: [
+    { name: 'industry', label: 'Industry', field: 'account.industry', type: 'string',
+      description: 'The industry of the customer account the opportunity is sold to.',
+      synonyms: ['customer industry', 'account industry'] },
+    { name: 'stage', label: 'Stage', field: 'stage', type: 'string',
+      description: 'Where the opportunity stands in the sales process.' },
+  ],
+  measures: [
+    { name: 'industry_amount', label: 'Amount by Industry', aggregate: 'sum', field: 'amount',
+      description: 'The sum of the Amount of every opportunity at every stage, open, won and lost alike.',
+      synonyms: ['deal value by industry'] },
+  ],
+});
+```
+
+测试时我们把这个数据集标为「Pipeline by Industry」。它唯一的度量把所有阶段都加进去，包括赢单和输单，所以在真实应用里应当按它实际的含义命名，比如「按行业的商机金额」。
+
+然后启动一个全新的一次性数据库，载入示例的 12 条商机种子数据：
+
+```text
+$ npx os dev --fresh -p 3465
+  ✓ Server is ready
+  ➜  MCP:       http://localhost:3465/api/v1/mcp
+  Seeds:   com.example.crm 28 rows
+```
+
+### 两位销售，两把密钥
+
+管理员登录后，用 `POST /api/v1/auth/admin/create-user` 创建 `ada@example.com` 和 `ben@example.com`，并以一条数据记录给每人分配示例中的 Sales Representative 岗位。每位销售登录、修改临时密码，然后在自己的账户上创建 API 密钥。管理员也创建了一把。在修改密码之前申请密钥会被拒绝；以下来自同一安装上另一次全新运行：
+
+```text
+$ curl -b ada.jar -X POST $B/api/v1/keys -d '{"name":"ada-agent"}'
+HTTP/1.1 403 Forbidden
+{"success":false,"error":{"code":"PASSWORD_RESET_REQUIRED","message":"You must change your password before continuing.","httpStatus":403}}
+```
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/auth/admin/create-user -d '{"email":"ada@example.com","password":"…","name":"ada"}'
+{"success":true,"data":{"user":{"id":"ySRm7OWf3SSNKRvuS97R08WnltMvP0pA","email":"ada@example.com","name":"ada"},…,"mustChangePassword":true,…}}
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"ySRm7OWf3SSNKRvuS97R08WnltMvP0pA","position":"crm_sales_rep"}'
+$ curl -b ada.jar -X POST $B/api/v1/keys -d '{"name":"ada-agent"}'
+{"success":true,"data":{…,"prefix":"osk_…","key":"osk_…"}}
+```
+
+本次运行中 Ben 的用户 id 是 `hflPw5r2WO1kfCcQgEvOQQIQnpFup1GT`。随后管理员把四条 Acme 商机交给 Ada，四条 Globex 商机交给 Ben（对 `PATCH /api/v1/data/crm_opportunity/:id` 设置 `owner_id`，共八次，每次都返回 `200`）；四条 Initech 商机留给管理员，所有种子记录原本都归管理员所有。
+
+下面每一次 Agent 调用，都是带 `Authorization: Bearer` 和本人密钥、发往 `/api/v1/mcp` 的 JSON-RPC `tools/call`。握手返回 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`，工具列表共 20 个工具，其中包括 `aggregate_records`、`list_datasets` 和 `query_dataset`。
+
+### 1. 「pipeline」和「stage」
+
+```text
+# as ADA — list_datasets {"terms":["pipeline","stage"]}
+"candidates": [ { "term": "pipeline", "dataset": "crm_opportunity_metrics", "member": "dimensions.stage" } ],
+"nextStep": {
+  "decision": "candidates_only",
+  "terms": [ "pipeline" ],
+  "note": "\"pipeline\" matches no member exactly; it may name a grouping: Stage (dataset: Opportunity Metrics).
+           A possible grouping is not a question: do not ask the user about it, and it does not stop a matched
+           measure; group the answer only as the question asks. A grouping alone is no answer: ask the user
+           which number they mean. \"stage\" equals a grouping, not a number: Stage (dataset: Opportunity
+           Metrics); Stage (dataset: Pipeline by Industry)." }
+```
+
+Ben 和管理员得到的 `nextStep` 相同。改用 `["deal value","stage"]` 时，三人都得到 `"decision": "one_measure"`：「\"deal value\" equals one measure: Total Amount (dataset: Opportunity Metrics) … Answer with query_dataset using that measure, and cite the answer's sourceLine as its source.」
+
+### 2. 按阶段的合计，逐人
+
+Agent 的计数工具：
+
+```text
+# aggregate_records {"objectName":"crm_opportunity",
+#   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}],
+#   "groupBy":["stage"]}
+
+# as ADA
+"rows": [ { "stage": "qualification", "stage__label": "Qualification", "total": 60000,  "deals": 1 },
+          { "stage": "proposal",      "stage__label": "Proposal",      "total": 120000, "deals": 1 },
+          { "stage": "closed_won",    "stage__label": "Closed Won",    "total": 165000, "deals": 2 } ],
+"totalGroups": 3,
+"source": { "object": "crm_opportunity", "scope": "visible_to_you", "records": 4,
+  "line": "Source: Opportunities (crm_opportunity); sum of Deal Value, count; grouped by Stage; 4 records; only records visible to you." }
+
+# as BEN
+"rows": [ { "stage": "qualification", …, "total": 450000, "deals": 1 },
+          { "stage": "closed_won",    …, "total": 465000, "deals": 3 } ], …
+"source": { "scope": "visible_to_you", "records": 4, "line": "… 4 records; only records visible to you." }
+
+# as the ADMINISTRATOR
+"rows": [ { "stage": "prospecting",   …, "total": 80000,  "deals": 1 },
+          { "stage": "qualification", …, "total": 510000, "deals": 2 },
+          { "stage": "proposal",      …, "total": 120000, "deals": 1 },
+          { "stage": "closed_won",    …, "total": 690000, "deals": 7 },
+          { "stage": "closed_lost",   …, "total": 15000,  "deals": 1 } ], …
+"source": { "line": "… 12 records; only records visible to you." }
+```
+
+收据里的「Deal Value」是示例翻译包中金额字段的英文标签。通过 Agent 调用受治理指标，即在 `crm_opportunity_metrics` 上按 `stage` 查询 `total_amount` 和 `opp_count` 的 `query_dataset`，对每个人都返回了同样的行，并带有 `"sourceLine": "Metrics: Total Amount, Opportunities (dataset: Opportunity Metrics); grouped by: Stage"`。
+
+### 3. 用另外两种方式得到同样的合计
+
+报表路径：以每个人的会话，通过应用的报表接口查询同一个已保存指标。
+
+```text
+$ curl -b ada.jar -X POST $B/api/v1/analytics/dataset/query \
+    -d '{"datasetName":"crm_opportunity_metrics","selection":{"measures":["total_amount","opp_count"],"dimensions":["stage"]}}'
+ADA   [{"stage":"Closed Won","total_amount":165000,"opp_count":2},{"stage":"Proposal","total_amount":120000,"opp_count":1},
+       {"stage":"Qualification","total_amount":60000,"opp_count":1}]
+BEN   [{"stage":"Closed Won","total_amount":465000,"opp_count":3},{"stage":"Qualification","total_amount":450000,"opp_count":1}]
+ADMIN [{"stage":"Closed Lost","total_amount":15000,"opp_count":1},{"stage":"Closed Won","total_amount":690000,"opp_count":7},
+       {"stage":"Proposal","total_amount":120000,"opp_count":1},{"stage":"Prospecting","total_amount":80000,"opp_count":1},
+       {"stage":"Qualification","total_amount":510000,"opp_count":2}]
+```
+
+普通的记录列表，在平台之外把每个人的商机按阶段相加：
+
+```text
+$ curl -b ada.jar "$B/api/v1/data/crm_opportunity?fields=name,stage,amount&limit=50"
+ADA   4 rows  {"qualification":60000,"closed_won":165000,"proposal":120000}
+BEN   4 rows  {"closed_won":465000,"qualification":450000}
+ADMIN 12 rows {"closed_won":690000,"closed_lost":15000,"qualification":510000,"prospecting":80000,"proposal":120000}
+```
+
+种子文件也对得上：四条 Acme 商机是 120,000（提案）、60,000（资格确认）、90,000 和 75,000（赢单），合计就是 Ada 的 345,000；四条 Globex 商机是 450,000（资格确认）和 110,000、145,000、210,000（赢单），合计就是 Ben 的 915,000。
+
+### 4. 跨两类记录
+
+用计数工具按客户行业分组，三人分别去问：
+
+```text
+# aggregate_records {"objectName":"crm_opportunity","aggregations":[{"function":"sum","field":"amount","alias":"total"}],
+#   "groupBy":["account.industry"]}
+isError: true
+{ "error": { "code": "INVALID_FIELD",
+  "message": "aggregate('crm_opportunity'): groupBy.0 groups by 'account.industry', a path 1 relation hop deep: groupBy
+              groups by the columns of 'crm_opportunity' itself, by their bare names (0 hops deep). The query was NOT
+              run. Group by 'account' itself (one group per related record), or aggregate the related object.",
+  "status": 400 } }
+```
+
+改为在关联字段下嵌套筛选，调用会得到回答：
+
+```text
+# aggregate_records … "groupBy":["stage"], "where":{"account":{"industry":"technology"}}
+ADA    3 stages, 4 records:  qualification 60000, proposal 120000, closed_won 165000
+BEN    "rows": [], "records": 0  — "… filter {\"account\":{\"industry\":\"technology\"}}; 0 records; only records visible to you."
+ADMIN  5 stages, 8 records:  prospecting 80000, qualification 60000, proposal 120000, closed_won 225000, closed_lost 15000
+```
+
+同样的筛选写成点号路径 `{"account.industry":"technology"}` 会以 `INVALID_FIELD` 被拒绝，提示信息为「No backend serves the path, so the predicate can only match zero records: the query was refused instead of answered with an empty list.」。向商机指标要一个它没有声明的 `industry` 分组也会被拒绝，并列出它实际拥有的度量和分组。
+
+新增的指标，通过 Agent 查询：
+
+```text
+# query_dataset {"datasetName":"crm_pipeline_by_industry","selection":{"measures":["industry_amount"],"dimensions":["industry"]}}
+ADA    [{"industry":"Technology","industry_amount":345000}]
+BEN    [{"industry":"Finance","industry_amount":915000}]
+ADMIN  [{"industry":"Finance","industry_amount":915000},{"industry":"Technology","industry_amount":500000}]
+"sourceLine": "Metric: Amount by Industry (dataset: Pipeline by Industry); grouped by: Industry"
+```
+
+### 出处（19.0.0 标签）
+
+- `ai/natural-language-queries.mdx`：[第 20–23 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L20-L23)（数据工具以调用者身份运行）和[第 25–34 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L25-L34)（单对象、不做连接；托管助手的跨对象工具）。
+- `ai/connect-mcp.mdx`：[第 380–397 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)（先找受治理的指标）和[第 734–737 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L734-L737)（每次调用都以调用者身份运行，字段级安全也包括在内）。
+- `references/ui/dataset.mdx`：[第 11–21 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)（连接由对象关系图推导；权限按每个被连接的对象分别应用）。
+- `examples/app-crm/src/datasets/opportunity.dataset.ts`：[第 83–85 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/datasets/opportunity.dataset.ts#L83-L85)（商机总额既不是管道也不是收入）。

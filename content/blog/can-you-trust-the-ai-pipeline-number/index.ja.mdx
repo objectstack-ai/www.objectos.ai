@@ -1,0 +1,314 @@
+---
+title: AI が答えたステージ別のパイプライン金額は信用できるか？
+description: AI の売上集計を信じる前に確かめる三つのこと。システムが数えたか、質問者自身の権限で数えたか、別の数え方でも一致するか。二人の営業に二つの異なる合計、どちらも正しい。二種類のレコードをまたぐ質問は拒否された。
+author: ObjectStack Team
+date: 2026-12-16
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - AI エージェント
+  - エージェントの権限
+  - セマンティックレイヤー
+  - 営業パイプライン
+---
+
+**短い答え。** AI が出したパイプラインの数字は、三つの条件がそろえば信用できます。数えたのがモデルではなくシステムであること。質問した人が見てよい商談だけを数えたこと。レポートでも同じ数字が出ること。そうなると、同じ質問をした二人の営業が別々の合計を受け取り、どちらも正しいということが起きます。まず確かめてほしいのは、誰かが「パイプライン」をアシスタントが参照できる名前付きの数字として定義しているかどうかです。私たちのテストでは誰も定義しておらず、システムはアシスタントに、どの数字のことかをユーザーに聞くよう指示しました。二種類のレコードをまたぐ質問は、誰かが定義を書いてレビューするまで拒否されます。
+
+*ObjectStack 19.0.0（今日新規インストールで入るバージョン）で測定。リリースタグのオープンソース CRM サンプルを使い、各営業が自分の商談だけを見るように変更した。すべてのリクエストとレスポンスは[証拠](#証拠)にある。*
+
+## 三つのチェックと、それに答える一行
+
+営業責任者が AI アシスタントに「各ステージのパイプラインはいくら？」と入力し、きれいな表を受け取ります。その表を取締役会に出してよいかどうかは、誰でも確かめられる三つの問いで決まります。
+
+1. **計算したのは誰か？** 商談の一覧を読んで頭の中で足し合わせる言語モデルは、行を落としたり、二重に数えたり、でっち上げたりすることがあります。データベースが計算して返した合計には、その失敗はありません。
+2. **誰の商談を数えたか？** 自分の商談しか見られない営業には、自分の商談の合計が返るべきです。アシスタントが全員の分を数えれば、会社のパイプラインを一人の営業に漏らしたことになります。その営業の分だけを数え、営業責任者がそれを会社の合計だと読めば、取締役会は間違った数字を見ることになります。
+3. **レポートと一致するか？** 別の方法で再現できない数字は、説明できない数字です。
+
+ObjectStack では、三つの答えが数字と一緒に届きます。集計ツールが返したすべての合計には一行が付いていて、何をどう数えたか、何件のレコードか、そして質問者に見えるレコードだけを含めたことが書かれています。この行を書くのはシステムで、モデルではありません。私たちはこれを**レシート**と呼びます。
+
+```text
+Source: Opportunities (crm_opportunity); sum of Deal Value, count; grouped by Stage; 4 records; only records visible to you.
+```
+
+レシートがあるからこそ、数字ができる過程を見ていない人でもそれを確かめられます。「4 records」と「only records visible to you」は、合計が質問者自身の見える範囲に限られていること、そして何件の商談が含まれたかを読み手に伝えます。ツール自身の説明も、エージェントが数字を示すときはこの行を出典として引用するよう求めています。
+
+## 何を聞き、何が返ってきたか
+
+オープンソースの CRM サンプルを、商談 12 件と営業 2 人で用意しました。Ada はある顧客の商談 4 件を、Ben は別の顧客の 4 件を担当し、残り 4 件はどちらのものでもありません。次に、アプリに組み込まれたエージェント接続を、それぞれ本人のアカウントで作ったアクセスキーを使って、二人それぞれとして呼び出しました。比較のため、すべての商談を見られる管理者も同じ質問をしました。ツール呼び出しはすべて私たち自身が、エージェントが送るのとまったく同じ形で送りました。モデルが呼び出しを選ぶ様子は測定していません。
+
+| 何をしたか | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| 質問そのままの言葉「pipeline」と「stage」で聞いた | 何も計算されなかった。「pipeline」は定義済みのどの数字にも一致せず、システムによれば、せいぜいステージという分け方を指す可能性があるだけで、分け方だけでは答えにならない。エージェントは**どの数字のことかをユーザーに聞く**よう指示された。 | この言葉の意味は会社によって違う。いちばん近い定義済みの数字である商談総額には受注と失注が含まれるので、推測すれば間違っていた。システムは推測させず、聞かせた。 |
+| Ada としてステージ別の商談金額を聞いた | 3 ステージ、商談 4 件、合計 **345,000**。レシートには「only records visible to you」とある。 | Ada の答えは Ada の商談で、答え自身がそう言っている。 |
+| Ben として同じ質問 | 2 ステージ、商談 4 件、**915,000**。 | 同じ質問に別の合計。どちらも正しい。 |
+| パイプラインのダッシュボードが使う保存済みの指標に同じ質問をし、さらに商談の一覧をステージ別に足し合わせた（各人について） | Ada、Ben、管理者のいずれも、ステージごとに同じ数字。 | アシスタントの数字は、アプリ自身のレポート用データとも、商談そのものとも照合できる。 |
+| すべての商談を見られる管理者として同じ質問 | 5 ステージ、商談 12 件、**1,415,000**。Ada の 345,000、Ben の 915,000、どちらのものでもない商談 155,000。 | 各人の見え方は足し合わせると一致する。二重計上も漏れもない。 |
+| 顧客の業種でまとめた商談金額を聞いた。業種は商談ではなく顧客レコードにある | **拒否され、何も計算されなかった。**メッセージは代わりに答えを得る方法を二つ示した。 | もっともらしい誤った数字を返すより、できないと言う。 |
+| 商談と顧客を結ぶ定義「業種別の金額」を一つ追加して、もう一度聞いた | 各人の権限で回答。Ada は Technology 345,000。Ben は Finance 915,000。管理者は Finance 915,000 と Technology 500,000。 | 二種類のレコードをまたぐ質問は、モデルの即興ではなく、誰かが定義したときに答えられるようになる。 |
+
+## 一つの質問に二つの正しい答え
+
+Ada と Ben は同じことを聞き、345,000 と 915,000 を受け取りました。どちらの数字も間違っていません。それぞれ、その人が見てよい商談を数えたのです。集計ツールはエージェントを接続した本人として動き、その人が画面で何を見られるかを決めるのと同じルールに従うからです。ObjectStack のドキュメントも[同じことを述べています](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L20-L23)。データツールは呼び出した本人として動くので、誰がどのレコードを見られるかというルールが、アプリのほかの部分とまったく同じようにエージェントにも適用されます。平たく言えば、エージェントにはそのユーザーが見るものが見え、それ以上は見えません。
+
+これで取り除かれるのは、目立たないリスクです。何でも見えるサービスアカウント一つで接続したアシスタントなら、Ada にも Ben にも会社全体の合計を返していたでしょう。それはデータ漏えいですが、数字がもっともらしく見えるので、答えからは誰も気づきません。ここではレシートが役に立ちます。合計は質問した本人に見えるレコードだけを対象にしていること、そしてそれが何件だったかを示します。ただし質問者の名前は書かれないので、守りはエージェントの接続のしかたにあります。共有のキーではなく、一人ひとり自分のキーで接続することです。会社全体の数字が必要な営業責任者は、会社全体を見られる人として聞き、1,415,000 を受け取ります。
+
+集計ツールの数字は、各人について別の二つの方法でも確かめました。一つ目は、サンプルのパイプラインのダッシュボードが使う保存済みの指標を、アプリのレポート用インターフェースから直接問い合わせる方法です。ダッシュボードの画面は開いていません。その画面のタイルは未完了の商談だけを表示するので、受注と失注のステージは出てきません。二つ目は、その人が開ける商談の一覧を、プラットフォームの外でステージ別に足し合わせる方法です。指標と集計ツールは同じエンジンで動くので、こちらが独立した照合になります。三つの方法は、三人ともステージごとに一致しました。ドキュメントには、特定の項目（たとえば商談の金額）を一部の人から隠す設定も同じようにエージェントに適用されるとあります。これは試していません。測ったのは各人がどの商談を見られるかで、誰からも項目を隠してはいません。
+
+## 「パイプライン」は言葉であって数字ではない
+
+このテストでいちばん役に立った答えは、問い返しでした。「pipeline」と「stage」という言葉で聞かれたとき、システムは何も計算しませんでした。エージェントに対し、「pipeline」はアプリが定義するどれにも一致せず、せいぜいステージという分け方を指す可能性があるだけだと伝え、「stage」は分け方であって数字ではないと伝え、さらに「a grouping alone is no answer: ask the user which number they mean」、つまり分け方だけでは答えにならないので、どの数字のことかをユーザーに聞くようにと伝えました。
+
+これは正しい判断です。いちばん近い定義済みの数字はパイプラインではないからです。CRM サンプルは商談総額を、自身の言葉で[「すべてのステージのすべての商談の金額の合計。未完了、受注、失注を区別しないので、未完了のパイプラインでも計上済みの売上でもない」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/datasets/opportunity.dataset.ts#L83-L85)と定義しています。もしエージェントが「パイプライン」に黙ってこの総額で答えていれば、受注と失注の商談までパイプラインとして報告したことになります。管理者の場合、未完了の三つのステージは 710,000 なのに、1,415,000 と答えることになります。サンプルアプリは未完了のパイプラインを文章では説明しており、ダッシュボードにもそのためのタイルがありますが、アシスタントが参照できる名前付きの数字として定義した人はいませんでした。誰かがそうするまでは、聞き返すことが唯一の誠実な答えであり、ユーザーの手間は一回の返事で済みます。
+
+この仕組みが**管理された指標**です。人が一度だけ定義する数字で、名前、わかりやすい説明、そして人々がそれを呼ぶときの言葉を持ち、「商談金額」がいつも同じ合計を指すようにします。同じ考え方は[セマンティックレイヤー](/ja/glossary/semantic-layer/)と呼ばれることもあります。19.0.0 では、エージェント接続はまずこうした指標を探し、答えが指標に基づかないときはそう言うよう指示されています。[接続ガイド](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)がそのルールを説明しています。「deal value」で聞き直すと、システムは定義済みの数字にちょうど一つ一致し、それで答え、出典としてその指標を示しました。
+
+## 答えなかった質問
+
+オープンソースの集計ツールは、一度に一種類のレコードしか数えません。ObjectStack 自身のガイドもそう書いています。その言葉どおりに言えば[「does not join across objects」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L25-L34)、つまり商談と顧客を一つの答えの中で組み合わせることはできません。顧客の業種別の商談金額を聞きました。業種は商談ではなく顧客に保存されています。ツールは何も実行する前に拒否し、理由を述べました。商談自身の項目でしかまとめられないので、顧客でまとめるか、顧客のほうを集計するように、というものです。
+
+信頼にかかわる点が二つあります。第一に、答えのように見えるものは何も返ってきませんでした。ゼロも、空の表もありません。第二に、もっと絞った質問は通りました。「テクノロジー業種の顧客に限った、ステージ別の商談金額」には答えが返りました。関連レコードで絞り込むことはできても、それでまとめることはできないからです。Ada は自分の 345,000 を受け取り、顧客が金融業の Ben は行がなく、レシートには「0 records」とありました。管理者は 5 ステージで 500,000 を受け取りました。
+
+オブジェクトをまたぐこの質問は、定義したとたんに答えられるようになりました。アプリにファイルを一つ加えました。商談とその顧客を結ぶ「業種別の金額」という指標です。データセットのリファレンスによれば、プラットフォームはレコード間のつながりから結合を導き、[結合された各オブジェクトに一人ひとりの権限を適用します](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)。これを確かめたのは商談の側だけです。サンプルでは、どのユーザーもすべての顧客を見られます。エージェント接続を通じて聞くと、Ada には Technology 345,000、Ben には Finance 915,000、管理者には Finance 915,000 と Technology 500,000 が見えました。管理者の数字には、どちらの営業のものでもない商談が含まれています。この定義は数十行のコードです。書くのは開発者かコーディングエージェントで、その数字に責任を持つ人が、公開前にわかりやすい説明を読んで承認すべきです。オブジェクトをまたぐ数字の置き場所はそこ、つまりアプリの定義の中であって、モデルが推測する結合の中ではありません。これはこうした質問ごとに誰かがやらなければならない作業で、営業責任者がチャット画面から一人でできることではありません。
+
+## BI ツールとアナリストを選ぶ理由
+
+データウェアハウス上の BI ツールを、定義に責任を持つアナリストが運用するのは、この問題全体への有力な答えであり、多くの会社にとってはより良い答えです。
+
+- **オブジェクトをまたぐ質問にもう答えられる。**結合、履歴、複数システムのデータこそ、ウェアハウスの役目です。ここで紹介したオープンソースの集計ツールは、定義済みの指標がなければどれもできません。
+- **アナリスト自身が定義である。**優れたアナリストは、「パイプライン」に受注済みの商談が含まれないことも、ある地域が別の通貨で計上していることも知っています。管理された指標がそれを反映するのは、誰かが書き残したときだけです。
+- **その数字はすでに信頼されている。**取締役会の資料が BI ツールから出ているなら、二つが一致するまでは、二つ目の情報源は機能ではなくコストです。
+
+エージェントの道が加えるものは、もっと狭い範囲です。商談があるアプリの中で、生きたデータから、質問者自身の権限で答えます。合わせ続けるべき二つ目の権限モデルは要らず、すべての数字にレシートが付きます。ウェアハウスのコピーは、サービスアカウントと更新スケジュールで動いていることが多く、「この営業はいま何を見られるか」に答えられるのは、誰かがそこにルールを作り直した場合だけです。多くのチームは両方を求めるでしょう。取締役会には BI ツールを、営業が火曜の午後にふと聞く質問にはエージェントを。
+
+## これで解決しないこと
+
+- **モデルを制御するわけではない。**レシートと「聞き返せ」という指示はエージェントに渡されます。モデルがレシートを引用するか、聞き返すか、どちらも飛ばすかは、モデルとクライアントの性質です。私たちはモデルを測定しておらず、呼び出しは自分たちで送りました。
+- **数字を定義してくれるわけではない。**システムは「パイプライン」が何を意味するかをエージェントに聞かせました。それでも、誰かが決めて、指標として書き、最新に保つ必要があります。
+- **データを正しくするわけではない。**間違ったステージに置かれたままの商談も、ゼロが一つ多い金額も、忠実に数えられます。レシートが教えるのは何を数えたかであって、数えるべきだったかどうかではありません。
+- **自分で結合するわけではない。**オープンソースのフレームワークでは、二種類のレコードをまたぐ数字には、上で見たように定義済みの指標が必要です。その指標は、誰かが書き、別の誰かがレビューするコード変更です。ObjectStack のドキュメントによれば、ホスト型製品の組み込みアシスタントには、オブジェクトをまたぐ集計ツールが別にあります。これは測定していません。
+- **複数通貨には注意が要る。**集計ツール自身の説明によれば、レコードごとに通貨が異なる金額は、通貨でまとめた形でしか答えられません。今回のサンプルは一つの通貨だけだったので、試していません。
+- **大きな内訳は切り詰められる。**一回の答えで返るグループは最大 50 個です（たとえば一つの内訳に顧客や製品が 50 を超える場合）。それ以上あったときは、答えにそう示されます。
+
+## あなたのエージェントをここに向ける
+
+チームのエージェントに、説明のつく数字で営業の質問に答えてほしいなら、管理者としてではなく、一人ひとりのユーザーとしてアプリに接続し、営業責任者が合意した管理された指標を与えてください。[エージェントを ObjectStack に向け](/en/blog/how-to-point-your-agent-at-objectstack/)、それらの指標をレビューできる変更として書かせましょう。CRM で AI をどこから始めるかは[CRM のエージェントが権限を迂回せずに顧客データを読む方法](/ja/blog/crm-ai-understands-customers/)を、ツールの一覧が全員同じなのに答えが違う理由は[エージェントが操作できるアプリ](/ja/blog/agent-operable-apps-mcp-tools-user-permissions/)を参照してください。用語は用語集の[行レベルセキュリティ](/ja/glossary/row-level-security/)にあります。
+
+{/* the-proof */}
+## 証拠
+
+ここまでの内容はすべて 2026-12-11 に ObjectStack **19.0.0** で測定しました。レスポンスは必要な項目だけに切り詰めてあり、`…` は省略箇所、`$B` は `http://localhost:3465` です。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 準備
+
+タグ `@objectstack/cli@19.0.0`（コミット [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）の CRM サンプルを、公開済みの 19.0.0 パッケージに対してインストールしました。`workspace:*` 依存は `19.0.0` に置き換え、テストとテスト専用の開発依存は外しています。
+
+```text
+$ git -C ~/objectstack archive '@objectstack/cli@19.0.0' examples/app-crm | tar -x --strip-components=2
+$ npm install
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+変更は二つで、どちらも証拠の中にしか出てきません。一つ目は、商談を非公開にして、各営業が自分の担当する商談だけを見るようにしたことです。サンプルは商談を[組織全体で共有する](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/objects/opportunity.object.ts#L12)設定で出荷されています。
+
+```diff
+-  sharingModel: 'public_read_write',
++  sharingModel: 'private',
+```
+
+この変更がアプリのアクセススナップショット、つまりレビュー担当者が読むファイルに記録されるまで、プラットフォームはアプリを起動しませんでした。
+
+```text
+$ npx os dev --fresh -p 3465
+  ✗ Access matrix drift (1 change) — capability changes must be reviewed
+  • 'crm_opportunity' record baseline (OWD): public_read_write → private (affects every principal)
+  If intended, re-run with --update-access-matrix and commit the snapshot — its diff IS the review artifact.
+  ✗ objectstack.config did not load or compile — the reason is printed above; fix it before starting dev server
+$ npx os compile --update-access-matrix
+```
+
+二つ目は、商談とその顧客を結ぶ管理された指標 `src/datasets/pipeline-by-industry.dataset.ts` で、`src/datasets/index.ts` からエクスポートしています。
+
+```typescript
+export const PipelineByIndustryDataset = defineDataset({
+  name: 'crm_pipeline_by_industry',
+  label: 'Pipeline by Industry',
+  description: 'Opportunity amounts grouped by the industry of the customer account',
+  object: 'crm_opportunity',
+  include: ['account'],
+  dimensions: [
+    { name: 'industry', label: 'Industry', field: 'account.industry', type: 'string',
+      description: 'The industry of the customer account the opportunity is sold to.',
+      synonyms: ['customer industry', 'account industry'] },
+    { name: 'stage', label: 'Stage', field: 'stage', type: 'string',
+      description: 'Where the opportunity stands in the sales process.' },
+  ],
+  measures: [
+    { name: 'industry_amount', label: 'Amount by Industry', aggregate: 'sum', field: 'amount',
+      description: 'The sum of the Amount of every opportunity at every stage, open, won and lost alike.',
+      synonyms: ['deal value by industry'] },
+  ],
+});
+```
+
+テストではこのデータセットに「Pipeline by Industry」という名前を付けました。その唯一の指標は受注と失注を含むすべてのステージを合計するので、実際のアプリでは「業種別の商談金額」のように、中身どおりの名前にすべきです。
+
+続いて、サンプルのシードデータにある商談 12 件を入れた、使い捨ての新しいデータベースを用意しました。
+
+```text
+$ npx os dev --fresh -p 3465
+  ✓ Server is ready
+  ➜  MCP:       http://localhost:3465/api/v1/mcp
+  Seeds:   com.example.crm 28 rows
+```
+
+### 二人の営業、二つのキー
+
+管理者がサインインし、`POST /api/v1/auth/admin/create-user` で `ada@example.com` と `ben@example.com` を作成して、それぞれにサンプルの Sales Representative ポジションをデータ行として割り当てます。各営業はサインインし、仮パスワードを変更してから、自分のアカウントで API キーを作成します。管理者も一つ作成しました。パスワードを変える前にキーを求めると拒否されます。以下は同じインストールでの別の新規実行から。
+
+```text
+$ curl -b ada.jar -X POST $B/api/v1/keys -d '{"name":"ada-agent"}'
+HTTP/1.1 403 Forbidden
+{"success":false,"error":{"code":"PASSWORD_RESET_REQUIRED","message":"You must change your password before continuing.","httpStatus":403}}
+```
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/auth/admin/create-user -d '{"email":"ada@example.com","password":"…","name":"ada"}'
+{"success":true,"data":{"user":{"id":"ySRm7OWf3SSNKRvuS97R08WnltMvP0pA","email":"ada@example.com","name":"ada"},…,"mustChangePassword":true,…}}
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"ySRm7OWf3SSNKRvuS97R08WnltMvP0pA","position":"crm_sales_rep"}'
+$ curl -b ada.jar -X POST $B/api/v1/keys -d '{"name":"ada-agent"}'
+{"success":true,"data":{…,"prefix":"osk_…","key":"osk_…"}}
+```
+
+この実行での Ben のユーザー ID は `hflPw5r2WO1kfCcQgEvOQQIQnpFup1GT` です。続いて管理者が Acme の商談 4 件を Ada に、Globex の商談 4 件を Ben に割り当てます（`PATCH /api/v1/data/crm_opportunity/:id` で `owner_id` を設定、8 回、いずれも `200` 応答）。Initech の商談 4 件は、シードの全行の所有者である管理者のもとに残ります。
+
+以下のエージェント呼び出しはすべて、`Authorization: Bearer` とその人のキーを付けて `/api/v1/mcp` に送る JSON-RPC の `tools/call` です。ハンドシェイクは `"serverInfo":{"name":"objectstack","version":"19.0.0"}` を返し、ツール一覧には `aggregate_records`、`list_datasets`、`query_dataset` を含む 20 個のツールがあります。
+
+### 1. 「pipeline」と「stage」
+
+```text
+# as ADA — list_datasets {"terms":["pipeline","stage"]}
+"candidates": [ { "term": "pipeline", "dataset": "crm_opportunity_metrics", "member": "dimensions.stage" } ],
+"nextStep": {
+  "decision": "candidates_only",
+  "terms": [ "pipeline" ],
+  "note": "\"pipeline\" matches no member exactly; it may name a grouping: Stage (dataset: Opportunity Metrics).
+           A possible grouping is not a question: do not ask the user about it, and it does not stop a matched
+           measure; group the answer only as the question asks. A grouping alone is no answer: ask the user
+           which number they mean. \"stage\" equals a grouping, not a number: Stage (dataset: Opportunity
+           Metrics); Stage (dataset: Pipeline by Industry)." }
+```
+
+Ben と管理者も同じ `nextStep` を受け取りました。代わりに `["deal value","stage"]` で聞くと、三人とも `"decision": "one_measure"` を受け取りました。「\"deal value\" equals one measure: Total Amount (dataset: Opportunity Metrics) … Answer with query_dataset using that measure, and cite the answer's sourceLine as its source.」
+
+### 2. ステージ別の合計（各人）
+
+エージェントの集計ツール：
+
+```text
+# aggregate_records {"objectName":"crm_opportunity",
+#   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}],
+#   "groupBy":["stage"]}
+
+# as ADA
+"rows": [ { "stage": "qualification", "stage__label": "Qualification", "total": 60000,  "deals": 1 },
+          { "stage": "proposal",      "stage__label": "Proposal",      "total": 120000, "deals": 1 },
+          { "stage": "closed_won",    "stage__label": "Closed Won",    "total": 165000, "deals": 2 } ],
+"totalGroups": 3,
+"source": { "object": "crm_opportunity", "scope": "visible_to_you", "records": 4,
+  "line": "Source: Opportunities (crm_opportunity); sum of Deal Value, count; grouped by Stage; 4 records; only records visible to you." }
+
+# as BEN
+"rows": [ { "stage": "qualification", …, "total": 450000, "deals": 1 },
+          { "stage": "closed_won",    …, "total": 465000, "deals": 3 } ], …
+"source": { "scope": "visible_to_you", "records": 4, "line": "… 4 records; only records visible to you." }
+
+# as the ADMINISTRATOR
+"rows": [ { "stage": "prospecting",   …, "total": 80000,  "deals": 1 },
+          { "stage": "qualification", …, "total": 510000, "deals": 2 },
+          { "stage": "proposal",      …, "total": 120000, "deals": 1 },
+          { "stage": "closed_won",    …, "total": 690000, "deals": 7 },
+          { "stage": "closed_lost",   …, "total": 15000,  "deals": 1 } ], …
+"source": { "line": "… 12 records; only records visible to you." }
+```
+
+レシートの「Deal Value」は、サンプルの翻訳バンドルにある金額項目の英語ラベルです。エージェント経由の管理された指標、つまり `crm_opportunity_metrics` に対して `stage` 別に `total_amount` と `opp_count` を求める `query_dataset` も、各人に同じ行を返し、`"sourceLine": "Metrics: Total Amount, Opportunities (dataset: Opportunity Metrics); grouped by: Stage"` が付いていました。
+
+### 3. 別の二つの方法で同じ合計を得る
+
+レポートの経路：同じ保存済みの指標を、アプリのレポート用エンドポイントから、各人のセッションで問い合わせました。
+
+```text
+$ curl -b ada.jar -X POST $B/api/v1/analytics/dataset/query \
+    -d '{"datasetName":"crm_opportunity_metrics","selection":{"measures":["total_amount","opp_count"],"dimensions":["stage"]}}'
+ADA   [{"stage":"Closed Won","total_amount":165000,"opp_count":2},{"stage":"Proposal","total_amount":120000,"opp_count":1},
+       {"stage":"Qualification","total_amount":60000,"opp_count":1}]
+BEN   [{"stage":"Closed Won","total_amount":465000,"opp_count":3},{"stage":"Qualification","total_amount":450000,"opp_count":1}]
+ADMIN [{"stage":"Closed Lost","total_amount":15000,"opp_count":1},{"stage":"Closed Won","total_amount":690000,"opp_count":7},
+       {"stage":"Proposal","total_amount":120000,"opp_count":1},{"stage":"Prospecting","total_amount":80000,"opp_count":1},
+       {"stage":"Qualification","total_amount":510000,"opp_count":2}]
+```
+
+単純なレコード一覧。各人の商談を、プラットフォームの外でステージ別に足し合わせました。
+
+```text
+$ curl -b ada.jar "$B/api/v1/data/crm_opportunity?fields=name,stage,amount&limit=50"
+ADA   4 rows  {"qualification":60000,"closed_won":165000,"proposal":120000}
+BEN   4 rows  {"closed_won":465000,"qualification":450000}
+ADMIN 12 rows {"closed_won":690000,"closed_lost":15000,"qualification":510000,"prospecting":80000,"proposal":120000}
+```
+
+シードファイルとも一致します。Acme の商談 4 件は 120,000（提案）、60,000（見込み評価）、90,000 と 75,000（受注）で、合計が Ada の 345,000。Globex の商談 4 件は 450,000（見込み評価）と 110,000、145,000、210,000（受注）で、合計が Ben の 915,000 です。
+
+### 4. 二種類のレコードをまたぐ
+
+集計ツールで顧客の業種別にまとめるよう、三人それぞれが聞いたとき：
+
+```text
+# aggregate_records {"objectName":"crm_opportunity","aggregations":[{"function":"sum","field":"amount","alias":"total"}],
+#   "groupBy":["account.industry"]}
+isError: true
+{ "error": { "code": "INVALID_FIELD",
+  "message": "aggregate('crm_opportunity'): groupBy.0 groups by 'account.industry', a path 1 relation hop deep: groupBy
+              groups by the columns of 'crm_opportunity' itself, by their bare names (0 hops deep). The query was NOT
+              run. Group by 'account' itself (one group per related record), or aggregate the related object.",
+  "status": 400 } }
+```
+
+業種で絞り込み、関連の下に入れ子で書くと、呼び出しには答えが返ります。
+
+```text
+# aggregate_records … "groupBy":["stage"], "where":{"account":{"industry":"technology"}}
+ADA    3 stages, 4 records:  qualification 60000, proposal 120000, closed_won 165000
+BEN    "rows": [], "records": 0  — "… filter {\"account\":{\"industry\":\"technology\"}}; 0 records; only records visible to you."
+ADMIN  5 stages, 8 records:  prospecting 80000, qualification 60000, proposal 120000, closed_won 225000, closed_lost 15000
+```
+
+同じ絞り込みをドット区切りのパス `{"account.industry":"technology"}` で書くと、`INVALID_FIELD` とともに「No backend serves the path, so the predicate can only match zero records: the query was refused instead of answered with an empty list.」というメッセージで拒否されます。商談の指標に、宣言されていない `industry` という分け方を求めても拒否され、使える指標と分け方の一覧が返ります。
+
+追加した指標をエージェント経由で：
+
+```text
+# query_dataset {"datasetName":"crm_pipeline_by_industry","selection":{"measures":["industry_amount"],"dimensions":["industry"]}}
+ADA    [{"industry":"Technology","industry_amount":345000}]
+BEN    [{"industry":"Finance","industry_amount":915000}]
+ADMIN  [{"industry":"Finance","industry_amount":915000},{"industry":"Technology","industry_amount":500000}]
+"sourceLine": "Metric: Amount by Industry (dataset: Pipeline by Industry); grouped by: Industry"
+```
+
+### 出典（19.0.0 タグ）
+
+- `ai/natural-language-queries.mdx`：[20–23 行目](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L20-L23)（データツールは呼び出し元として動く）と[25–34 行目](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/natural-language-queries.mdx#L25-L34)（単一オブジェクトで結合しない。ホスト型アシスタントのオブジェクト横断ツール）。
+- `ai/connect-mcp.mdx`：[380–397 行目](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)（まず管理された指標を探す）と[734–737 行目](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L734-L737)（すべての呼び出しは呼び出し元として動き、項目レベルのセキュリティも含む）。
+- `references/ui/dataset.mdx`：[11–21 行目](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)（結合はオブジェクトの関係グラフから導かれ、権限は結合された各オブジェクトに適用される）。
+- `examples/app-crm/src/datasets/opportunity.dataset.ts`：[83–85 行目](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/datasets/opportunity.dataset.ts#L83-L85)（商談総額はパイプラインでも売上でもない）。
