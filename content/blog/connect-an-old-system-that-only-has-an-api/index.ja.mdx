@@ -1,6 +1,6 @@
 ---
 title: "API しかない旧システムはどう接続するのか？"
-description: "ベンダーの OpenAPI ファイルから API を宣言し、読み取りは定期的にコピーし、書き込みは権限付きのアクションで送る。ObjectStack 18.6.0 で実測。"
+description: "ベンダーの OpenAPI ファイルから API を宣言し、読み取りは定期的にコピーし、書き込みは権限付きのアクションで送る。ObjectStack 19.0.0 で実測。"
 author: ObjectStack Team
 date: 2026-12-14
 status: published
@@ -17,7 +17,7 @@ tags:
 
 **API 経由で接続し、ベンダー自身がその API について公開している記述ファイルを契約として扱います。人が読むデータは定期的にアプリへコピーし、変更はすべて、適切な人だけが実行できる名前付きのアクションで送り返します。** その結果、旧システムが見るのは共有の鍵ひとつで、個々の人は見えません。誰が操作してよいかを決め、誰が操作したかを記録するのはアプリの役目です。私のテストでは、拒否されたリクエストは旧システムに一度も届かず、許可されたリクエストには本人の名前入りの記録が残りました。先に確認すべき穴がひとつあります。定期コピーは毎回、ベンダーの応答を 1 ページしか読みません。
 
-*ObjectStack 18.6.0（2026-12-04 時点の最新版）で、新規アプリと、旧システムの API を模した小さなローカルの代替サーバーを使って計測しました。すべての記録は最後の節「証拠」にあります。*
+*ObjectStack 19.0.0（2026-12-11 時点の最新版）で、新規アプリと、旧システムの API を模した小さなローカルの代替サーバーを使って計測しました。すべての記録は最後の節「証拠」にあります。*
 
 これは[既存システムとの接続](/en/connect-existing-systems/)シリーズの第 3 回です。第 1 回は[データベースをライブで読み](/ja/blog/ai-business-layer-over-an-existing-database/)、第 2 回は[データをコピーしてアクション経由で書き戻しました](/ja/blog/should-you-federate-external-data-or-copy-it-in/)。どちらもデータベースに届く前提でした。多くのベンダーはそれを許しません。手に入るのは API と鍵とレート制限だけです。
 
@@ -35,7 +35,7 @@ ObjectStack では、この 3 つすべてがひとつの宣言、**コネクタ
 
 ## ベンダー API にした 8 つのこと
 
-「旧システム」は 45 行の Node.js サーバーで、本物のベンダーではありません。顧客 5 件、変更の古い順に 3 件ずつ返し「この日時以降に変更」で絞り込める一覧エンドポイント、顧客ごとのエンドポイント、「与信停止」操作、削除操作を持ちます。API 鍵を要求し、受け取ったリクエストをすべてログに残します。メンバーは 2 人です。**Mia** は与信担当で与信停止の権限を持ち、**Bob** は顧客を読めますが停止はできません。コピーは 30 秒ごとに更新しました。時刻は 2026-12-04 の UTC です。
+「旧システム」は 45 行の Node.js サーバーで、本物のベンダーではありません。顧客 5 件、変更の古い順に 3 件ずつ返し「この日時以降に変更」で絞り込める一覧エンドポイント、顧客ごとのエンドポイント、「与信停止」操作、削除操作を持ちます。API 鍵を要求し、受け取ったリクエストをすべてログに残します。メンバーは 2 人です。**Mia** は与信担当で与信停止の権限を持ち、**Bob** は顧客を読めますが停止はできません。コピーは 30 秒ごとに更新しました。時刻は 2026-12-11 の UTC です。
 
 | やったこと | システムの応答 | あなたにとっての意味 |
 |:--|:--|:--|
@@ -46,9 +46,9 @@ ObjectStack では、この 3 つすべてがひとつの宣言、**コネクタ
 | Bob が C-1002 に「与信停止」を実行し、続いて、サインイン済みのメンバーなら誰でもできるように API から背後のプロセスを直接起動しようとした | 2 回とも拒否され、足りない権限が名指しされた。旧システムには何も届かなかった | 権限チェックはアプリの中で、呼び出しが出ていく前に行われる |
 | Mia が理由「90 日延滞」で「与信停止」を実行 | 許可。旧システムは彼女の理由付きで 1 回の呼び出しを記録した。ローカルのコピーは次の更新で「hold」が書かれるまで「ok」のままで、コピーを直接編集する試みは拒否された | 変更は記録システムに届いた。コピーは直接編集を受け付けない。[第 2 回](/ja/blog/should-you-federate-external-data-or-copy-it-in/)では編集権限を持つメンバーと管理者で確かめた。ここでの Mia は読み取り権限のみ |
 | 何が記録されたかを確認 | Mia の 2 回の呼び出し：それぞれ本人、アクション、レコード、結果を記した監査行 1 行と、旧システムの応答を保持する実行記録。更新ごと：件数付きの実行記録 1 件。Bob の 2 回の拒否：監査ログにもプロセスの実行履歴にも行はない | 誰が操作したかは示せる。誰が試みて拒否されたかは、これらの記録からは示せない |
-| ローテーションのつもりで、ベンダー側の鍵を変更 | 次の照会は、ベンダーの「無効な鍵」エラーを普通の応答として受け取った。その後コネクタはベンダーのメッセージ付きで劣化状態になり、1 秒後の照会はアプリ内で拒否された。続く 2 回の更新はそれぞれ古い鍵を再送し、失敗して理由を記録した。鍵が再び一致してから 35 秒以内に自動で回復した | コネクタに印が付く前に、1 回の呼び出しはベンダーのエラーを答えとして受け取る。測ったのは鍵が拒否された場合だけ。エラーをデータとして扱ってはいけないプロセスは応答を確認する必要があり、鍵を差し替えるまでアプリは古い鍵を試し続ける |
+| ローテーションのつもりで、ベンダー側の鍵を変更 | 次の照会は、ベンダーの「無効な鍵」エラーを普通の応答として受け取った。その後コネクタはベンダーのメッセージ付きで劣化状態になり、1 秒後の照会と 2 秒後の更新はアプリ内で拒否された。失敗の 5 秒後、アプリは鍵を確かめないままコネクタを自動で稼働に戻し、次の更新は古い鍵を再送し、失敗して理由を記録した。鍵が再び一致した後の最初の更新は成功した | コネクタに印が付く前に、1 回の呼び出しはベンダーのエラーを答えとして受け取る。測ったのは鍵が拒否された場合だけ。エラーをデータとして扱ってはいけないプロセスは応答を確認する必要があり、鍵を差し替えるまでアプリは古い鍵を試し続ける |
 
-実行で分かった細部が 3 つあります。2 回目の拒否は自動ではありませんでした。権限をプロセス自体に付ける前は、Bob による直接起動は実行され、必要なレコードがなかったせいで止まっただけでした。権限はまずプロセスに付けてください。アクションのガイドによれば、ボタンはそれを[継承します](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L488-L490)（"The action inherits the flow's list; when both declare one, the caller needs both"）。私の実行では両方に付けていました。使えない人にボタンを見せないよう、ボタンにも残しておきます。
+実行で分かった細部が 3 つあります。2 回目の拒否は自動ではありませんでした。権限をプロセス自体に付ける前は、Bob による直接起動は実行され、必要なレコードがなかったせいで止まっただけでした。権限はまずプロセスに付けてください。アクションのガイドによれば、ボタンはそれを[継承します](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L617-L619)（"The action inherits the flow's list; when both declare one, the caller needs both"）。私の実行では両方に付けていました。使えない人にボタンを見せないよう、ボタンにも残しておきます。
 
 「エラーが答えになる」行は、照会がベンダーのエラーメッセージを結果として「成功」しうることを意味します。測ったのは鍵が拒否された読み取りの場合です。ステップ自体は成功を報告したので、失敗経路では捕まえられませんでした。プロセスは応答を使う前に、ベンダーの応答のステータスを確認する必要があります。`lookup` という名前のステップなら、`lookup.status` と `lookup.ok` として渡されます。ベンダーが書き込みを拒否したときに何が記録されるかは試していません。[コネクタの失敗処理](/en/blog/automation-cross-system-flows/)は、ステップを実際に止める失敗を扱っています。
 
@@ -59,10 +59,10 @@ ObjectStack では、この 3 つすべてがひとつの宣言、**コネクタ
 手に入る API が、できることを決めます。作り始める前に、ベンダーに次の質問をし、答えが「いいえ」のところでは、より良いものを求めてください。
 
 1. **一覧エンドポイントは、ある日時以降の変更だけを、古い順に返せますか？** できなければ、定期コピーは毎回すべてを読み直すか、新しい順の一覧では一度も読んでいない行を通り過ぎます（同期ノートが警告しています。私は試していません）。「この日時以降に更新」のフィルターか変更フィードを求めてください。
-2. **一覧エンドポイントはどうページングし、1 ページの上限はいくつですか？** 18.6.0 では、定期コピーは 1 回の実行で 1 ページを読みます。実行間の変更量と、ベンダーが同じ変更時刻を付ける最大の一括件数の両方をまかなえるページサイズか、一括エクスポートのエンドポイントを求めてください。初回の取り込みは 1 ページにつき 1 回の実行が必要です。
-3. **削除はどう表れますか？** 18.6.0 では、ベンダー側で削除されたレコードはコピーに残ります（仕様のライブネス台帳による。このテストでは削除していません）。少なくとも見えるように、「削除済み」フラグか削除一覧のエンドポイントを求めてください。
+2. **一覧エンドポイントはどうページングし、1 ページの上限はいくつですか？** 19.0.0 では、定期コピーは 1 回の実行で 1 ページを読みます。実行間の変更量と、ベンダーが同じ変更時刻を付ける最大の一括件数の両方をまかなえるページサイズか、一括エクスポートのエンドポイントを求めてください。初回の取り込みは 1 ページにつき 1 回の実行が必要です。
+3. **削除はどう表れますか？** 19.0.0 では、コピーはベンダー側で削除されたレコードに印を付けられますが、ベンダーが伝えることからしか判断できません。各レコードの「削除済み」フィールドか、1 回の応答で丸ごと返る一覧です（仕様のライブネス台帳による。このテストでは削除していません）。このベンダーはどちらも持たないので、削除はまだ有効なものとしてコピーに残ります。「この日時以降に変更」の絞り込みでも返ってくる「削除済み」フラグを求めてください。
 4. **用途ごとに、必要な操作だけを許す鍵をもらえますか？** アプリは呼ぶものを制限しますが、ベンダー側で制限された鍵は、漏れた鍵にできることを制限します。アプリが削除しないなら、削除できない鍵を求めてください。
-5. **同じ鍵で認証失敗が続くとどうなりますか？** ローテーション後、アプリは古い鍵を送り続けました。ここでは 40 秒足らずで 3 回です。失敗が続いた鍵やアカウントをロックするかどうか、ベンダーに聞いてください。
+5. **同じ鍵で認証失敗が続くとどうなりますか？** ローテーション後、アプリは古い鍵を送り続けました。ここでは約 30 秒で 2 回で、その後も再試行を続けます。失敗が続いた鍵やアカウントをロックするかどうか、ベンダーに聞いてください。
 6. **監査担当は、アプリ側の記録を「誰が操作したか」の記録として認めますか？** ベンダーのログには、すべての呼び出しに同じサービスアカウントが表示されます。ベンダー自身のログに本人が必要なら、ユーザーごとのサインインを受け付けられるか聞いてください。ObjectStack は OAuth の許可（ベンダーの管理者が一度承認するサインイン）を接続できますが、それは組織ごとに 1 回で、人ごとではありません。
 
 ベンダーが読み取りレプリカやデータベースのエクスポートを提供するなら、それを使ってください。そのときはこのシリーズの最初の 2 回が当てはまり、直接ライブで読むかコピーするかを選べます。
@@ -75,30 +75,29 @@ ObjectStack では、この 3 つすべてがひとつの宣言、**コネクタ
 
 どちらも多くの場合あなたに残すのが、この記事の主題です。**アプリの中で誰が呼び出しを起こしてよいか、そしてそれを起こした記録**です。iPaaS は通常、アプリの権限とは別の、独自のサービスアカウントと独自のログで動き、スクリプトはサーバーが持つ権限で動きます。検討中の連携プラットフォームには、ひとつ質問してください。各人が自分のアカウントをベンダーに接続でき、ベンダーのログに誰が操作したかが表示されますか？ そのプラットフォームでそれができ、ベンダーも対応し、監査担当がそれを必要とするなら、その要件についてはそのプラットフォームのほうが良い道具です。ObjectStack にはできません。
 
-ObjectStack の立場は、呼び出しはアプリの権限モデルの内側に属する、というものです。ある顧客を見てよい人と、その顧客を停止してよい人は、ほかのすべてを統べるのと同じルールで確認されます。同じアクションを MCP（AI エージェントがツールを呼ぶためのプロトコル）経由で呼ぶ AI エージェントも同じチェックを通ります。アクションのガイドは MCP ツールについて ["runs this same sequence"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L813-L814) と書いています（ここではエージェントは動かしていません）。判断をアプリの権限に置くべきでないなら、iPaaS を使ってください。
+ObjectStack の立場は、呼び出しはアプリの権限モデルの内側に属する、というものです。ある顧客を見てよい人と、その顧客を停止してよい人は、ほかのすべてを統べるのと同じルールで確認されます。同じアクションを MCP（AI エージェントがツールを呼ぶためのプロトコル）経由で呼ぶ AI エージェントも同じチェックを通ります。アクションのガイドは MCP ツールについて ["runs this same sequence"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L989-L990) と書いています（ここではエージェントは動かしていません）。判断をアプリの権限に置くべきでないなら、iPaaS を使ってください。
 
 ## ObjectStack が解決しないこと
 
 - **ベンダーのページをたどらない。** ベンダーのページングがどうであれ、定期実行 1 回につき応答 1 回分です。ページをたどる機能は開発中です（後述）。
-- **コネクタ経由のコピーでは、ソース側の削除が見えない。** 削除された顧客はコピーに残ります。台帳によれば、削除の設定を読むものはまだありません。このテストでは削除していません。
+- **ベンダーが知らせない削除は見えない。** コピーが削除済みのレコードに印を付けるのは、ベンダーが「削除済み」フィールドを送るか、一覧全体を 1 回の応答で返す場合だけです。このベンダーのようにページ分割され、そうしたフィールドもない場合、削除された顧客はコピーに残ります。差分コピーはそのことを明示する必要があり、`deletePolicy: 'ignore'` を宣言するまで `objectstack validate` はこのコピーを拒否しました。このテストでは削除していません。
 - **ベンダーに個人を渡せない。** すべての呼び出しが同じ鍵を持ちます。ベンダーの権限とログが見るのはサービスアカウントです。
-- **拒否を監査ログに記録しない。** アクション経由で許可された呼び出しは 1 行書きますが、実行前に拒否された呼び出しは何も書きません（[ランタイム自身のコメント](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/runtime/src/action-execution.ts#L5063-L5064)："Every call that cleared the gates writes one `action_invocation` row"）。拒否された呼び出し元は答えを受け取りますが、あなたの記録には残りません。許可されたプロセスの直接起動が監査行を書くかどうかは試していません。
-- **自分の呼び出しを絞らない。** 送信側のレート制限はありません。設計ノートは ["at the connector provider or upstream gateway"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153) で制限するよう求めています。厳しいベンダー上限に対して詰まったスケジュールをどう組むかはあなたの問題で、失敗が続くと鍵をロックするベンダーへの対処も同様です（質問 5）。
-- **古い API 記述を変換しない。** OpenAPI ファイルはバージョン 3 である必要があります。[コネクタガイド](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L186-L189)によれば、古い Swagger 2.0 ファイルは起動時に拒否され、先にオフラインで変換する必要があります（ここでは試していません）。
+- **拒否を監査ログに記録しない。** アクション経由で許可された呼び出しは 1 行書きますが、実行前に拒否された呼び出しは何も書きません（[ランタイム自身のコメント](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/runtime/src/action-execution.ts#L5579-L5580)："Every call that cleared the gates writes one `action_invocation` row"）。拒否された呼び出し元は答えを受け取りますが、あなたの記録には残りません。許可されたプロセスの直接起動が監査行を書くかどうかは試していません。
+- **自分の呼び出しを絞らない。** 送信側のレート制限はありません。設計ノートは ["at the connector provider or upstream gateway"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153) で制限するよう求めています。厳しいベンダー上限に対して詰まったスケジュールをどう組むかはあなたの問題で、失敗が続くと鍵をロックするベンダーへの対処も同様です（質問 5）。
+- **古い API 記述を変換しない。** OpenAPI ファイルはバージョン 3 である必要があります。[コネクタガイド](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L189-L192)によれば、古い Swagger 2.0 ファイルは起動時に拒否され、先にオフラインで変換する必要があります（ここでは試していません）。
 - **応答がエラーかどうかを判断しない。** 私のテストでは、ベンダーによる鍵の拒否はデータとして返ってきました。ほかのエラーは試していません。応答のステータスを確認するのはプロセスの仕事です。
 
 ## 開発中
 
-以下は 18.6.0 の仕様で設計され、一部は宣言されていますが、18.6.0 にはそれに基づいて動くものがありません。注記した警告ひとつを除き、この節の内容は実行していません。
+以下は 19.0.0 の仕様で設計され宣言されていますが、19.0.0 にはそれに基づいて動くものがありません。注記した警告ひとつを除き、この節の内容は実行していません。
 
 - **ベンダーのページをたどる。** コネクタのコピーがベンダーのページング方式（ページ番号、オフセット、カーソル）を宣言し、1 回の実行で全ページを読み、最後のページの後で読み取り位置を一度だけ確定します。
-- **削除されたレコードに印を付ける。** ベンダーが返さなくなったレコードに印を付けるか、ベンダー独自の「削除済み」フィールドを読み、まだ有効なものとして残さないようにします。
 
 <details>
 <summary>記録の所在</summary>
 
-- 18.6.0 時点の仕様のライブネス台帳は、[ページングのブロックを `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L97-L102) としています："READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call"。[`deletePolicy` と `deletedField` も `planned`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L121-L133) です。
-- 18.6.0 の同期ノート：["One response per pull. The connector's paging is not followed"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L231-L235)。
+- 19.0.0 時点の仕様のライブネス台帳は、[ページングのブロックを `planned`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L97-L102) としています："READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call"。
+- 19.0.0 の同期ノート：["One response per pull. The connector's paging is not followed"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L235-L239)。
 - 私が実行した唯一のチェック：コピーに `paging: { style: 'page', param: 'page' }` を宣言すると、`objectstack validate` は通過し、"sets `connectorSource.paging` but this mapping property is planned — declared, and a consumer is being built against it (not read YET)." という警告を出しました。
 
 </details>
@@ -111,23 +110,23 @@ ObjectStack の立場は、呼び出しはアプリの権限モデルの内側�
 2. **鍵は値ではなく参照。** 宣言は資格情報の名前（`credentialRef`）を示します。鍵を直接書くとスタックの検証で拒否されます。
 3. **権限はプロセスに付いている。** アクションの背後のフローがケイパビリティを持つので、それを起動するどの入口でもチェックされます。アクションにも付けておけば、権限のない人にはボタンが表示されません。コピーより多くを返すライブ照会にも必要です。
 4. **応答のステータスを確認している。** ベンダーを呼ぶステップは、ベンダーが拒否しても成功を報告します。応答を使う側は、先にそのステップの `ok` か `status` を確認すべきです。
-5. **ベンダーの一覧の並び順とページサイズ**を、更新間隔と照らし合わせる。最初の実行記録の読み取り件数をベンダーの総数と比べ、コピーの「この日時以降に変更」パラメーターが OpenAPI ファイルで宣言されていることを確かめてください。18.6.0 では、操作が宣言していないパラメーターをコピーは送りません。
+5. **ベンダーの一覧の並び順とページサイズ**を、更新間隔と照らし合わせる。最初の実行記録の読み取り件数をベンダーの総数と比べ、コピーの「この日時以降に変更」パラメーターが OpenAPI ファイルで宣言されていることを確かめてください。19.0.0 では、操作が宣言していないパラメーターをコピーは送りません。
 
 ## エージェントに渡す
 
-コーディングエージェントには、コネクタガイド（`objectstack.ai/docs/automation/connectors` の `openapi` プロバイダーと「Authentication」）とジョブガイドの「Pulling a mapping」を渡し、ルールを 1 行で伝えます。ベンダーを `include` 許可リストと `auth.credentialRef` を持つ `provider: 'openapi'` コネクタとして宣言する。読み取りは `connectorSource` を持つ `mapping` と `job` でコピーする。書き込みは、フローが `connector_action` を呼ぶ `type: 'flow'` アクションで送り、`requiredPermissions` をフローに付け（ボタンを隠すためにアクションにも付け）、`<node>.body` を使う前に `<node>.ok` を確認する。[ObjectStack 向けにコーディングエージェントを設定するガイド](/en/blog/how-to-point-your-agent-at-objectstack/)が、このルールを運ぶルールファイルと MCP エンドポイントを説明しています。
+コーディングエージェントには、コネクタガイド（`objectstack.ai/docs/automation/connectors` の `openapi` プロバイダーと「Authentication」）とジョブガイドの「Pulling a mapping」を渡し、ルールを 1 行で伝えます。ベンダーを `include` 許可リストと `auth.credentialRef` を持つ `provider: 'openapi'` コネクタとして宣言し、`@objectstack/connector-openapi` の実行器を `plugins:` に入れる。読み取りは `connectorSource`（ベンダーの `deletedField` を指定し、なければ `deletePolicy: 'ignore'`）を持つ `mapping` と `job` でコピーする。書き込みは、フローが `connector_action` を呼ぶ `type: 'flow'` アクションで送り、`requiredPermissions` をフローに付け（ボタンを隠すためにアクションにも付け）、`<node>.body` を使う前に `<node>.ok` を確認する。[ObjectStack 向けにコーディングエージェントを設定するガイド](/en/blog/how-to-point-your-agent-at-objectstack/)が、このルールを運ぶルールファイルと MCP エンドポイントを説明しています。
 
 {/* the-proof */}
 ## 証拠
 
-以下はすべて 2026-12-04 に `@objectstack/cli` 18.6.0 で実行しました。
+以下はすべて 2026-12-11 に `@objectstack/cli` 19.0.0 で実行しました。
 
 ```text
 $ npm view @objectstack/cli dist-tags
-{ latest: '18.6.0', next: '19.0.0-next.4' }
+{ next: '19.0.0', latest: '19.0.0' }
 ```
 
-アプリは新規の `npm create objectstack@latest apidemo` の雛形（`@objectstack/*` の依存はすべて `18.6.0`）で、`plugins:` に `rest`、`openapi`、`mcp` の 3 つのコネクタ実行器を標準で列挙しています。ドキュメントの引用はリリースタグ `@objectstack/cli@18.6.0`、コミット [`958ee03`](https://github.com/objectstack-ai/objectstack/commit/958ee03594968c651db1bc40ecb05bfe72f94b2d) を指します。
+アプリは新規の `npm create objectstack@latest apidemo -- --template blank` の雛形（`@objectstack/*` の依存はすべて `19.0.0`）です。19.0.0 の雛形はコネクタ実行器を 1 つも列挙しないため、[コネクタガイド](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L75-L77)のとおり `@objectstack/connector-openapi` 19.0.0 をインストールし、`plugins:` に `new ConnectorOpenApiPlugin()` を加えました。ドキュメントの引用はリリースタグ `@objectstack/cli@19.0.0`、コミット [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c) を指します。
 
 ### 旧システムの代替サーバー
 
@@ -190,6 +189,8 @@ export const CustomersPull = defineMapping({
   connectorSource: {
     connector: 'legacy_crm', action: 'listCustomers', recordsPath: 'body.data',
     watermark: { field: 'updated_at', param: 'since' },
+    // This vendor has no "deleted" flag, so the copy cannot see deletions.
+    deletePolicy: 'ignore',
   },
 });
 export const CustomersPullJob = defineJob({
@@ -256,7 +257,7 @@ export const PlaceCreditHoldAction = defineAction({
         "body": { "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } ] }
 ```
 
-`deleteCustomer` アクションも、`X-API-Key` の入力もありません。鍵は解決済みの `auth` から各リクエストに付加され、入力スキーマの構築は、ドキュメントがパラメーターとして宣言していても認証ヘッダーを飛ばします（[`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)）。`include` は ["has the same allowlist meaning … every other operation stays out"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L169-L172)。
+`deleteCustomer` アクションも、`X-API-Key` の入力もありません。鍵は解決済みの `auth` から各リクエストに付加され、入力スキーマの構築は、ドキュメントがパラメーターとして宣言していても認証ヘッダーを飛ばします（[`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)）。`include` は ["has the same allowlist meaning … every other operation stays out"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L172-L175)。
 
 ### コピー：1 回の実行で 1 ページ
 
@@ -264,77 +265,79 @@ export const PlaceCreditHoldAction = defineAction({
 
 ```text
 started_at                status     read created updated  watermark_from
-2026-12-04T02:41:49.032Z  completed  3    3       0        (none)
-2026-12-04T02:42:19.027Z  completed  3    2       1        2026-11-02T09:02:00.000Z
-2026-12-04T02:42:49.027Z  completed  2    0       2        2026-11-02T09:04:00.000Z
-2026-12-04T02:43:19.029Z  completed  1    0       1        2026-12-04T02:42:48.408Z
+2026-12-11T02:29:50.901Z  completed  3    3       0        (none)
+2026-12-11T02:30:20.896Z  completed  3    2       1        2026-11-02T09:02:00.000Z
+2026-12-11T02:30:50.897Z  completed  2    0       2        2026-11-02T09:04:00.000Z
+2026-12-11T02:31:20.897Z  completed  1    0       1        2026-12-11T02:30:48.590Z
 ```
 
 同じ呼び出しに対する代替サーバーのログ：
 
 ```text
-2026-12-04T02:41:49.082Z GET /customers key=ok
-2026-12-04T02:42:19.056Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
-2026-12-04T02:42:49.042Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
-2026-12-04T02:43:19.047Z GET /customers?since=2026-12-04T02%3A42%3A48.408Z key=ok
+2026-12-11T02:29:50.932Z GET /customers key=ok
+2026-12-11T02:30:20.914Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
+2026-12-11T02:30:50.911Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
+2026-12-11T02:31:20.912Z GET /customers?since=2026-12-11T02%3A30%3A48.590Z key=ok
 ```
 
-1 回目は `since` を送らず（コピーが空だったため）、最初のページ、つまり 5 件中 3 件を受け取りました。2 回目は手元の最新の `source_updated_at` を送り、ベンダーの「その時刻以降」のフィルターは C-1003 を再び返し、C-1004 と C-1005 を加えたので、作成 2 件、更新 1 件になりました。実行記録には `"source_kind": "connector"`、`"source": "legacy_crm"`、`"trigger": "schedule"`、それを駆動したジョブ実行の `job_run_id` が入ります。コネクタのソースでは読み取り位置をコピー自体から読むので、`watermark_committed` は空のままです。同期ノートいわく ["Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230)。
+1 回目は `since` を送らず（コピーが空だったため）、最初のページ、つまり 5 件中 3 件を受け取りました。2 回目は手元の最新の `source_updated_at` を送り、ベンダーの「その時刻以降」のフィルターは C-1003 を再び返し、C-1004 と C-1005 を加えたので、作成 2 件、更新 1 件になりました。実行記録には `"source_kind": "connector"`、`"source": "legacy_crm"`、`"trigger": "schedule"`、それを駆動したジョブ実行の `job_run_id` が入ります。コネクタのソースでは読み取り位置をコピー自体から読むので、`watermark_committed` は空のままです。同期ノートいわく ["Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230)。
 
-18.6.0 では、`since` パラメーターを操作側で宣言する必要があります。サービスの変更履歴の 18.6.0 の最初の項目によれば、読み取りアクションが宣言していないキー（ウォーターマークを含む）に対して、プルは ["refuses with `code: 'VALIDATION_ERROR'` (status 400) before the action is called"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/services/service-automation/CHANGELOG.md#L14)。
+19.0.0 では、`since` パラメーターを操作側で宣言する必要があります。同期ノートによれば、送る入力（ウォーターマークのパラメーターを含む）はまず読み取りアクションが宣言した入力と照合され、["a key the action does not declare is refused with `VALIDATION_ERROR` naming it, and the action is not called"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L222-L225)。
+
+19.0.0 では、差分コピーは削除の扱いも明示する必要があります。`deletePolicy` がないと、`objectstack validate` はこのマッピングを拒否しました："its `deletePolicy` is absent, which reads as 'mark': it would mark nothing. Name the source field whose truthy value means the record was deleted (`deletedField`), or write `deletePolicy: 'ignore'`." 代替サーバーにはそのようなフィールドがないので、一覧では `'ignore'` としています。実行レコードはこれを `"deletes": "ignored"` と記録します。
 
 ### Mia の照会、Bob の拒否、Mia の停止
 
 ```text
-== 02:42:48.095 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
+== 02:30:48.319 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
 HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1002","name":"Linden Mills",
   "credit_status":"ok","updated_at":"2026-11-02T09:01:00.000Z"}},"flowLabel":"Look up in old system", …}}
 
-== 02:42:48.282 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+== 02:30:48.496 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
 HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Action 'apidemo_place_hold' on
   'apidemo_customer' requires capability [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
 
-== 02:42:48.332 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
+== 02:30:48.537 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
 HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Starting this flow requires capability
   [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
 
-== 02:42:48.355 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+== 02:30:48.553 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
 HTTP 200 {"success":true,"data":{"success":true,"output":{"hold.body":{"id":"C-1002","name":"Linden Mills",
-  "credit_status":"hold","updated_at":"2026-12-04T02:42:48.408Z","hold_reason":"90 days overdue"}}, …}}
+  "credit_status":"hold","updated_at":"2026-12-11T02:30:48.590Z","hold_reason":"90 days overdue"}}, …}}
 
-== 02:42:48.419 Mia: GET /api/v1/data/apidemo_customer/:id
+== 02:30:48.597 Mia: GET /api/v1/data/apidemo_customer/:id
 {"customer_no":"C-1002","credit_status":"ok","source_updated_at":"2026-11-02T09:01:00.000Z", …}
 
-== 02:42:48.441 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
+== 02:30:48.613 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
 HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (managedBy:'synced', ADR-0153) — direct
   update via the data API is disabled. … change the source through a declared action instead, and the next pull
   brings it home.","code":"PERMISSION_DENIED"}
 ```
 
-この時間帯の代替サーバーのログは、02:42:48.266 の `GET /customers/C-1002` 1 回と、02:42:48.408 の `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}` 1 回だけで、Bob からは何もありませんでした。02:42:49 の定期実行が C-1002 の新しいタイムスタンプを読み、02:43:32 に読むとコピーは `"credit_status":"hold","source_updated_at":"2026-12-04T02:42:48.408Z"` でした。
+この時間帯の代替サーバーのログは、02:30:48.485 の `GET /customers/C-1002` 1 回と、02:30:48.590 の `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}` 1 回だけで、Bob からは何もありませんでした。02:30:50 の定期実行が C-1002 の新しいタイムスタンプを読み、02:31:25 に読むとコピーは `"credit_status":"hold","source_updated_at":"2026-12-11T02:30:48.590Z"` でした。
 
-アクションの入口でのチェックは [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L481-L491) です。フロー自身のリストは、それを起動するすべての入口でチェックされます（[`flow` の行](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/ui/actions.mdx#L674)：フロー自身が `requiredPermissions` を宣言していれば、そのすべてのケイパビリティを持たない呼び出し元は、アクション側が何も宣言していなくても拒否され、**403** `PERMISSION_DENIED` が返ります）。
+アクションの入口でのチェックは [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L610-L620) です。フロー自身のリストは、それを起動するすべての入口でチェックされます（[`flow` の行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L850)：フロー自身が `requiredPermissions` を宣言していれば、そのすべてのケイパビリティを持たない呼び出し元は、アクション側が何も宣言していなくても拒否され、**403** `PERMISSION_DENIED` が返ります）。
 
 **フロー自身にチェックがない場合。** 同じアプリの以前の実行で、フローにまだ `requiredPermissions` がなかったとき、Bob が `recordId` と `objectName` を付けて呼んだ `POST /api/v1/automation/apidemo_place_credit_hold/trigger` はフローを起動しました。その概要では `start` ノードが `success`、`hold` ノードが `failure` で、応答は `400 FLOW_FAILED` と `Unknown variable: record` でした。その入口がフローにレコードを渡さなかったためです。代替サーバーには何も届きませんでした。顧客番号を入力として受け取るフローだったら、ベンダーを呼んでいたはずです（推論。未実行）。
 
 ### 何が記録されたか
 
-この時間帯の後、`sys_audit_log` は 52 行でした。2 行の `action_invocation`（抜粋）：
+この時間帯の後、`sys_audit_log` は 53 行でした。2 行の `action_invocation`（抜粋）：
 
 ```json
-{ "created_at": "2026-12-04T02:42:48.274Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
-  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+{ "created_at": "2026-12-11T02:30:48.489Z", "action": "action_invocation", "user_id": "bLUlfKry…",
+  "object_name": "apidemo_customer", "record_id": "4b142093-…",
   "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_lookup\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
-{ "created_at": "2026-12-04T02:42:48.411Z", "action": "action_invocation", "user_id": "4s9nHqp8…",
-  "object_name": "apidemo_customer", "record_id": "9b67e0a8-…",
+{ "created_at": "2026-12-11T02:30:48.592Z", "action": "action_invocation", "user_id": "bLUlfKry…",
+  "object_name": "apidemo_customer", "record_id": "4b142093-…",
   "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_place_hold\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
 ```
 
 `user_id` は Mia のものです。Bob の 2 回の拒否された呼び出しを示す行はありません。彼の ID を含む行は、アカウントの作成とサインインのものだけです。フローの実行履歴 `GET /api/v1/automation/apidemo_place_credit_hold/runs` には実行が 1 件あります。
 
 ```json
-{ "status": "completed", "startedAt": "2026-12-04T02:42:48.398Z", "durationMs": 12,
-  "trigger": { "type": "manual", "userId": "4s9nHqp8…", "object": "apidemo_customer", "recordId": "9b67e0a8-…" },
+{ "status": "completed", "startedAt": "2026-12-11T02:30:48.584Z", "durationMs": 8,
+  "trigger": { "type": "manual", "userId": "bLUlfKry…", "object": "apidemo_customer", "recordId": "4b142093-…" },
   "steps": [ { "nodeId": "start", "status": "success" },
              { "nodeId": "hold", "nodeType": "connector_action", "status": "success", "metrics": { "unmeasuredEffect": true } } ],
   "output": { "hold.body": { "id": "C-1002", "credit_status": "hold", "hold_reason": "90 days overdue", "…": "…" } } }
@@ -345,47 +348,47 @@ HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (manag
 代替サーバーでヘッダーの記録を有効にし、Mia がもう一度照会しました。
 
 ```text
-2026-12-04T02:44:28.226Z GET /customers/C-1002 key=ok
-2026-12-04T02:44:28.226Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
+2026-12-11T02:31:40.391Z GET /customers/C-1002 key=ok
+2026-12-11T02:31:40.391Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
 ```
 
-ヘッダーは 8 個で、資格情報は共有鍵だけです。ガイドによれば資格情報は ["environment-level: one value per reference for the whole environment"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L536-L537) で、環境変数、暗号化されたコネクタ資格情報ストア、ホストの保管庫の[この順に](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L443-L456)解決されます。組織ごとの唯一の種類は OAuth の `authorization_code` 許可で、["needs an administrator to **connect** it, once per organization"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L675-L676)。
+ヘッダーは 8 個で、資格情報は共有鍵だけです。ガイドによれば資格情報は ["environment-level: one value per reference for the whole environment"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L539-L540) で、環境変数、暗号化されたコネクタ資格情報ストア、ホストの保管庫の[この順に](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L446-L459)解決されます。組織ごとの唯一の種類は OAuth の `authorization_code` 許可で、["needs an administrator to **connect** it, once per organization"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L678-L679)。
 
 ### ローテーションした鍵
 
 別の鍵で代替サーバーを再起動してから：
 
 ```text
-== 02:44:40.699 Mia: lookup
+== 02:31:48.926 Mia: lookup
 HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"}}, …}}
 
-== 02:44:41.790 GET /api/v1/automation/connectors → legacy_crm
+== 02:31:49.985 GET /api/v1/automation/connectors → legacy_crm
 { "state": "degraded", "degradedReason": "connector 'legacy_crm' was refused by its upstream (HTTP 401) on a call:
   credential 'LEGACY_API_KEY' is missing, wrong or not authorized (the upstream said: invalid api key). The instance
   is retried with backoff." }
 
-== 02:44:41.826 Mia: lookup again
+== 02:31:50.006 Mia: lookup again
 HTTP 400 {"success":false,"error":{"code":"FLOW_FAILED","message":"Flow 'apidemo_lookup_customer' failed: Node
   'lookup' failed: connector_action 'lookup': connector 'legacy_crm' is degraded — … Dispatch is unavailable until
   that is resolved; the platform retries automatically."}}
 ```
 
-02:44:49 と 02:45:19 の定期実行は `failed` で終わり、`failure_reason: "upstream_not_ok"`、メッセージは `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"` でした。02:45:39 に元の鍵で代替サーバーを再起動すると、次の実行の呼び出しは 02:45:49 に `key=ok` を持ち、02:46:14 にはコネクタが `"state": "ready"` と一覧されました。ガイドは両面を説明しています。`rest` または `openapi` のインスタンスは ["finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L519-L521)、環境変数から来た資格情報は ["is retried on the same 5s→5min backoff as an unreachable upstream"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L530-L533)。ガイドによれば、より長い障害の後は待ちが最大 5 分になりえます。代替サーバーのログには、02:44:40 の照会と 2 回の更新で古い鍵が記録されています。アプリ内で止められたのは 2 回目の照会だけでした。
+02:31:50 の定期実行は `failed` で終わり、`failure_reason: "connector_degraded"` で何も送りませんでした（`"Mapping \"customers_pull\" pulls from connector \"legacy_crm\", which is degraded (…); nothing was pulled"`）。失敗から 5 秒後の 02:31:53、サーバーログには `Connector 'legacy_crm' replaced` とあります。その間ベンダーを一度も呼ばずに、インスタンスは稼働に戻りました。02:32:20 の実行は古い鍵を送って `failed` で終わり、`failure_reason: "upstream_not_ok"`、メッセージは `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"` で、インスタンスを再び劣化状態にしました。10 秒後にまた置き換えられています。02:32:41 に元の鍵で代替サーバーを再起動すると、次の実行の呼び出しは 02:32:50 に `key=ok` を持ち、正常に完了しました。ガイドは両面を説明しています。`rest` または `openapi` のインスタンスは ["finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L522-L524)、環境変数から来た資格情報は ["is retried on the same 5s→5min backoff as an unreachable upstream"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L533-L536)。ガイドによれば、より長い障害の後は待ちが最大 5 分になりえます。代替サーバーのログには、最初の照会と 02:32:20 の更新で古い鍵が記録されています。アプリ内で止められたのは 2 回目の照会と 02:31:50 の更新でした。
 
 **応答のステータス。** 上の照会は `lookup.body` しか出力していませんでした。同じアプリの後の実行（新しく起動したサーバー、同じ代替サーバー）で、`lookup.status` と `lookup.ok` も出力変数として宣言し、鍵が一致するときとローテーション後に 1 回ずつ照会しました。
 
 ```text
-== 03:08:12.820 lookup, key matches
+== 02:33:54.631 lookup, key matches
 HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1001", …},
   "lookup.status":200,"lookup.ok":true}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
 
-== 03:08:23.177 lookup, vendor rotated its key
+== 02:33:56.797 lookup, vendor rotated its key
 HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"},
   "lookup.status":401,"lookup.ok":false}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
 ```
 
 ステップはどちらも `success` を報告します。両者を区別するのは `lookup.ok` と `lookup.status` です。
 
-### 18.6.0 で出荷済みのもの
+### 19.0.0 で出荷済みのもの
 
-- **出荷済み**：`include` 付きの `openapi` プロバイダー、`credentialRef` 認証、劣化と再試行の挙動（コネクタガイドは ["Status: Shipped"](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/connectors.mdx#L7) と表示）。`job` が駆動する `connectorSource` のプルは台帳で [`live`](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/packages/spec/liveness/mapping.json#L47-L50) で、実行ごとに[読み取りアクションを 1 回呼び、応答を 1 回読みます](https://github.com/objectstack-ai/objectstack/blob/958ee03594968c651db1bc40ecb05bfe72f94b2d/content/docs/automation/jobs.mdx#L285-L286)。
+- **出荷済み**：`include` 付きの `openapi` プロバイダー、`credentialRef` 認証、劣化と再試行の挙動（コネクタガイドは ["Status: Shipped"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L7) と表示）。`job` が駆動する `connectorSource` のプルは台帳で [`live`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L47-L50) で、実行ごとに[読み取りアクションを 1 回呼び、応答を 1 回読みます](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/jobs.mdx#L285-L286)。削除済みレコードへの印付けも、台帳で [`deletePolicy` と `deletedField` が `live`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L121-L132) です。ベンダーが削除済みと伝えたレコードにコピーが印を付け、レコードが戻れば印を外します（ここでは実行していません）。
