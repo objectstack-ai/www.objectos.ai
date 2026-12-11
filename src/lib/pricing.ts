@@ -10,7 +10,9 @@ export interface PricingPlan {
   billedNote?: string; // "billed annually"
   altPrice?: string; // "$24 billed monthly"
   tagline: string;
-  features: string[];
+  /** A chip beside the plan name, e.g. "Coming soon" on Business. */
+  badge?: string;
+  features: PlanFeature[];
   cta: string;
   /**
    * A URL, or a function of the page's locale for a target that has one per
@@ -18,10 +20,16 @@ export interface PricingPlan {
    * per-locale target cannot be baked into the copy; `planHref` resolves it.
    */
   ctaHref: string | ((locale: Locale) => string);
-  /** A secondary text link under the CTA, e.g. the free Developer Edition. */
+  /** A secondary text link under the CTA, e.g. the free Cloud sign-up on the Enterprise card. */
   secondaryLink?: { label: string; href: string };
   highlight?: boolean;
 }
+
+/**
+ * One line of a plan card: a plain string is shipped; `{ label, dev: true }`
+ * is in development and draws the ◷ mark (Business, "Coming soon").
+ */
+export type PlanFeature = string | { label: string; dev: true };
 
 /**
  * One cell of the edition comparison. `mark` draws ✓ (`yes`) or — (`no`)
@@ -72,7 +80,10 @@ export interface ComparisonGroup {
  * Building apps is the `ai-build` row: the agent writes metadata in the
  * repository and os verify checks it. Building through MCP (`mcp-build`) is
  * in development for both editions (maintainer, 2026-11-17); today the MCP
- * build tools are Cloud-only. Customer-managed keys cover secrets only
+ * build tools are Cloud-only. In-app building (`in-app-build`) is the in-app
+ * assistant's admin skill: off by default on the Enterprise image until the
+ * operator turns it on (`OS_AI_ADMIN_SKILL`), listed as a preview (maintainer,
+ * 2026-12-06). Customer-managed keys cover secrets only
  * (/docs/deploy/licensing). Single sign-on is not on the table or the cards
  * (maintainer, 2026-11-17): Enterprise turns SCIM on by default, so the row
  * is SCIM only, and Community's — means "not on by default and supported".
@@ -129,6 +140,8 @@ export interface PricingCopy {
    * `selfHosted` opens at `#self-hosted` (src/components/Pricing.astro).
    */
   tabs: { cloud: PricingTab; selfHosted: PricingTab };
+  /** Spoken label for a plan line's ◷ mark ("In development"). */
+  devFeatureLabel: string;
   morNote: string;
   refundsLabel: string;
 }
@@ -145,32 +158,41 @@ const CONTACT = (locale: Locale): string => CONTACT_URL[locale];
 // deployment docs (the runtime image and `os start` live in that repository).
 const COMMUNITY = 'https://objectstack.ai/docs/deployment';
 const COMPARE_DOCS = 'https://docs.objectos.ai/docs/editions/compare';
-// www and the Cloud have no Developer Edition sign-up page of their own; the
-// docs section says who can open one and how.
-const DEVELOPER_EDITION = 'https://docs.objectos.ai/docs/editions/compare#developer-edition';
+// The Self-hosted tab, from the Cloud tab's Enterprise card.
+const SELF_HOSTED_TAB = '#self-hosted';
 
 const yes = (text?: string): ComparisonCell => ({ mark: 'yes', text });
 const no = (text?: string): ComparisonCell => ({ mark: 'no', text });
 const text = (t: string): ComparisonCell => ({ text: t });
 const dev: ComparisonCell = { mark: 'dev' };
+const devLine = (label: string): PlanFeature => ({ label, dev: true });
 
-// Prices/quotas mirror the product's source of truth:
-// cloud `packages/service-cloud/src/plan-entitlements.ts` (PLAN_PRICING +
-// PLAN_MATRIX) and the in-app SDUI pricing page; see ADR-0023. Per-seat,
-// Airtable-aligned:
-// the headline is the annual-billed price; monthly is shown as the alt price.
+// Prices/quotas mirror the product's source of truth: cloud
+// `packages/service-cloud/src/plan-entitlements.ts` (PLAN_PRICING +
+// PLAN_MATRIX) and the console's Billing page
+// (`packages/service-tenant/src/pages/pricing.page.ts`), under cloud ADR-0120
+// (2026-11-27): Cloud is priced per user, every member holds a seat and has
+// AI; Free holds at most 3 users; Team (and Business) start at 3; the AI
+// question estimates only ever go up. The Cloud tab carries the Billing page's
+// four columns. Business is "Coming soon" with its planned price, its ◷ lines
+// in development and no checkout: ADR-0120 D3 is that column's one named
+// exception to "write only what is implemented" — do not read it as a
+// violation, and do not take it as precedent for any other unbuilt line.
+// Enterprise is private deployment; cloud hosting is by invitation only
+// (ADR-0120 D7), with no public price (cloud#3583). The headline is the
+// annual-billed price; monthly is shown as the alt price.
 const pricingEn: PricingCopy = {
   title: 'Pricing',
   description:
-    "ObjectOS pricing: Community is free and open source, Cloud is free or billed per AI seat, and Enterprise is licensed per AI user. People who don't use the in-app AI are free.",
+    'ObjectOS pricing: Community is free and open source; Cloud is free for up to 3 users, then billed per user, and every member has the in-app AI; Enterprise is licensed per AI user.',
   switchLabel: 'Deployment',
   tabs: {
     cloud: {
       label: 'ObjectOS Cloud',
       intro:
-        "ObjectOS Cloud is ObjectOS hosted for you: sign up and build in the browser, with nothing to install. Start free; on Team you pay per AI seat, and everyone who doesn't use the in-app AI is free.",
+        'ObjectOS Cloud is ObjectOS hosted for you: sign up and build in the browser, with nothing to install. Start free with up to 3 users; on Team you pay per user, and every member can ask AI about your data and have AI act on it.',
       billingNote:
-        'Prices in USD. Annual billing saves about two months; cancel anytime, and your data stays. Cloud has no Enterprise plan — for a private deployment, see Self-hosted.',
+        'Prices in USD. Every member of your organization holds a seat. Annual billing saves about two months; cancel anytime, and your data stays. ◷ marks a feature in development: Business launches when its features are complete, at the price set at launch. Enterprise is a private deployment; hosting on ObjectOS Cloud is by invitation only.',
       plans: [
         {
           name: 'Free',
@@ -178,9 +200,11 @@ const pricingEn: PricingCopy = {
           cadence: 'forever',
           tagline: 'For evaluating and small personal projects on ObjectOS Cloud.',
           features: [
-            'Free viewers and non-AI users',
+            'Up to 3 users',
+            'AI that answers questions about your data and acts on it: about 30 questions a week for the whole organization',
+            '1 GB storage',
             'AI through MCP — bring your own model; 20 requests / min and 1,000 / day per environment',
-            'Weekly in-app AI allowance',
+            'Approval workflows',
           ],
           cta: 'Get started',
           ctaHref: GET_STARTED,
@@ -188,20 +212,58 @@ const pricingEn: PricingCopy = {
         {
           name: 'Team',
           price: '$20',
-          cadence: 'per AI seat / month',
+          cadence: 'per user / month',
           billedNote: 'billed annually',
           altPrice: '$24 billed monthly',
-          tagline: 'For teams building and sharing apps together.',
+          tagline: 'For teams that share apps and work on their data with AI.',
           features: [
-            'In-app AI Builder and Ask',
-            'Bundled AI credits',
-            'Approvals',
+            'From 3 users; every member has AI',
+            'About 100 AI questions per user a week, shared within the team: a personal share plus a team pool',
+            'AI credit packs when you need more: $10 for about 400 questions, valid for 7 days',
+            'Admins build and change apps in the AI assistant; it saves drafts, and a person publishes them',
             'Scheduled flows',
+            'AI through MCP with higher limits, no daily cap',
             '20 GB storage',
           ],
           cta: 'Get started',
           ctaHref: GET_STARTED,
           highlight: true,
+        },
+        {
+          name: 'Business',
+          badge: 'Coming soon',
+          price: '$40',
+          cadence: 'planned price, per user / month',
+          billedNote: 'billed annually',
+          altPrice: '$48 billed monthly',
+          tagline: 'In development: it launches when its features are complete.',
+          features: [
+            'From 3 users',
+            devLine("Twice Team's AI allowance"),
+            'AI credit packs, as on Team',
+            devLine('100 GB storage'),
+            devLine('Sign-in with your own identity provider (SSO)'),
+            devLine('Audit log export'),
+            devLine('AI governance'),
+            devLine('Priority support'),
+          ],
+          cta: 'Notify me at launch',
+          ctaHref: CONTACT,
+        },
+        {
+          name: 'Enterprise',
+          price: 'Contact sales',
+          tagline: 'For organizations that run ObjectOS on their own infrastructure.',
+          features: [
+            'Private deployment; cloud hosting by invitation only',
+            'Priced per AI user, yearly, 25 minimum',
+            'Every feature in the license',
+            'SCIM provisioning',
+            'Standard support; priority and SLA by contract',
+          ],
+          cta: 'Contact sales',
+          ctaHref: CONTACT,
+          secondaryLink: { label: 'See Self-hosted', href: SELF_HOSTED_TAB },
         },
       ],
     },
@@ -230,13 +292,13 @@ const pricingEn: PricingCopy = {
           price: 'Contact sales',
           tagline: 'For organizations that want the in-app AI and enterprise controls on their own infrastructure.',
           features: [
-            'Everything in Community, plus the in-app AI (preview) and AI governance',
+            'Everything in Community, plus in-app AI that answers questions about your data and lets admins build apps by chat (preview), and AI governance',
             'SCIM provisioning on by default, with our support; a SCIM console is coming soon',
             'Standard support; priority and SLA by contract',
           ],
           cta: 'Contact sales',
           ctaHref: CONTACT,
-          secondaryLink: { label: 'Try the free Developer Edition', href: DEVELOPER_EDITION },
+          secondaryLink: { label: 'Sign up free to try ObjectOS Cloud first', href: GET_STARTED },
         },
       ],
       comparison: {
@@ -373,7 +435,13 @@ const pricingEn: PricingCopy = {
             rows: [
               {
                 id: 'in-app-ai',
-                feature: 'In-app AI Builder and Ask',
+                feature: 'In-app AI: ask your data',
+                community: no(),
+                enterprise: yes('(preview)'),
+              },
+              {
+                id: 'in-app-build',
+                feature: 'In-app AI: admins build apps by chat, as drafts a person publishes',
                 community: no(),
                 enterprise: yes('(preview)'),
               },
@@ -432,6 +500,7 @@ const pricingEn: PricingCopy = {
       },
     },
   },
+  devFeatureLabel: 'In development',
   morNote:
     'Payments and billing are securely handled by our reseller and Merchant of Record, Paddle.com. Applicable sales tax or VAT is calculated at checkout.',
   refundsLabel: 'See our refund and cancellation policy',
@@ -440,15 +509,15 @@ const pricingEn: PricingCopy = {
 const pricingZhHans: PricingCopy = {
   title: '定价',
   description:
-    'ObjectOS 定价：Community 开源免费；Cloud 有免费方案，付费方案按 AI 席位计费；ObjectOS 企业版按 AI 用户数授权。不使用产品内 AI 的人免费。',
+    'ObjectOS 定价：Community 开源免费；Cloud 最多 3 人免费，付费方案按用户计费，每位成员都带产品内 AI；ObjectOS 企业版按 AI 用户数授权。',
   switchLabel: '部署方式',
   tabs: {
     cloud: {
       label: 'ObjectOS Cloud',
       intro:
-        'ObjectOS Cloud 是我们为你托管的 ObjectOS：注册后直接在浏览器里搭建，无需安装。从免费方案开始；Team 方案按 AI 席位计费，不使用产品内 AI 的人免费。',
+        'ObjectOS Cloud 是我们为你托管的 ObjectOS：注册后直接在浏览器里搭建，无需安装。免费方案最多 3 人；Team 方案按用户计费，每位成员都可以向 AI 问询数据、让 AI 操作数据。',
       billingNote:
-        '价格以美元计。年付约省两个月；可随时取消，数据保留。Cloud 没有企业版方案——需要私有部署，请看「私有部署」页签。',
+        '价格以美元计。组织里每位成员都占一个席位。年付约省两个月；可随时取消，数据保留。◷ 表示开发中：Business 功能开发完成后上线，价格以上线时为准。ObjectOS 企业版是私有部署；在 ObjectOS Cloud 上托管仅限受邀开通。',
       plans: [
         {
           name: 'Free',
@@ -456,9 +525,11 @@ const pricingZhHans: PricingCopy = {
           cadence: '永久免费',
           tagline: '用于在 ObjectOS Cloud 上评估和小型个人项目。',
           features: [
-            '查看者与非 AI 用户免费',
+            '最多 3 人',
+            '向 AI 问询数据、让 AI 操作数据：整个组织每周约 30 次',
+            '1 GB 存储',
             'AI 经 MCP — 自带模型；每环境每分钟 20 次、每天 1,000 次请求',
-            '界面内 AI:每周额度',
+            '审批流',
           ],
           cta: '开始使用',
           ctaHref: GET_STARTED,
@@ -466,20 +537,58 @@ const pricingZhHans: PricingCopy = {
         {
           name: 'Team',
           price: '$20',
-          cadence: '每 AI 席 / 月',
+          cadence: '每用户 / 月',
           billedNote: '按年付',
           altPrice: '月付 $24',
-          tagline: '面向共同搭建与共享应用的团队。',
+          tagline: '面向共享应用、用 AI 处理数据的团队。',
           features: [
-            '界面内 AI:搭建应用 + 数据查询',
-            'AI 额度',
-            '审批',
+            '3 人起，每位成员都带 AI',
+            '每用户每周约 100 次 AI 问答，团队内共享：个人额度加团队共享池',
+            '额度不够可加购 AI 额度包：$10 约 400 次问答，7 天内有效',
+            '管理员可在 AI 助手里搭建和修改应用；助手只存草稿，由人审阅后发布',
             '定时流程',
+            'AI 经 MCP，更高限额、不设日上限',
             '20 GB 存储',
           ],
           cta: '开始使用',
           ctaHref: GET_STARTED,
           highlight: true,
+        },
+        {
+          name: 'Business',
+          badge: '即将推出',
+          price: '$40',
+          cadence: '预定价格 · 每用户 / 月',
+          billedNote: '按年付',
+          altPrice: '月付 $48',
+          tagline: '开发中，功能完成后上线。',
+          features: [
+            '3 人起',
+            devLine('Team 的 2 倍 AI 额度'),
+            'AI 额度包，同 Team',
+            devLine('100 GB 存储'),
+            devLine('自有身份提供方登录（SSO）'),
+            devLine('审计日志导出'),
+            devLine('AI 治理'),
+            devLine('优先支持'),
+          ],
+          cta: '上线时通知我',
+          ctaHref: CONTACT,
+        },
+        {
+          name: 'ObjectOS 企业版',
+          price: '联系销售',
+          tagline: '面向在自有基础设施上运行 ObjectOS 的组织。',
+          features: [
+            '私有部署；云端托管仅限受邀开通',
+            '按 AI 用户年付，25 人起',
+            '许可证内的全部功能',
+            'SCIM 用户同步',
+            '标准支持；优先支持与 SLA 按合同提供',
+          ],
+          cta: '联系销售',
+          ctaHref: CONTACT,
+          secondaryLink: { label: '查看私有部署', href: SELF_HOSTED_TAB },
         },
       ],
     },
@@ -504,13 +613,13 @@ const pricingZhHans: PricingCopy = {
           price: '联系销售',
           tagline: '面向要在自己基础设施上使用产品内 AI 与企业级管控的组织。',
           features: [
-            'Community 的全部能力，另加产品内 AI（预览版）与 AI 治理',
+            'Community 的全部能力，另加产品内 AI 问数据、管理员对话搭建应用（预览版）与 AI 治理',
             'SCIM 用户同步默认开启，享官方支持；SCIM 管理台即将发布',
             '标准支持；优先支持与 SLA 按合同提供',
           ],
           cta: '联系销售',
           ctaHref: CONTACT,
-          secondaryLink: { label: '免费试用开发者版', href: DEVELOPER_EDITION },
+          secondaryLink: { label: '免费注册云端账户，先体验产品', href: GET_STARTED },
         },
       ],
       comparison: {
@@ -647,7 +756,13 @@ const pricingZhHans: PricingCopy = {
             rows: [
               {
                 id: 'in-app-ai',
-                feature: '产品内 AI Builder 与问数据',
+                feature: '产品内 AI 问数据',
+                community: no(),
+                enterprise: yes('（预览）'),
+              },
+              {
+                id: 'in-app-build',
+                feature: '产品内 AI 对话搭建：管理员用对话搭建应用，存为草稿，由人审阅后发布',
                 community: no(),
                 enterprise: yes('（预览）'),
               },
@@ -706,6 +821,7 @@ const pricingZhHans: PricingCopy = {
       },
     },
   },
+  devFeatureLabel: '开发中',
   morNote:
     '支付与计费由我们的经销商及 Merchant of Record（销售记录商）Paddle.com 安全处理。适用的销售税或增值税在结账时计算。',
   refundsLabel: '查看我们的退款与取消政策',
@@ -719,7 +835,8 @@ const planToHant = (plan: PricingPlan): PricingPlan => ({
   billedNote: plan.billedNote ? s2t(plan.billedNote) : undefined,
   altPrice: plan.altPrice ? s2t(plan.altPrice) : undefined,
   tagline: s2t(plan.tagline),
-  features: plan.features.map(s2t),
+  badge: plan.badge ? s2t(plan.badge) : undefined,
+  features: plan.features.map((f) => (typeof f === 'string' ? s2t(f) : { ...f, label: s2t(f.label) })),
   cta: s2t(plan.cta),
   secondaryLink: plan.secondaryLink
     ? { label: s2t(plan.secondaryLink.label), href: plan.secondaryLink.href }
@@ -776,6 +893,7 @@ const toHant = (p: PricingCopy): PricingCopy => ({
   promo: p.promo ? s2t(p.promo) : undefined,
   switchLabel: s2t(p.switchLabel),
   tabs: { cloud: tabToHant(p.tabs.cloud), selfHosted: tabToHant(p.tabs.selfHosted) },
+  devFeatureLabel: s2t(p.devFeatureLabel),
   morNote: s2t(p.morNote),
   refundsLabel: s2t(p.refundsLabel),
 });

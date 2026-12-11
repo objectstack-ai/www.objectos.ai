@@ -9,11 +9,11 @@ const page = {
     eyebrow: 'AI Build & Ask',
     heroTitle: 'Describe the change. Review the diff. Ship the app.',
     lead:
-      'Developers build ObjectStack apps by pointing a coding agent like Claude Code at the source project. ObjectOS adds a second path for teams: business users describe the change in conversation on Cloud or Enterprise. Both produce the same typed ObjectStack metadata and run on the same governed runtime; ObjectOS AI Ask answers and acts on live data inside the permissions of the person asking.',
+      'Developers build ObjectStack apps by pointing a coding agent like Claude Code at the source project. ObjectOS adds a second path for teams: administrators describe the change to the in-app AI assistant, on Cloud Team and above and on Enterprise as a preview. Both produce the same typed ObjectStack metadata and run on the same governed runtime; ObjectOS AI Ask answers and acts on live data inside the permissions of the person asking.',
     primary: { label: 'Compare editions and pricing', href: '/en/pricing/' },
     secondary: { label: 'See how agents write metadata', href: '/en/agent-developer/' },
     metrics: [
-      { value: '2 paths', label: 'Build with a coding agent in source, or by conversation in the cloud' },
+      { value: '2 paths', label: 'Build with a coding agent in source, or by chatting with the in-app assistant' },
       { value: 'Held whole', label: 'Apps small enough for AI to hold whole — the bundled CRM loads end-to-end' },
       { value: 'Enterprise', label: 'AI action audit, guardrails, and permission scoping are part of ObjectOS Enterprise' },
     ],
@@ -24,8 +24,8 @@ const page = {
         'The loop is designed so speed never outruns control: the AI moves fast on the draft, and a person owns the decision.',
       steps: [
         'Describe: “Track vendor contracts with renewal reminders and an approval for anything over $50k.”',
-        'Your AI — a coding agent in source, or the in-app builder — drafts the objects, fields, views, and renewal flow.',
-        'In source, the change is a compact git diff you review; on ObjectOS Cloud, a change to a live app that already holds records is saved as a draft for a person to publish.',
+        'Your AI — a coding agent in source, or the in-app assistant for admins — drafts the objects, fields, views, and renewal flow.',
+        'In source, the change is a compact git diff you review; in the in-app assistant, every change is saved as a draft for a person to review and publish.',
         'Once it is merged or published, the ObjectStack runtime derives and ships tables, APIs, screens, automations, and audit.',
         'AI Ask now answers contract questions for each user, scoped to what they may see.',
       ],
@@ -36,15 +36,15 @@ const page = {
         eyebrow: 'AI Build',
         title: 'Two ways to build — one reviewable definition',
         copy:
-          'Whether the AI works in your repository or in an ObjectOS chat panel, the output is the same typed ObjectStack metadata a human reviews and owns. The definition stays small enough for an agent to hold whole: the objectstack README’s bundled CRM — objects, views, a dashboard, a lead-conversion flow, permission sets, actions, translations — loads end-to-end and refactors in one change.',
+          'Whether the AI works in your repository or in the ObjectOS assistant, the output is the same typed ObjectStack metadata a human reviews and owns. The definition stays small enough for an agent to hold whole: the objectstack README’s bundled CRM — objects, views, a dashboard, a lead-conversion flow, permission sets, actions, translations — loads end-to-end and refactors in one change.',
         items: [
           {
             title: 'In source, with your coding agent',
             body: 'Developers point Claude Code, Cursor, or any coding agent at the project; it writes every metadata type as source files, previewed in the browser and reviewed as a git diff — a Salesforce DX-style workflow.',
           },
           {
-            title: 'In the cloud, by conversation',
-            body: 'On ObjectOS Cloud and Enterprise, business users describe the change in chat; the in-app builder drafts it as ObjectStack metadata with live preview — Airtable-style ease with runtime governance.',
+            title: 'In the product, by conversation',
+            body: 'On ObjectOS Cloud Team and above, and on Enterprise as a preview, administrators describe the change to the in-app AI assistant. It drafts ObjectStack metadata and checks each draft against the platform’s publish rules — Airtable-style ease with runtime governance.',
           },
           {
             title: 'Visual designers to fine-tune',
@@ -52,7 +52,7 @@ const page = {
           },
           {
             title: 'A person publishes changes to a live app',
-            body: 'In source, your agent’s change is a git diff you review and merge. On ObjectOS Cloud, the builder publishes a first build right away; once the app is live and holds records, a change is saved as a draft until a person publishes it.',
+            body: 'In source, your agent’s change is a git diff you review and merge. In the in-app assistant, the AI never publishes: every change is a draft until a person publishes it from the chat’s review card or in Studio.',
           },
         ],
       },
@@ -136,7 +136,7 @@ const page = {
           },
           {
             title: 'Same runtime, governance by edition',
-            body: 'On the open-source runtime, MCP tool calls run inside the caller’s permissions. ObjectOS adds in-app AI by edition: a taste on Free, in-app AI Build and Ask on Team, and on Enterprise the same AI as a preview plus AI governance — per-call audit of the in-app AI’s tool calls, guardrails, permission scoping.',
+            body: 'On the open-source runtime, MCP tool calls run inside the caller’s permissions. ObjectOS adds in-app AI by edition: Ask on Free, Ask plus in-app AI Build for admins on Team, and on Enterprise in-app AI Ask and admin AI Build as a preview, plus AI governance — per-call audit of the in-app AI’s tool calls, guardrails, permission scoping.',
           },
         ],
       },
@@ -145,16 +145,16 @@ const page = {
       columns: ['Edition', 'How AI builds', 'How AI answers'],
       rows: [
         ['ObjectOS Community (open source)', 'Your coding agent edits metadata source files; review as git diffs', 'Any MCP client queries governed objects with your own model'],
-        ['ObjectOS Cloud Free', 'A taste of in-app AI Build', 'A taste of in-app AI Ask'],
-        ['ObjectOS Cloud Team', 'In-app AI Build drafts changes; a change to a live app that holds records waits as a draft for a person to publish', 'In-app AI Ask answers with a source line and proposes record changes the user confirms'],
-        ['ObjectOS Enterprise (one edition, a private deployment)', 'Same, as a preview, plus AI governance: per-call audit of the in-app AI’s tool calls, guardrails, permission scoping; on your own infrastructure with bring-your-own-model', 'Same, as a preview, with Ask’s tool calls audited and guardrailed, plus local models'],
+        ['ObjectOS Cloud Free', 'No in-app AI Build: paid plans only', 'In-app AI Ask, about 30 questions a week for the whole organization'],
+        ['ObjectOS Cloud Team', 'Admins build in the AI assistant; it saves drafts only, and a person publishes them', 'In-app AI Ask answers with a source line and proposes record changes the user confirms'],
+        ['ObjectOS Enterprise (one edition, a private deployment)', 'Preview: admins build in the AI assistant once your operator turns it on, as drafts a person publishes; or your coding agent edits metadata source, as on Community. AI governance covers the in-app AI’s tool calls with per-call audit, guardrails and permission scoping, on your own infrastructure with bring-your-own-model', 'Same, as a preview, with Ask’s tool calls audited and guardrailed, plus local models'],
       ],
     },
     faqs: [
       {
         question: 'What stops AI from breaking production?',
         answer:
-          'For any agent working over MCP, the ObjectStack runtime runs each tool call inside the requesting user’s permissions. In the product, an AI record change runs only after the user confirms it, and on ObjectOS Cloud a change to a live app that already holds records waits as a draft for a person to publish. ObjectOS Enterprise adds AI governance for the in-app AI — per-call audit of its tool calls, guardrails, permission scoping.',
+          'For any agent working over MCP, the ObjectStack runtime runs each tool call inside the requesting user’s permissions. In the product, an AI record change runs only after the user confirms it, and an app change the in-app assistant drafts waits as a draft for a person to publish. ObjectOS Enterprise adds AI governance for the in-app AI — per-call audit of its tool calls, guardrails, permission scoping.',
       },
       {
         question: 'Which models does it use?',
