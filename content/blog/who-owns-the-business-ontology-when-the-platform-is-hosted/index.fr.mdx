@@ -1,0 +1,280 @@
+---
+title: À qui appartient l’ontologie métier quand la plateforme est hébergée ?
+description: Une app métier hébergée n’est à vous que si sa définition peut partir. Nous avons déplacé une app entre deux runtimes open source et compté ce qui est arrivé et ce qui ne l’est pas.
+author: ObjectStack Team
+date: 2026-12-18
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Propriété
+  - Auto-hébergement
+  - ObjectOS
+---
+
+Un système métier sur une plateforme hébergée n’est à vous que si sa définition (vos types d’enregistrement, vos écrans et vos règles) peut partir et tourner sans l’éditeur. Chez ObjectOS, le logiciel qui exécute vos apps est open source et gratuit ; les éditions hébergée et sous licence y ajoutent l’hébergement, un assistant IA intégré et le support. Nous avons déplacé une app personnalisée entre deux copies de ce logiciel ouvert. Chaque type d’enregistrement, chaque liste et chaque personnalisation est arrivé. Les enregistrements, les connexions aux bases de données et les libellés traduits, non. L’export depuis ObjectOS Cloud est prévu, pas disponible : pour pouvoir partir dès aujourd’hui, construisez sur l’édition ouverte.
+
+*Mesuré sur ObjectStack 19.0.0, la version qu’obtient aujourd’hui une nouvelle installation, le 2026-12-11 : l’outil en ligne de commande publié, deux copies vides du runtime open source sur une même machine, et l’exemple de CRM open source au tag de la version. Chaque commande figure dans [La preuve](#la-preuve).*
+
+## Trois éditions, un runtime ouvert
+
+Trois noms de produit et un nom de protocole se côtoient, alors voici les éditions dans les mots d’ObjectOS, tirés de sa page d’accueil :
+
+> ObjectOS existe en trois éditions : ObjectOS Community, open source et gratuite à auto-héberger ; ObjectOS Cloud, hébergée dans le navigateur, sans rien installer ; et ObjectOS Enterprise, autogérée sur votre propre infrastructure.
+
+**ObjectStack** est le protocole ouvert et le runtime sur lesquels reposent les trois : le runtime est le logiciel qui lit votre définition et l’exécute comme une app qui fonctionne. Son dépôt est sous licence Apache-2.0 (le code d’interface de la Console sous MIT), et son README dit ce que cela couvre : [tout ce qu’il faut pour faire tourner une app se trouve dans ce dépôt : protocole, micronoyau, SDK, outil en ligne de commande, le runtime de production et la Console, les permissions, l’audit et MCP, l’authentification unique (OIDC / SAML) comprise, gratuitement ; ObjectOS Cloud et Enterprise ajoutent l’hébergement, Build & Ask et le support](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/README.md#L192-L195). Build & Ask est l’assistant IA intégré qui modifie les apps et répond aux questions sur vos données.
+
+Ce que vous voudriez posséder, c’est l’**ontologie métier** : vos types d’enregistrement et leurs champs, les relations entre eux, qui peut faire quoi, les circuits d’approbation, les écrans. Sur ObjectStack, tout cela forme une seule [définition](/en/glossary/definition-layer/), des métadonnées ordinaires que le runtime lit et exécute. Dans cet article, posséder signifie une seule chose concrète : cette définition peut partir sous forme de fichiers et tourner sur un runtime que personne ne peut éteindre à votre place.
+
+## Ce que nous avons fait, et ce qui est revenu
+
+Le client d’un service hébergé (un locataire) ne part pas d’un dépôt de code. Il installe une app, la personnalise dans le navigateur et ajoute ses propres types d’enregistrement. Nous avons fait de même sur le runtime open source, qui intègre l’export, puis déplacé le résultat vers un second runtime vide. Aucun compte ObjectOS Cloud n’a été utilisé à aucune étape.
+
+| Ce que nous avons fait | Ce que le système a répondu | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| Démarré une copie vide du runtime ouvert et installé l’exemple de CRM open source, sans compte éditeur ni clé de licence | Installé : 6 types d’enregistrement et 28 enregistrements d’exemple, dont 3 comptes et 3 contacts | Le runtime n’a besoin ni d’un compte éditeur ni d’un contrôle de licence pour exécuter votre app. |
+| Personnalisé comme le ferait un administrateur dans le navigateur : renommé la liste « All Activities » en « Open Activities », retiré une de ses 7 colonnes, ajouté un nouveau type d’enregistrement « Site Visit » avec 3 champs, et saisi une visite | Les deux changements ont été enregistrés dans un fichier distinct de personnalisations (un package de personnalisation) à côté de l’app installée, restée inchangée | Vos changements sont gardés à part de ce que l’éditeur a livré, dans un fichier à eux qui s’installe après l’app. |
+| Exporté tout le système en marche | 2 fichiers, dans l’ordre d’installation : l’app (76,4 Ko) et les personnalisations (4,3 Ko) | L’export, ce sont des fichiers ordinaires que vous pouvez garder dans votre propre dépôt. |
+| Installé les deux fichiers sur un second runtime vide | Les deux se sont installés. La liste s’appelait « Open Activities », avec 6 colonnes, et « Site Visit » était là avec ses 3 champs | Ce que le client a construit arrive tel quel. |
+| Exporté à nouveau depuis le second runtime et comparé | Le fichier de personnalisations était identique. Le fichier de l’app avait le même contenu, quelques entrées dans un autre ordre | Ce que le premier runtime a exporté est exactement ce que le second exporte. L’export est stable ; les lignes suivantes montrent ce qu’il n’a jamais contenu. |
+| Compté les enregistrements sur le second runtime | 0 sur 29 : aucun des 28 enregistrements d’exemple, ni la visite | Les enregistrements ne voyagent pas avec la définition. Déplacer les données est un travail à part. |
+| Listé les connexions aux bases de données de l’app sur les deux runtimes | 2 sur le premier, 0 sur le second : l’export ne les a pas emportées | Prévoyez de redéclarer les connexions sur la cible, comme ses secrets. |
+| Demandé aux deux runtimes le type d’enregistrement des comptes en chinois | Le premier a répondu 客户, le second Account : l’export n’a pas emporté les traductions de l’app | Une app livrée en plusieurs langues arrive dans sa langue de base. Prévoyez de rajouter les traductions. |
+
+L’export est une commande lancée contre un système en marche, et elle affiche l’ordre d’installation :
+
+```text
+  ✓ Exported 2 packages
+    Directory: ./ontology-a
+
+  Install them on an open runtime in this order:
+    os package install ./ontology-a/01-com.example.crm/objectstack.json
+    os package install ./ontology-a/02-com.example.crm.custom/objectstack.json
+```
+
+La documentation le décrit comme la sortie de [toute l’ontologie d’un déploiement en marche sous forme de packages installables sur n’importe quel runtime, y compris le runtime ouvert sous Apache-2.0](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/deployment/cli.mdx#L4586-L4597).
+
+## La frontière, dite clairement
+
+- **Gratuit, dans ObjectOS Community :** le runtime, la Console, le modèle de données, les permissions jusqu’à l’enregistrement et au champ, l’audit, les approbations, le point de connexion des agents IA (un serveur MCP) et l’export ci-dessus. C’est vous qui le faites tourner, donc vous assurez aussi les mises à jour, les sauvegardes et l’astreinte.
+- **Hébergé, dans ObjectOS Cloud :** quelqu’un d’autre le fait tourner, dans le navigateur, sans rien installer, et l’assistant IA intégré est inclus dans chaque offre. Cloud commence par une offre gratuite et se paie par utilisateur au-delà ; la [page des tarifs](/fr/pricing/) liste ce que comprend chaque offre.
+- **Sous licence, dans ObjectOS Enterprise :** l’assistant IA intégré (créer des apps par chat y est en préversion) et des contrôles d’entreprise comme le provisionnement SCIM et la gouvernance de l’IA, sur votre propre infrastructure, avec support. La page des tarifs dit aussi ce qui se passe à la fin d’un contrat : si un abonnement prend fin, il revient à Community, avec vos données intactes. Cette phrase concerne la licence. L’export de la définition depuis Enterprise est prévu, comme depuis Cloud.
+
+Choisir Cloud ou Enterprise décide de qui exploite le runtime et de l’assistant qui l’accompagne. ObjectOS affirme que votre ontologie est faite de « métadonnées ObjectStack ordinaires » dans toutes les éditions. Nous ne l’avons pas testé sur un système Cloud ou Enterprise.
+
+## Les raisons de rester en hébergé
+
+L’argument le plus fort contre cet article : une sortie qu’on n’utilise jamais est un coût, pas un bénéfice. Pour la plupart des équipes, la propriété se règle par un contrat, un export de données et un éditeur bien établi, et les plateformes hébergées établies apportent des apps prêtes à l’emploi, des partenaires et un support que ObjectStack, projet plus jeune, n’égale pas. Faire tourner soi-même le runtime ouvert, c’est une base de données à sauvegarder, des mises à jour à planifier et une astreinte. Si personne dans votre équipe ne s’en chargera, pouvoir partir vaut moins qu’il n’y paraît, et une plateforme hébergée qui fonctionne bien est le meilleur choix.
+
+L’argument en faveur d’une définition exportable est plus étroit. Il compte quand des agents IA écrivent une grande partie du système et que vous voulez chaque changement sous une forme que votre entreprise conserve ; quand un régulateur ou un acheteur demande où tournerait le système si l’éditeur disparaissait ; ou quand le système survivra au contrat. Dans ces cas, exigez la sortie avant de construire, pas après.
+
+## Comment choisir
+
+- **Choisissez ObjectOS Cloud** quand vous ne voulez rien installer et voulez l’assistant intégré dès aujourd’hui, et que la sortie peut attendre l’étape décrite dans [En développement](#en-développement).
+- **Choisissez ObjectOS Community** quand vous avez besoin de la sortie maintenant : gardez la définition dans votre dépôt, faites-la tourner sur vos propres serveurs et confiez-la à votre propre agent IA.
+- **Choisissez ObjectOS Enterprise** quand vous avez besoin de l’assistant intégré et de contrôles d’entreprise dans votre propre réseau, et que l’export peut attendre là aussi : pour Enterprise également, il figure dans [En développement](#en-développement).
+
+Quelle que soit la plateforme que vous évaluez, ObjectOS compris, posez trois questions :
+
+1. Puis-je exporter toute la définition, personnalisations comprises, sous forme de fichiers, sans ticket de support ?
+2. Existe-t-il un runtime sur lequel installer ces fichiers sans votre compte ni votre licence ?
+3. Quelqu’un a-t-il montré l’aller-retour, export puis réinstallation, sur la version actuelle ?
+
+## Ce que cela ne résout pas
+
+- **Les enregistrements.** L’export emporte la définition, pas les données. Dans notre essai, aucun des 29 enregistrements n’est arrivé. Sur le runtime ouvert, les enregistrements sont dans une base de données que vous exploitez, ils sont donc déjà à vous ; l’export ne les déplace simplement pas. La façon dont les enregistrements quittent ObjectOS Cloud n’a pas été mesurée pour cet article.
+- **Secrets et connexions.** Selon la documentation, les valeurs des identifiants sont retenues à l’export, et dans notre essai les deux connexions aux bases de données de l’app n’y étaient pas non plus. Les deux doivent être reconfigurés sur la cible.
+- **Traductions.** L’app d’exemple livre des libellés en anglais et en chinois. L’export n’a emporté ni les traductions ni les réglages de langue de l’app : le second runtime a montré des libellés anglais à un utilisateur sinophone.
+- **Le contrôle de version.** L’app déclarait les versions d’ObjectStack qu’elle prend en charge. L’export a perdu cette déclaration, si bien que le second runtime l’a installée sans vérifier la compatibilité.
+- **Le code livré avec le serveur.** Une app intégrée au code même du serveur, comme l’est souvent le projet d’un développeur, n’est pas dans l’export : selon la documentation, elle [voyage avec ce code](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/deployment/cli.mdx#L4595-L4597), et c’est pourquoi elle doit vivre dans votre dépôt dès le départ.
+- **Activé ou désactivé.** Toute app exportée s’installe activée, même une app qui était désactivée là où elle a été exportée.
+- **Quitter ObjectStack.** La définition est au format ouvert d’ObjectStack. La posséder signifie que n’importe quelle copie du runtime ouvert peut l’exécuter, pas qu’une autre plateforme le peut.
+- **Un test permanent.** Nous avons fait cet aller-retour une fois, sur une app d’exemple. La feuille de route d’ObjectStack liste encore un [test répété de l’aller-retour de toute l’ontologie](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/docs/NORTH-STAR.md#L134) comme élément à écrire.
+
+## En développement
+
+- **Export depuis ObjectOS Cloud et ObjectOS Enterprise.** ObjectOS présente comme prévu l’export de l’ontologie d’un locataire depuis Cloud ou Enterprise pour l’exécuter sur le runtime open source. En attendant, la sortie montrée plus haut est celle du runtime ouvert lui-même : construisez sur Community, ou gardez une copie de la définition dans votre dépôt.
+
+## Commencer là où l’on peut partir
+
+[Pointez votre agent vers ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) : le chemin du README crée un projet dont la définition vit dans votre dépôt dès le premier commit, se relit comme un [petit diff](/en/glossary/reviewable-diff/) et tourne sur le runtime ouvert. Si vous préférez ne rien installer, [commencez sur ObjectOS Cloud](https://cloud.objectos.ai/_console/register?src=blog), en sachant que l’export depuis Cloud est encore prévu. Pour ObjectOS Enterprise, le contact se trouve dans l’[onglet auto-hébergé de la page des tarifs](/fr/pricing/#self-hosted). Pour faire tourner le runtime ouvert en production, voyez [How to self-host ObjectStack](/en/blog/how-to-self-host-objectstack/) (en anglais), et pour l’idée derrière tout cela, [ce que signifie « l’ontologie est le logiciel »](/fr/blog/what-does-the-ontology-is-the-software-mean/).
+
+{/* the-proof */}
+## La preuve
+
+Tout ce qui précède a été mesuré le 2026-12-11 sur ObjectStack **19.0.0**, sous Linux avec Node 22. Les chemins sous le dossier de travail sont abrégés en `./`, le jeton de connexion apparaît comme `$TOKEN` et le mot de passe comme `…`. Les sorties longues sont réduites aux lignes utiles, avec `...` là où des lignes d’un bloc sont omises ; aucune ligne affichée n’est autrement modifiée.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+La documentation et le code sont cités au tag `@objectstack/cli@19.0.0`, commit [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c).
+
+### 1. Construire l’app d’exemple
+
+L’exemple de CRM du tag, ses dépendances `workspace:*` remplacées par les packages publiés `19.0.0` et son dossier de tests retiré :
+
+```text
+$ git -C ~/objectstack archive '@objectstack/cli@19.0.0' examples/app-crm | tar -x --strip-components=2
+$ npm install
+$ npx os compile
+  ...
+  Data: 6 Objects  49 Fields  2 Datasources
+  ...
+  Logic: 1 Flows
+  Security: 3 Positions  2 Permissions
+  Runtime: 0 plugins
+
+  Artifact: dist/objectstack.json (89.2 KB)
+```
+
+### 2. Runtime A : un runtime vide, l’app installée dedans
+
+```text
+$ OS_SECRET_KEY=$(openssl rand -hex 32) os start --home ./runA/home -p 3101 --auth-secret $(openssl rand -hex 32)
+  ...
+  No objectstack.config.ts or artifact found — booting empty kernel...
+  ...
+  ✓ Server is ready
+
+$ curl -s -X POST http://localhost:3101/api/v1/auth/sign-up/email -H 'content-type: application/json' \
+    -d '{"email":"owner@example.com","password":"…","name":"Owner"}'
+$ os package install ./crm/dist/objectstack.json -u http://localhost:3101 --email owner@example.com --password …
+  ✓ Loaded artifact (89.2 KB) — air-gapped inline install
+  ...
+  ✓ Package installed into the running kernel
+    Package: com.example.crm
+    Version: 4.0.0
+```
+
+### 3. Personnaliser comme un locataire
+
+Créer le package de personnalisation de l’app, surcharger une vue de liste et ajouter un type d’enregistrement propre au locataire :
+
+```text
+$ curl -s -X POST http://localhost:3101/api/v1/packages/com.example.crm/ensure-customization -H "authorization: Bearer $TOKEN"
+{"success":true,"data":{"basePackageId":"com.example.crm","packageId":"com.example.crm.custom","namespace":"crm_custom","dependencyRange":"^4","created":true,"writable":true}}
+
+$ curl -s -X PUT "http://localhost:3101/api/v1/meta/view/crm_activity.all?package=com.example.crm.custom" \
+    -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' --data @view-override.json
+{"success":true,...,"message":"Saved customization overlay (env-wide, package=com.example.crm.custom, state=active) — type=view, name=crm_activity.all [seq=1]"}
+
+$ curl -s -X PUT "http://localhost:3101/api/v1/meta/object/crm_custom_site_visit?package=com.example.crm.custom" \
+    -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' --data @obj.json
+{"success":true,...,"message":"Saved object 'crm_custom_site_visit' (env-wide, package=com.example.crm.custom, state=active) [seq=2]"}
+
+$ curl -s -X POST http://localhost:3101/api/v1/data/crm_custom_site_visit -H "authorization: Bearer $TOKEN" \
+    -H 'content-type: application/json' -d '{"title":"Warehouse walk-through","visit_date":"2026-12-10"}'
+{"object":"crm_custom_site_visit","id":"0OSrTPnom2q1SWFd",...}
+```
+
+`view-override.json` est la vue installée `crm_activity.all` avec le libellé « Open Activities », sans la colonne `opportunity` (de 7 colonnes à 6) et avec `"overrides": {"package": "com.example.crm", "basedOn": "4.0.0"}` ajouté. `obj.json` déclare `crm_custom_site_visit` avec les champs `title`, `visit_date` et `account` et `"sharingModel": "private"`. Le premier enregistrement sans modèle de partage a été refusé avec `INVALID_METADATA`, règle `security-owd-unset` : un nouveau type d’enregistrement doit dire qui voit ses enregistrements.
+
+### 4. Exporter depuis A
+
+```text
+$ os package export --out ./ontology-a --url http://localhost:3101 --token $TOKEN
+  → Reading the whole-deployment export from http://localhost:3101...
+
+  ✓ Exported 2 packages
+    Directory: ./ontology-a
+
+  Install them on an open runtime in this order:
+    os package install ./ontology-a/01-com.example.crm/objectstack.json
+    os package install ./ontology-a/02-com.example.crm.custom/objectstack.json
+
+$ ls -l ontology-a/*/objectstack.json
+-rw-r--r-- 1 root root 78349 Dec 11 03:06 ontology-a/01-com.example.crm/objectstack.json
+-rw-r--r-- 1 root root  4408 Dec 11 03:06 ontology-a/02-com.example.crm.custom/objectstack.json
+```
+
+L’export de l’app contient `objects`, `apps`, `forms`, `pages`, `dashboards`, `datasets`, `actions`, `flows`, `positions`, `permissions`, `hooks`, `viewItems`. L’artefact compilé à partir duquel elle a été installée contenait aussi `datasources` (2), `translations` (`en`, `zh-CN`), `i18n`, `data` (5 / 28), `requires` (`ui`, `automation`), `engines.protocol: ^19` ; l’export ne contient rien de tout cela. Sur le runtime B, l’app s’est donc installée avec l’avertissement "package 'com.example.crm' declares no engines.protocol range; loading under protocol 19.0.0 without a compatibility check".
+
+### 5. Runtime B : vide, puis l’export installé dans l’ordre
+
+```text
+$ OS_SECRET_KEY=$(openssl rand -hex 32) os start --home ./runB/home -p 3102 --auth-secret $(openssl rand -hex 32)
+$ os package install ./ontology-a/01-com.example.crm/objectstack.json -u http://localhost:3102 --token $TOKEN
+  ...
+  ✓ Loaded artifact (76.4 KB) — air-gapped inline install
+  ...
+  ✓ Package installed into the running kernel
+    Package: com.example.crm
+    Version: 4.0.0
+    ...
+$ os package install ./ontology-a/02-com.example.crm.custom/objectstack.json -u http://localhost:3102 --token $TOKEN
+  ...
+  ✓ Loaded artifact (4.3 KB) — air-gapped inline install
+  ...
+  ✓ Customization package installed into the writable pair of 'com.example.crm' — its overrides are served now, and the pair stays editable on this runtime
+    Package: com.example.crm.custom
+    Version: 0.1.0
+    ...
+    Pair: com.example.crm.custom (created by this install)
+    Items written: 2
+```
+
+### 6. Comparer A et B
+
+Les mêmes lectures sur les deux runtimes : `GET /api/v1/meta/view/crm_activity.all`, `GET /api/v1/meta/object/crm_custom_site_visit`, `GET /api/v1/data/OBJECT`, `GET /api/v1/meta/datasource?package=com.example.crm`, `GET /api/v1/meta/object/crm_account` + `accept-language: zh-CN`. Pour cette nouvelle mesure, les deux runtimes ont été redémarrés depuis leurs propres dossiers de données :
+
+```text
+== runtime A
+view crm_activity.all label: Open Activities | columns: 6 | _packageId: com.example.crm
+object crm_custom_site_visit: Site Visit | authored fields: title,visit_date,account
+records crm_account: 3
+records crm_contact: 3
+records crm_opportunity: 12
+records crm_lead: 5
+records crm_activity: 5
+records crm_opportunity_line_item: 0
+records crm_custom_site_visit: 1
+meta datasource items: 2
+crm_account in zh-CN -> label: 客户 | name: 客户名称 | industry: 行业
+== runtime B
+view crm_activity.all label: Open Activities | columns: 6 | _packageId: com.example.crm
+object crm_custom_site_visit: Site Visit | authored fields: title,visit_date,account
+records crm_account: 0
+records crm_contact: 0
+records crm_opportunity: 0
+records crm_lead: 0
+records crm_activity: 0
+records crm_opportunity_line_item: 0
+records crm_custom_site_visit: 0
+meta datasource items: 0
+crm_account in zh-CN -> label: Account | name: Account Name | industry: Industry
+```
+
+### 7. Exporter depuis B et comparer avec A
+
+```text
+$ os package export --out ./ontology-b --url http://localhost:3102 --token $TOKEN
+  ...
+  ✓ Exported 2 packages
+  ...
+$ sha256sum ontology-a/*/objectstack.json ontology-b/*/objectstack.json
+c5979cf2f076df4b44ae0f054168359b6f6a4ae428d6392911eac4be6c8dc791  ontology-a/01-com.example.crm/objectstack.json
+8a4c2a2df03aa7cf7c4c90e81578777fcd9714b4edb72f862c6319c5da2c4ff3  ontology-a/02-com.example.crm.custom/objectstack.json
+03276d9c39ada3a15e56a1a0247f6ba8529b2662f08c0565084bec1b978478bc  ontology-b/01-com.example.crm/objectstack.json
+8a4c2a2df03aa7cf7c4c90e81578777fcd9714b4edb72f862c6319c5da2c4ff3  ontology-b/02-com.example.crm.custom/objectstack.json
+
+$ for d in 01-com.example.crm 02-com.example.crm.custom; do   # JSON with keys sorted, then hashed
+>   echo "$d A=$(node canon.cjs ontology-a/$d/objectstack.json | sha256sum | cut -c1-16) B=$(node canon.cjs ontology-b/$d/objectstack.json | sha256sum | cut -c1-16)"; done
+01-com.example.crm A=41d3c9f69f88d5a8 B=41d3c9f69f88d5a8
+02-com.example.crm.custom A=f441d8cd253798c7 B=f441d8cd253798c7
+```
+
+`canon.cjs` affiche le fichier en JSON avec les clés de chaque objet triées. Les fichiers de l’app ne diffèrent que par l’ordre des clés dans les six entrées de vue ; clés triées, ils sont identiques.
+
+### 8. Les lignes citées, au tag 19.0.0
+
+- `README.md` [lignes 192–195](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/README.md#L192-L195) (ce qui est gratuit, et ce qu’ajoutent Cloud et Enterprise).
+- `content/docs/deployment/cli.mdx` [lignes 4586–4597](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/deployment/cli.mdx#L4586-L4597) (ce que l’export emporte, et ce qui voyage avec le code du serveur) et [lignes 4615–4625](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/deployment/cli.mdx#L4615-L4625) (aucun secret ne sort, pas d’état d’activation, tout ou rien, qui peut exporter).
+- `docs/NORTH-STAR.md` [ligne 134](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/docs/NORTH-STAR.md#L134) (l’aller-retour de toute l’ontologie, élément de liste de contrôle à écrire).
+- Les trois éditions et l’export prévu depuis Cloud et Enterprise : la phrase des éditions sur la page d’accueil de ce site. Le retour à Community en fin d’abonnement : l’onglet auto-hébergé de la [page des tarifs](/fr/pricing/#self-hosted).
