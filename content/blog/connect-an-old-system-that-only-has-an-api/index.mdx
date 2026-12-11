@@ -1,0 +1,394 @@
+---
+title: "How Do You Connect an Old System That Only Has an API?"
+description: "Declare the vendor's API from its OpenAPI file, copy reads in on a schedule, and send writes through a permission-gated action. Measured on ObjectStack 19.0.0."
+author: ObjectStack Team
+date: 2026-12-14
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Connectors
+  - OpenAPI
+  - External data
+---
+
+**Connect it through its API, with the vendor's own description of that API as the contract. Copy what people read into your app on a schedule, and send every change back through one named action that only the right people may run.** The consequence: the old system sees one shared key, never a person. Your app must decide who may act, and record who did. In my test, a refused request never reached the old system, and an allowed one left a record naming the person. Check one gap first: each scheduled copy reads one page of the vendor's answer.
+
+*Measured on ObjectStack 19.0.0, the current release on 2026-12-11, in a new app, against a small local stand-in for the old system's API. Every transcript is in [The proof](#the-proof).*
+
+This is the third part of the [connect existing systems](/en/connect-existing-systems/) series. The first part [read a database live](/en/blog/ai-business-layer-over-an-existing-database/); the second [copied it in and wrote back through an action](/en/blog/should-you-federate-external-data-or-copy-it-in/). Both assumed you could reach the database. Many vendors will not give you that. You get an API, a key and a rate limit, and nothing else.
+
+## What an API-only system leaves you
+
+Without database access, one of the three ways in is gone. **Reading live from the tables** (federation) needs a database connection, which a vendor's REST API is not. What is left:
+
+- **Copy it in through the API.** A scheduled job calls the vendor's "list" endpoint and writes the answer into a local, read-only table. People, reports and AI agents read that table like any other.
+- **Act on it through the API.** A button calls one of the vendor's operations, such as "put this customer on credit hold", and stores nothing of the answer unless you ask it to.
+- **Look one record up live.** The same mechanism as an action, used for a read: fetch the one record someone is looking at, straight from the vendor.
+
+In ObjectStack all three run through one declaration, a **connector**: the vendor's API, described by its own OpenAPI file (the standard machine-readable description of a REST API), with an allowlist of the operations your app may call. Each listed operation becomes an action a process can call by name. The key that unlocks the API is named in the declaration and stored by the administrator, never written into it.
+
+That leads to the thing to understand before anything else. I will call it **the one-key problem**: every call your app makes to the old system carries the same service key. It is not particular to ObjectStack. A script or an integration platform that signs in with one service account has it too. In my test the old system received 8 request headers on a live lookup, and none of them said which person asked. Whatever the vendor's own permissions and logs know about its users, they never see yours. So "who may do this" and "who did this" have to be answered on your side, before the call leaves.
+
+## Eight things I did to one vendor API
+
+The stand-in "old system" is a 45-line Node.js server, not a real vendor: five customers, a list endpoint that answers three at a time, oldest change first, and filters by "changed since", one endpoint per customer, a "credit hold" operation, and a delete. It requires an API key and logs every request it receives. Two members: **Mia** works the credit desk and holds the credit-hold permission; **Bob** may read customers but not place holds. The copy refreshed every 30 seconds. Times are UTC on 2026-12-11.
+
+| What I did | What the system answered | What it means for you |
+|:--|:--|:--|
+| Declared the vendor's API from its OpenAPI file, listing 3 of its 4 operations | The connector came up ready with 3 actions; the delete operation was not one of them, and the API key was not an input any process could set | A process or agent can call only what you list, and never handles the key |
+| Let the scheduled copy run once | It read 3 of the 5 customers: the vendor answers 3 per page, and each run reads one answer | A refresh reads one page. Plan for that before you rely on the copy |
+| Let it run again, 30 seconds later | It asked for changes since the newest one it held, read 3, created 2 and updated 1. All 5 were copied | It caught up, one page per run, because this vendor lists oldest change first and filters by date. On a newest-first list it would skip rows, the sync notes warn (not tested). If more records than one page share a change time, as after a bulk update, a one-page copy would stall or skip there (inferred from how the starting point is chosen; not tested) |
+| Mia looked customer C-1002 up live | Allowed; the old system's answer came back, and the old system logged one request carrying the shared key | Live reads work for the one record someone needs now |
+| Bob ran "Place credit hold" on C-1002, then tried to start the process behind it directly, through the API, as any signed-in member can | Refused both times, naming the permission he lacks. The old system received nothing | The permission check happens in your app, before the call leaves |
+| Mia ran "Place credit hold" with the reason "90 days overdue" | Allowed; the old system logged one call with her reason. The local copy still said "ok" until the next refresh wrote "hold", and an attempt to edit the copy directly was refused | The change went to the system of record. The copy takes no direct edits; [part 2](/en/blog/should-you-federate-external-data-or-copy-it-in/) tested that with edit rights and with an administrator, and here Mia held read only |
+| Looked for what was recorded | Mia's two calls: one audit row each, naming her, the action, the record and the outcome, plus a run record holding the old system's reply. Every refresh: one run record with its counts. Bob's two refusals: no row in the audit log or the process's run history | You can show who acted. You cannot, from these records, show who tried and was refused |
+| Changed the key on the vendor's side, as a rotation would | The next lookup got the vendor's "invalid key" error back as an ordinary answer. After it the connector was marked degraded with the vendor's message, and a lookup one second later and a refresh two seconds later were refused inside the app. Five seconds after the failure the app put the connector back in service on its own, without checking the key; the next refresh sent the old key again, failed and said why. The first refresh after the key matched again succeeded | One call gets the vendor's error as its answer before the connector is marked. I measured this for a rejected key only. A process that must not treat an error as data has to check the answer, and the app keeps trying the old key until you replace it |
+
+Three details from the run. The second refusal was not automatic: before I put the permission on the process itself, Bob's direct start ran, and stopped only because it was missing the record it needed. Put the permission on the process first: the actions guide says the button [inherits it](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L617-L619) ("The action inherits the flow's list; when both declare one, the caller needs both"); my run had both on. Keep it on the button too, so the button is hidden from people who cannot use it.
+
+The error-as-answer row means a lookup can succeed with the vendor's error message as its result. I measured that for a rejected key, on a read. The step itself reported success, so a failure path would not have caught it: the process has to check the status of the vendor's answer, which the step hands on as `lookup.status` and `lookup.ok` for a step named `lookup`, before it uses the answer. I did not test what a write records when the vendor refuses it. [Connector failure handling](/en/blog/automation-cross-system-flows/) covers the failures that do stop a step.
+
+And the lookup in this test had no permission of its own, so Bob could have run it too. A live lookup returns whatever the vendor returns; gate it like a write if the answer holds more than the copy shows.
+
+## When to ask the vendor for something else
+
+The API you are given decides what is possible. Before you build, ask the vendor these questions, and ask for something better where the answer is no.
+
+1. **Can the list endpoint return only what changed since a date, oldest change first?** If not, a scheduled copy either rereads everything or, on a newest-first list, moves past rows it never read (the sync notes warn of this; I did not test it). Ask for an "updated since" filter or a change feed.
+2. **How does the list endpoint page, and how big can a page be?** On 19.0.0 a scheduled copy reads one page per run. Ask for a page size that covers your changes between runs and the largest batch the vendor stamps with one change time, or a bulk export endpoint. The first load takes one run per page.
+3. **How do deletions show up?** On 19.0.0 a copy can mark a record the vendor deleted, but only from what the vendor tells it: a "deleted" field on each record, or a list answered whole in one response (from the specification's ledger; I did not delete one in this test). This vendor offers neither, so its deletions stay in the copy as if live. Ask for a "deleted" flag that the "changed since" filter returns.
+4. **Can you get one key per purpose, with only the operations you need?** Your app limits what it calls; a key limited at the vendor limits what a leaked key can do. Ask for a key that cannot delete if your app never deletes.
+5. **What happens after repeated failed sign-ins with one key?** After a rotation the app kept sending the old key: two requests in about 30 seconds here, and it keeps retrying. Ask whether the vendor locks a key or an account after repeated failures.
+6. **Will your auditors accept your app's record as the record of who acted?** The vendor's log will show one service account for every call. If your auditors need the person in the vendor's own log, ask whether the vendor can take a per-user sign-in instead. ObjectStack can connect an OAuth grant (a sign-in the vendor's administrator approves once), but once per organization, not per person.
+
+If the vendor offers a read replica or a database export, take it: then the first two parts of this series apply, and you can read it live or copy it in directly.
+
+## The case for an integration platform or a script
+
+An **integration platform** (an iPaaS, such as the ones sold for connecting SaaS products) is a strong choice here, and in several ways a stronger one. It ships hundreds of prebuilt connectors, so you may never write an OpenAPI allowlist at all. It handles paging, retries, rate limits and deletion detection for each vendor it supports. It has a monitoring screen your operations team can watch, and it is often already approved by your security team. If the job is moving data between two SaaS products, neither of which is your app, it is the right tool.
+
+A **custom integration script**, a scheduled job your team writes against the vendor's SDK, is the simplest thing that works. It can follow any paging scheme, transform anything, and run anywhere. For a one-off migration it beats every platform.
+
+What both usually leave to you is the part this post is about: **who in your app may trigger a call, and the record that they did**. An iPaaS usually runs with its own service account and its own logs, separate from your app's permissions; a script runs with whatever its server holds. One question to put to any integration platform you consider: can each person connect their own account to the vendor, so the vendor's log shows who acted? If yours can, the vendor supports it, and your auditors need it, that platform is the better tool for that requirement: ObjectStack cannot do it.
+
+ObjectStack's position is that the call belongs inside the app's permission model, so the person allowed to see a customer and the person allowed to put it on hold are checked by the same rules that govern everything else. An AI agent calling the same action over MCP (the protocol AI agents use to call tools) goes through the same checks: the actions guide says the MCP tool ["runs this same sequence"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L989-L990) (I did not run an agent here). If your app's permissions are not where the decision should live, use the iPaaS.
+
+## What ObjectStack does not solve
+
+- **It does not follow the vendor's pages.** One response per scheduled run, whatever the vendor's paging. Following pages is in development, below.
+- **It does not see deletions the vendor does not report.** A copy marks a deleted record only when the vendor sends a "deleted" field, or answers the whole list in one response. A vendor like this one, paged and with no such field, leaves a deleted customer in the copy, and an incremental copy has to say so: `objectstack validate` refused this one until it declared `deletePolicy: 'ignore'`. I did not delete one in this test.
+- **It cannot give the vendor a person.** Every call carries the one key. The vendor's own permissions and logs see a service account.
+- **It does not record refusals in the audit log.** An allowed call through the action writes a row; a call refused before it runs writes none ([the runtime's own comment](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/runtime/src/action-execution.ts#L5579-L5580): "Every call that cleared the gates writes one `action_invocation` row"). The refused caller gets the answer; your records do not. Whether an allowed direct start of the process writes an audit row, I did not test.
+- **It does not throttle its own calls.** There is no outbound rate limit; the design notes say to [rate-limit "at the connector provider or upstream gateway"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153). A tight schedule against a strict vendor limit is your problem to size, and so is a vendor that locks a key after repeated failures (question 5).
+- **It does not convert old API descriptions.** The OpenAPI file must be version 3. The [connectors guide](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L189-L192) says an older Swagger 2.0 file is refused at startup and has to be converted offline first (not run here).
+- **It does not judge whether an answer is an error.** The vendor's rejection of the key came back as data in my test; I did not test other errors. Checking the status of the answer is the process's job.
+
+## In development
+
+This is designed and declared in the 19.0.0 specification, and nothing in 19.0.0 acts on it. Nothing in this section was run except the one warning noted.
+
+- **Following the vendor's pages.** A connector copy will declare how the vendor pages (by page number, offset or cursor) and read every page in one run, committing its position once after the last page.
+
+<details>
+<summary>Where this is recorded</summary>
+
+- The specification's liveness ledger at 19.0.0 lists the [paging block as `planned`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L97-L102): "READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call".
+- The 19.0.0 sync notes: ["One response per pull. The connector's paging is not followed"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L235-L239).
+- The one check I ran: declaring `paging: { style: 'page', param: 'page' }` on the copy passed `objectstack validate` with the warning "sets `connectorSource.paging` but this mapping property is planned — declared, and a consumer is being built against it (not read YET)."
+
+</details>
+
+## What to check in an agent's version
+
+An agent's version of this is five or six small declarations. Check five things:
+
+1. **The connector's allowlist.** Every operation listed is one a process or agent can call. Anything destructive that the app does not need should be absent.
+2. **The key is a reference, not a value.** The declaration names a credential (`credentialRef`); a literal key is refused when the stack is validated.
+3. **The permission is on the process.** The flow behind the action carries the capability, so every door that starts it checks it; the action carries it too, so the button is hidden from people who lack it. A live lookup that returns more than the copy shows needs one as well.
+4. **The answer's status is checked.** A step that calls the vendor reports success even when the vendor refused; whatever uses the answer should test the step's `ok` or `status` first.
+5. **The vendor's list order and page size**, against your refresh interval. Compare the first run record's rows read with the vendor's total, and confirm the copy's "changed since" parameter is declared in the OpenAPI file: on 19.0.0 a copy refuses to send a parameter the operation does not declare.
+
+## Hand it to your agent
+
+Give your coding agent the connectors guide (`objectstack.ai/docs/automation/connectors`, the `openapi` provider and "Authentication") and the jobs guide's "Pulling a mapping", with the rule in one line: declare the vendor as a `provider: 'openapi'` connector with an `include` allowlist and an `auth.credentialRef`, with `@objectstack/connector-openapi`'s executor in `plugins:`; copy reads in through a `mapping` with a `connectorSource` (naming the vendor's `deletedField`, or `deletePolicy: 'ignore'` if it has none) and a `job`; send writes through a `type: 'flow'` action whose flow calls `connector_action`, with `requiredPermissions` on the flow (and on the action, to hide the button), and check `<node>.ok` before using `<node>.body`. The [guide to configuring a coding agent for ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) covers the rule file and MCP endpoint that carry it.
+
+{/* the-proof */}
+## The proof
+
+Everything here ran on 2026-12-11 against `@objectstack/cli` 19.0.0:
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+The app is a fresh `npm create objectstack@latest apidemo -- --template blank` scaffold (every `@objectstack/*` dependency at `19.0.0`). A 19.0.0 scaffold lists no connector executor, so I installed `@objectstack/connector-openapi` 19.0.0 and added `new ConnectorOpenApiPlugin()` to `plugins:`, as the [connectors guide](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L75-L77) says. Documentation citations point at the release tag `@objectstack/cli@19.0.0`, commit [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c).
+
+### The stand-in old system
+
+A Node.js `http` server on port 4010, in memory: five customers `C-1001` to `C-1005`, each with `credit_status: 'ok'` and an `updated_at` one minute apart from 2026-11-02 09:00 UTC. It answers `401` unless the `X-API-Key` header matches, logs every request, and serves four operations, described by this OpenAPI 3.0 file (trimmed):
+
+```json
+{
+  "openapi": "3.0.3",
+  "servers": [{ "url": "http://127.0.0.1:4010" }],
+  "components": { "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" } } },
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/customers": { "get": { "operationId": "listCustomers",
+      "parameters": [{ "name": "since", "in": "query" }, { "name": "page", "in": "query" }] } },
+    "/customers/{id}": {
+      "get": { "operationId": "getCustomer" },
+      "delete": { "operationId": "deleteCustomer" } },
+    "/customers/{id}/credit-hold": { "post": { "operationId": "placeCreditHold",
+      "requestBody": { "required": true, "content": { "application/json": { "schema": {
+        "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } } }
+  }
+}
+```
+
+`GET /customers` answers `{ data, total, next_page }`: at most 3 customers, oldest `updated_at` first, only those at or after `since` when it is given.
+
+### The declarations
+
+```ts
+// The vendor's API. Three of its four operations become actions.
+export const LegacyCrmConnector = defineConnector({
+  name: 'legacy_crm', label: 'Legacy customer API', type: 'api',
+  provider: 'openapi',
+  providerConfig: {
+    spec: './legacy/openapi.json',
+    include: ['listCustomers', 'getCustomer', 'placeCreditHold'],
+  },
+  auth: { type: 'api-key', credentialRef: 'LEGACY_API_KEY', headerName: 'X-API-Key' },
+});
+
+// The local copy: only the scheduled pull writes it.
+export const Customer = ObjectSchema.create({
+  name: 'apidemo_customer', managedBy: 'synced', sharingModel: 'public_read',
+  fields: {
+    customer_no: Field.text({ required: true }), name: Field.text(),
+    credit_status: Field.text(), source_updated_at: Field.datetime(),
+  },
+});
+
+// Copy-in: one call to listCustomers per run, from the newest stored change.
+export const CustomersPull = defineMapping({
+  name: 'customers_pull', targetObject: 'apidemo_customer',
+  mode: 'upsert', upsertKey: ['customer_no'],
+  fieldMapping: [
+    { source: 'id', target: 'customer_no' },
+    { source: 'name', target: 'name' },
+    { source: 'credit_status', target: 'credit_status' },
+    { source: 'updated_at', target: 'source_updated_at' },
+  ],
+  connectorSource: {
+    connector: 'legacy_crm', action: 'listCustomers', recordsPath: 'body.data',
+    watermark: { field: 'updated_at', param: 'since' },
+    // This vendor has no "deleted" flag, so the copy cannot see deletions.
+    deletePolicy: 'ignore',
+  },
+});
+export const CustomersPullJob = defineJob({
+  name: 'customers_pull_job',
+  schedule: { type: 'interval', intervalMs: 30000 },
+  pull: { mapping: 'customers_pull' },
+});
+
+// Who may place a hold.
+export const CreditHoldCapability = defineCapability({ name: 'apidemo.credit_hold', scope: 'org' });
+export const CreditDesk = definePermissionSet({
+  name: 'apidemo_credit_desk',
+  objects: { apidemo_customer: { allowRead: true } },
+  systemPermissions: ['apidemo.credit_hold'],
+});
+export const CustomerViewer = definePermissionSet({
+  name: 'apidemo_customer_viewer',
+  objects: { apidemo_customer: { allowRead: true } },
+});
+
+// The write: the flow carries the gate as well as the button.
+export const PlaceCreditHoldFlow = defineFlow({
+  name: 'apidemo_place_credit_hold', type: 'autolaunched', status: 'active',
+  requiredPermissions: ['apidemo.credit_hold'],
+  variables: [
+    { name: 'reason', type: 'text', isInput: true },
+    { name: 'hold.body', type: 'json', isOutput: true },
+  ],
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'hold', type: 'connector_action',
+      connectorConfig: {
+        connectorId: 'legacy_crm', actionId: 'placeCreditHold',
+        input: {
+          path: { dialect: 'cel', source: '{ "id": record.customer_no }' },
+          body: { dialect: 'cel', source: '{ "reason": reason }' },
+        },
+      } },
+    { id: 'end', type: 'end' },
+  ],
+  edges: [{ id: 'e1', source: 'start', target: 'hold' }, { id: 'e2', source: 'hold', target: 'end' }],
+});
+export const PlaceCreditHoldAction = defineAction({
+  name: 'apidemo_place_hold', objectName: 'apidemo_customer',
+  type: 'flow', target: 'apidemo_place_credit_hold', recordIdParam: 'recordId',
+  requiredPermissions: ['apidemo.credit_hold'],
+  params: [{ name: 'reason', type: 'text', required: true }],
+});
+```
+
+The lookup is the same shape: a flow `apidemo_lookup_customer` with one `connector_action` calling `getCustomer` and an output variable `lookup.body` (`lookup.status` and `lookup.ok` were added for the status check below), behind an action `apidemo_lookup` with no `requiredPermissions`. Labels are trimmed from the listing above. `objectstack validate` passed the stack. The server ran as `objectstack dev --fresh` with `LEGACY_API_KEY` set in its environment and `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`, since scheduled jobs are off by default. Mia and Bob were created by the seeded administrator, and each was granted one permission set.
+
+### The connector, as the platform lists it
+
+`GET /api/v1/automation/connectors`, trimmed to the instance:
+
+```json
+{ "name": "legacy_crm", "packageId": "com.example.apidemo", "origin": "declarative", "state": "ready",
+  "actions": [
+    { "key": "listCustomers", "inputSchema": { "properties": { "query": { "properties": {
+        "since": { "type": "string" }, "page": { "type": "integer" } } } } } },
+    { "key": "getCustomer", "inputSchema": { "properties": { "path": { "properties": { "id": { "type": "string" } } } } } },
+    { "key": "placeCreditHold", "inputSchema": { "properties": { "path": { "…": "…" },
+        "body": { "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } ] }
+```
+
+There is no `deleteCustomer` action and no `X-API-Key` input. The key is added to each request from the resolved `auth`, and the input schema builder skips the auth header even where a document declares it as a parameter ([`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)). `include` ["has the same allowlist meaning … every other operation stays out"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L172-L175).
+
+### The copy: one page per run
+
+Each run leaves one `sys_sync_run` row. The first four, from `GET /api/v1/data/sys_sync_run`:
+
+```text
+started_at                status     read created updated  watermark_from
+2026-12-11T02:29:50.901Z  completed  3    3       0        (none)
+2026-12-11T02:30:20.896Z  completed  3    2       1        2026-11-02T09:02:00.000Z
+2026-12-11T02:30:50.897Z  completed  2    0       2        2026-11-02T09:04:00.000Z
+2026-12-11T02:31:20.897Z  completed  1    0       1        2026-12-11T02:30:48.590Z
+```
+
+and the stand-in's log of the same calls:
+
+```text
+2026-12-11T02:29:50.932Z GET /customers key=ok
+2026-12-11T02:30:20.914Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
+2026-12-11T02:30:50.911Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
+2026-12-11T02:31:20.912Z GET /customers?since=2026-12-11T02%3A30%3A48.590Z key=ok
+```
+
+The first run sent no `since` (the copy was empty) and got the first page, 3 of 5. The second sent the newest `source_updated_at` it held; the vendor's "at or after" filter returned C-1003 again with C-1004 and C-1005, hence 2 created and 1 updated. The run record carries `"source_kind": "connector"`, `"source": "legacy_crm"`, `"trigger": "schedule"` and the `job_run_id` of the job run that drove it. For a connector source the position is read from the copy itself, so `watermark_committed` stays empty: the sync notes say ["Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230).
+
+On 19.0.0 the `since` parameter must be declared on the operation: the sync notes say the input, the watermark parameter included, is judged against the read action's declared input first, and ["a key the action does not declare is refused with `VALIDATION_ERROR` naming it, and the action is not called"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L222-L225).
+
+On 19.0.0 an incremental copy must also say what happens to deletions. Without `deletePolicy`, `objectstack validate` refused this mapping: "its `deletePolicy` is absent, which reads as 'mark': it would mark nothing. Name the source field whose truthy value means the record was deleted (`deletedField`), or write `deletePolicy: 'ignore'`." The stand-in has no such field, so the listing says `'ignore'`. The run record reports it as `"deletes": "ignored"`.
+
+### Mia's lookup, Bob's refusals, Mia's hold
+
+```text
+== 02:30:48.319 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"ok","updated_at":"2026-11-02T09:01:00.000Z"}},"flowLabel":"Look up in old system", …}}
+
+== 02:30:48.496 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Action 'apidemo_place_hold' on
+  'apidemo_customer' requires capability [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:30:48.537 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Starting this flow requires capability
+  [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:30:48.553 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 200 {"success":true,"data":{"success":true,"output":{"hold.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"hold","updated_at":"2026-12-11T02:30:48.590Z","hold_reason":"90 days overdue"}}, …}}
+
+== 02:30:48.597 Mia: GET /api/v1/data/apidemo_customer/:id
+{"customer_no":"C-1002","credit_status":"ok","source_updated_at":"2026-11-02T09:01:00.000Z", …}
+
+== 02:30:48.613 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
+HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (managedBy:'synced', ADR-0153) — direct
+  update via the data API is disabled. … change the source through a declared action instead, and the next pull
+  brings it home.","code":"PERMISSION_DENIED"}
+```
+
+The stand-in's log for that window: one `GET /customers/C-1002` at 02:30:48.485 and one `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}` at 02:30:48.590, and nothing from Bob. The scheduled run at 02:30:50 read C-1002's new timestamp; read at 02:31:25, the copy said `"credit_status":"hold","source_updated_at":"2026-12-11T02:30:48.590Z"`.
+
+The action door's gate is [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L610-L620); the flow's own list is checked at every door that starts it ([the `flow` row](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L850): "A target that declares its own `requiredPermissions` is refused **403** `PERMISSION_DENIED` to a caller who does not hold every capability it names, even when the action declares none").
+
+**Without the flow's own gate.** In an earlier run of the same app, before `requiredPermissions` was on the flow, Bob's `POST /api/v1/automation/apidemo_place_credit_hold/trigger` with `recordId` and `objectName` started the flow: its summary shows the `start` node `success` and the `hold` node `failure`, answered `400 FLOW_FAILED` with `Unknown variable: record`, because that door did not hand the flow the record. The stand-in received nothing. A flow that took the customer number as an input instead would have called the vendor (inferred; not run).
+
+### What was recorded
+
+`sys_audit_log` after the window held 53 rows. The two `action_invocation` rows, trimmed:
+
+```json
+{ "created_at": "2026-12-11T02:30:48.489Z", "action": "action_invocation", "user_id": "bLUlfKry…",
+  "object_name": "apidemo_customer", "record_id": "4b142093-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_lookup\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+{ "created_at": "2026-12-11T02:30:48.592Z", "action": "action_invocation", "user_id": "bLUlfKry…",
+  "object_name": "apidemo_customer", "record_id": "4b142093-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_place_hold\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+```
+
+`user_id` is Mia's. No row names Bob's two refused calls; the rows that mention his id are his account's setup and sign-ins. The flow's run history, `GET /api/v1/automation/apidemo_place_credit_hold/runs`, holds one run:
+
+```json
+{ "status": "completed", "startedAt": "2026-12-11T02:30:48.584Z", "durationMs": 8,
+  "trigger": { "type": "manual", "userId": "bLUlfKry…", "object": "apidemo_customer", "recordId": "4b142093-…" },
+  "steps": [ { "nodeId": "start", "status": "success" },
+             { "nodeId": "hold", "nodeType": "connector_action", "status": "success", "metrics": { "unmeasuredEffect": true } } ],
+  "output": { "hold.body": { "id": "C-1002", "credit_status": "hold", "hold_reason": "90 days overdue", "…": "…" } } }
+```
+
+### What the old system saw
+
+With header logging switched on in the stand-in, one more lookup by Mia:
+
+```text
+2026-12-11T02:31:40.391Z GET /customers/C-1002 key=ok
+2026-12-11T02:31:40.391Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
+```
+
+Eight headers; the only credential is the shared key. The guide: credentials are ["environment-level: one value per reference for the whole environment"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L539-L540), resolved from an environment variable, the encrypted connector credential store, or a host vault, [in that order](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L446-L459). The one per-organization kind is an OAuth `authorization_code` grant, which ["needs an administrator to **connect** it, once per organization"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L678-L679).
+
+### A rotated key
+
+I restarted the stand-in with a different key, then:
+
+```text
+== 02:31:48.926 Mia: lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"}}, …}}
+
+== 02:31:49.985 GET /api/v1/automation/connectors → legacy_crm
+{ "state": "degraded", "degradedReason": "connector 'legacy_crm' was refused by its upstream (HTTP 401) on a call:
+  credential 'LEGACY_API_KEY' is missing, wrong or not authorized (the upstream said: invalid api key). The instance
+  is retried with backoff." }
+
+== 02:31:50.006 Mia: lookup again
+HTTP 400 {"success":false,"error":{"code":"FLOW_FAILED","message":"Flow 'apidemo_lookup_customer' failed: Node
+  'lookup' failed: connector_action 'lookup': connector 'legacy_crm' is degraded — … Dispatch is unavailable until
+  that is resolved; the platform retries automatically."}}
+```
+
+The scheduled run at 02:31:50 closed `failed` with `failure_reason: "connector_degraded"` and sent nothing (`"Mapping \"customers_pull\" pulls from connector \"legacy_crm\", which is degraded (…); nothing was pulled"`). At 02:31:53, five seconds after the failure, the server log reads `Connector 'legacy_crm' replaced`: the instance was back in service, with no call to the vendor in between. The run at 02:32:20 sent the old key, closed `failed` with `failure_reason: "upstream_not_ok"` and `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"`, and degraded the instance again; it was replaced ten seconds later. I restarted the stand-in with the original key at 02:32:41; the next run's call carried `key=ok` at 02:32:50 and completed. The guide describes both halves: a `rest` or `openapi` instance ["finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L522-L524), and a credential from an environment variable ["is retried on the same 5s→5min backoff as an unreachable upstream"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L533-L536). After a longer outage the wait can be up to five minutes, the guide says. The stand-in's log shows the old key on the first lookup and on the refresh at 02:32:20; the second lookup and the refresh at 02:31:50 were stopped inside the app.
+
+**The answer's status.** The lookup above exported only `lookup.body`. In a later run of the same app (a fresh server, same stand-in), I declared `lookup.status` and `lookup.ok` as output variables too, and ran the lookup once with the key matching and once after rotating it:
+
+```text
+== 02:33:54.631 lookup, key matches
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1001", …},
+  "lookup.status":200,"lookup.ok":true}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+
+== 02:33:56.797 lookup, vendor rotated its key
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"},
+  "lookup.status":401,"lookup.ok":false}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+```
+
+The step reports `success` both times; `lookup.ok` and `lookup.status` are what tell them apart.
+
+### Shipped at 19.0.0
+
+- **Shipped:** the `openapi` provider with `include`, `credentialRef` auth and the degrade-and-retry behaviour (the connectors guide is marked ["Status: Shipped"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L7)); `connectorSource` pulls driven by a `job`, ledger status [`live`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L47-L50), each run [calling the read action once and reading one response](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/jobs.mdx#L285-L286). Marking deleted records, ledger status [`live` for `deletePolicy` and `deletedField`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L121-L132): a copy stamps a record the vendor reports deleted and clears the stamp when the record comes back (not run here).
