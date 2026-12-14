@@ -176,6 +176,12 @@ export const OrdersPullJob = defineJob({
             meta: '延伸阅读',
             href: '/en/blog/should-you-federate-external-data-or-copy-it-in/',
           },
+          {
+            title: '旧系统只有 API 时',
+            body: '没有数据库权限：用厂商的 OpenAPI 文件声明它的 API，定时把要读的数据复制进来，写入走一个由流程本身带权限的动作。厂商只看到一把共用的密钥，所以谁做了什么记录在你这一侧。',
+            meta: '延伸阅读',
+            href: '/zh-Hans/blog/connect-an-old-system-that-only-has-an-api/',
+          },
         ],
       },
       {

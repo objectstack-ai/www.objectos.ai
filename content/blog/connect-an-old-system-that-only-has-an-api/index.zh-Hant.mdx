@@ -1,0 +1,395 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "舊系統只有 API、沒有資料庫權限，怎麼接入？"
+description: "用廠商自己的 OpenAPI 檔案宣告它的 API，定時把要讀的資料複製進來，寫入走一個帶權限檢查的動作。在 ObjectStack 19.0.0 上實測。"
+author: ObjectStack Team
+date: 2026-12-14
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 聯結器
+  - OpenAPI
+  - 外部資料
+---
+
+**通過它的 API 接入，並把廠商自己對這套 API 的描述檔案當作契約。人要讀的資料按計劃複製進你的應用；每一次修改，都通過一個具名的動作送回去，而這個動作只有該做的人才能執行。** 代價是：舊系統只看到一把共用的金鑰，永遠看不到具體的人。誰可以操作、誰操作過，必須由你的應用來決定和記錄。在我的測試裡，被拒絕的請求從未到達舊系統，被允許的請求留下了點名到人的記錄。先確認一個缺口：每次定時複製只讀取廠商返回的一頁。
+
+*在 ObjectStack 19.0.0（2026-12-11 的當前版本）上實測：一個新建的應用，對接一個本地的舊系統 API 替身。全部記錄見最後一節「證據」。*
+
+這是[對接現有系統](/zh-Hant/connect-existing-systems/)系列的第三篇。第一篇[即時讀取資料庫](/zh-Hant/blog/ai-business-layer-over-an-existing-database/)；第二篇[把資料複製進來，並通過動作寫回](/zh-Hant/blog/should-you-federate-external-data-or-copy-it-in/)。兩篇都假設你能連到資料庫。很多廠商不給。你拿到的是一套 API、一把金鑰和一個呼叫頻率上限，僅此而已。
+
+## 只有 API 時，你還剩下什麼
+
+沒有資料庫權限，三條路就少了一條。**直接即時讀表**（聯邦查詢）需要資料庫連線，而廠商的 REST API 不是資料庫連線。剩下的是：
+
+- **通過 API 複製進來。** 一個定時任務呼叫廠商的「列表」介面，把結果寫進本地的只讀表。人、報表和 AI agent 像讀其他表一樣讀它。
+- **通過 API 對它操作。** 一個按鈕呼叫廠商的某個操作，比如「把這個客戶設為信用凍結」，除非你要求，否則不儲存返回結果。
+- **即時查一條記錄。** 和動作是同一個機制，只是用來讀：直接從廠商那裡取回某人正在看的那一條。
+
+在 ObjectStack 裡，這三件事都通過一個宣告完成，叫**聯結器**：廠商的 API，用它自己的 OpenAPI 檔案描述（REST API 的標準機器可讀描述），再加一份允許應用呼叫的操作清單。清單裡的每個操作都變成一個流程可以按名字呼叫的動作。開啟 API 的金鑰在聲明裡只寫名字，由管理員儲存，從不寫進宣告。
+
+這引出了最先要弄明白的一點。我把它叫作「**一把鑰匙問題**」：你的應用對舊系統的每一次呼叫，帶的都是同一把服務金鑰。這不是 ObjectStack 特有的。用一個服務賬號登入的腳本或整合平台也一樣。在我的測試裡，一次即時查詢到達舊系統時帶了 8 個請求頭，沒有一個說明是誰在查。廠商自己的權限和日誌對它的使用者瞭解多少都沒用，它們永遠看不到你的使用者。所以「誰可以做」和「誰做了」都必須在你這一側、在呼叫發出之前回答。
+
+## 我對一套廠商 API 做的八件事
+
+舊系統是一個 45 行的 Node.js 替身服務，不是真實廠商：五個客戶；一個列表介面，每次返回三個，按修改時間從舊到新，並能按「某時間之後有改動」過濾；每個客戶一個介面；一個「信用凍結」操作；一個刪除操作。它要求 API 金鑰，並記錄收到的每個請求。兩名成員：**Mia** 在信用組，持有信用凍結權限；**Bob** 可以讀客戶，但不能凍結。副本每 30 秒重新整理一次。時間均為 2026-12-11 的 UTC。
+
+| 我做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| 用廠商的 OpenAPI 檔案宣告它的 API，只列出 4 個操作中的 3 個 | 聯結器就緒，帶 3 個動作；刪除操作不在其中，API 金鑰也不是任何流程可以設定的輸入 | 流程或 agent 只能呼叫你列出的操作，也從不經手金鑰 |
+| 讓定時複製跑一次 | 讀到 5 個客戶中的 3 個：廠商每頁返回 3 個，每次執行只讀一次返回 | 一次重新整理只讀一頁。依賴副本之前先考慮這一點 |
+| 30 秒後再跑一次 | 它請求自己已有的最新改動之後的資料，讀 3 條，新建 2 條，更新 1 條。5 個都複製進來了 | 它一頁一頁趕上了，因為這個廠商按從舊到新列出改動，並能按日期過濾。如果列表是從新到舊，就會跳過資料，同步說明裡有這個警告（未測試）。如果共用同一個修改時間的記錄多於一頁，比如批次更新之後，只讀一頁的複製會在那裡卡住或跳過（從起點的選取方式推斷，未測試） |
+| Mia 即時查詢客戶 C-1002 | 允許；舊系統的回答返回了，舊系統記錄了一個帶共用金鑰的請求 | 即時讀取適合有人此刻需要的那一條 |
+| Bob 對 C-1002 執行「設為信用凍結」，然後像任何已登入成員都可以做的那樣，通過 API 直接啟動背後的流程 | 兩次都被拒絕，並點明他缺少的權限。舊系統什麼也沒收到 | 權限檢查發生在你的應用裡，在呼叫發出之前 |
+| Mia 以「逾期 90 天」為理由執行「設為信用凍結」 | 允許；舊系統記錄了一次帶她理由的呼叫。本地副本仍顯示「ok」，直到下一次重新整理寫入「hold」；直接修改副本的嘗試被拒絕 | 修改送到了記錄系統。副本不接受直接修改；[第二篇](/zh-Hant/blog/should-you-federate-external-data-or-copy-it-in/)用有編輯權限的成員和管理員測過這一點，這裡 Mia 只有讀權限 |
+| 檢視留下了哪些記錄 | Mia 的兩次呼叫：各有一條審計記錄，寫明她本人、動作、記錄和結果，另有一條儲存了舊系統回覆的執行記錄。每次重新整理：一條帶計數的執行記錄。Bob 的兩次被拒：審計日誌和流程執行歷史裡都沒有記錄 | 你能證明誰做了操作。你無法從這些記錄證明誰嘗試過並被拒絕 |
+| 在廠商一側更換金鑰，模擬一次輪換 | 下一次查詢把廠商的「金鑰無效」錯誤當作普通回答拿了回來。此後聯結器被標記為降級，附上廠商的訊息，一秒後的查詢和兩秒後的重新整理都在應用內被拒絕。失敗五秒後，應用自行讓聯結器重新投入使用，並沒有檢查金鑰；下一次重新整理再次傳送了舊金鑰，失敗並說明原因。金鑰重新匹配後的第一次重新整理成功了 | 聯結器被標記之前，有一次呼叫會把廠商的錯誤當作回答。我只在金鑰被拒的情況下測了這一點。不能把錯誤當資料處理的流程必須檢查回答；在你替換金鑰之前，應用會一直嘗試舊金鑰 |
+
+執行中的三個細節。第二次拒絕並不是自動的：在我把權限加到流程本身之前，Bob 直接啟動流程是能跑起來的，只是因為缺少它需要的記錄才停下。先把權限放在流程上：動作指南說按鈕會[繼承它](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L617-L619)（"The action inherits the flow's list; when both declare one, the caller needs both"）；我的執行兩處都有。按鈕上也保留，這樣沒有權限的人看不到這個按鈕。
+
+「錯誤當回答」那一行意味著，一次查詢可能以廠商的錯誤訊息作為結果「成功」。我是在金鑰被拒、讀操作的情況下測到的。步驟本身報告成功，所以失敗分支接不住它：流程在使用回答之前，必須檢查廠商回答的狀態，對一個名為 `lookup` 的步驟，就是它傳出的 `lookup.status` 和 `lookup.ok`。我沒有測試廠商拒絕一次寫入時會記錄什麼。[跨系統聯結器的失敗處理](/zh-Hant/blog/automation-cross-system-flows/)講的是那些確實會讓步驟停下的失敗。
+
+另外，這次測試裡的查詢沒有自己的權限，所以 Bob 也能執行。即時查詢返回的是廠商返回的一切；如果回答裡的內容多於副本顯示的，就像對待寫入一樣給它加權限。
+
+## 什麼時候該向廠商要別的東西
+
+你拿到的 API 決定了能做什麼。動手之前，先問廠商這些問題，回答是否定的地方，就要更好的方案。
+
+1. **列表介面能否只返回某個時間之後的改動，並按從舊到新排序？** 如果不能，定時複製要麼每次重讀全部，要麼在從新到舊的列表上越過它從未讀過的資料（同步說明有此警告，我沒有測試）。請廠商提供「某時間之後更新」的過濾或變更流。
+2. **列表介面怎麼分頁，一頁最大多少？** 在 19.0.0 上，定時複製每次執行讀一頁。請廠商提供一個能覆蓋兩次執行之間改動量、也能覆蓋廠商一次打上同一修改時間的最大批次的頁大小，或者一個批次匯出介面。首次載入是每頁一次執行。
+3. **刪除怎麼體現？** 在 19.0.0 上，副本可以標記廠商刪除的記錄，但只能依據廠商告訴它的資訊：每條記錄上的「已刪除」欄位，或一次回答就給出的完整列表（來自規範的臺賬；我在這次測試中沒有刪除記錄）。這個廠商兩樣都沒有，所以它的刪除會作為仍然有效的記錄留在副本中。請廠商提供一個「已刪除」標記，並讓「某時間之後有改動」的過濾也返回它。
+4. **能否按用途各給一把金鑰，只開放你需要的操作？** 你的應用限制了它呼叫什麼；在廠商那邊受限的金鑰，限制的是金鑰洩露後能做什麼。如果你的應用從不刪除，就要一把不能刪除的金鑰。
+5. **同一把金鑰反覆登入失敗後會怎樣？** 輪換之後，應用一直在傳送舊金鑰：這裡約 30 秒內發了兩次，而且還會繼續重試。問廠商是否會在反覆失敗後鎖定金鑰或賬號。
+6. **你的審計人員是否接受用你應用裡的記錄作為「誰操作了」的記錄？** 廠商日誌裡每一次呼叫都顯示同一個服務賬號。如果審計人員需要在廠商自己的日誌裡看到具體的人，問廠商能否改用按使用者登入。ObjectStack 可以連線一個 OAuth 授權（由廠商管理員批准一次的登入授權），但它是每個組織一次，而不是每個人一次。
+
+如果廠商提供只讀副本或資料庫匯出，就用它：那時本系列前兩篇就適用了，你可以直接即時讀取或複製進來。
+
+## 整合平台或腳本的理由
+
+**整合平台**（iPaaS，比如專門用來連線各種 SaaS 產品的那類服務）在這裡是很強的選擇，在幾個方面更強。它帶著幾百個現成聯結器，你可能根本不用寫 OpenAPI 清單。它為它支援的每個廠商處理分頁、重試、限流和刪除檢測。它有運維團隊可以盯著看的監控介面，而且常常已經通過了你們安全團隊的審批。如果任務是在兩個 SaaS 產品之間搬資料，而兩者都不是你的應用，它就是正確的工具。
+
+**自定義整合腳本**，也就是你的團隊基於廠商 SDK 寫的定時任務，是能用的最簡單方案。它可以處理任何分頁方式，做任何轉換，在任何地方執行。對一次性遷移，它勝過所有平台。
+
+兩者通常都留給你的，正是本文討論的部分：**你的應用裡誰可以觸發呼叫，以及他觸發過的記錄**。iPaaS 通常用自己的服務賬號和自己的日誌執行，與你應用的權限分開；腳本則擁有它所在伺服器持有的一切權限。對你考慮的任何整合平台，都值得問一個問題：每個人能否把自己的賬號連線到廠商，讓廠商的日誌顯示是誰操作的？如果你選的平台可以、廠商也支援、而你的審計人員需要這一點，那麼就這個需求而言，那個平台是更好的工具：ObjectStack 做不到。
+
+ObjectStack 的立場是：呼叫屬於應用的權限模型之內，所以能看某個客戶的人、能凍結它的人，由管理其他一切的同一套規則檢查。通過 MCP（AI agent 呼叫工具所用的協議）呼叫同一個動作的 AI agent 也經過同樣的檢查：動作指南說 MCP 工具["runs this same sequence"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L989-L990)（這裡我沒有執行 agent）。如果這個決定不該放在你應用的權限裡，就用 iPaaS。
+
+## ObjectStack 解決不了什麼
+
+- **它不會跟著廠商翻頁。** 無論廠商怎麼分頁，每次定時執行只讀一個回答。翻頁正在開發中，見下文。
+- **廠商不報告的刪除，它看不到。** 只有廠商傳送「已刪除」欄位，或在一次回答裡給出完整列表時，副本才會標記已刪除的記錄。像這個廠商這樣分頁、又沒有這種欄位的，被刪除的客戶會留在副本中，而且增量複製必須明說這一點：在宣告 `deletePolicy: 'ignore'` 之前，`objectstack validate` 一直拒絕這個對映。我在這次測試中沒有刪除記錄。
+- **它無法把具體的人交給廠商。** 每次呼叫都帶著那一把鑰匙。廠商自己的權限和日誌看到的是一個服務賬號。
+- **它不在審計日誌裡記錄被拒絕的呼叫。** 通過動作被允許的呼叫會寫一行；在執行之前就被拒絕的呼叫一行也不寫（[執行環境自己的註釋](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/runtime/src/action-execution.ts#L5579-L5580)："Every call that cleared the gates writes one `action_invocation` row"）。被拒絕的呼叫者拿到了回答，你的記錄裡卻沒有。被允許的直接啟動流程是否會寫審計記錄，我沒有測試。
+- **它不對自己發出的呼叫限流。** 沒有出站限流；設計說明要求[在 "at the connector provider or upstream gateway" 限流](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L147-L153)。在嚴格的廠商限額下設定過密的計劃，需要你自己算好；廠商在反覆失敗後鎖定金鑰，也是你要考慮的問題（第 5 個問題）。
+- **它不轉換舊的 API 描述。** OpenAPI 檔案必須是第 3 版。[聯結器指南](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L189-L192)說，更早的 Swagger 2.0 檔案在啟動時會被拒絕，必須先離線轉換（這裡沒有執行）。
+- **它不判斷一個回答是不是錯誤。** 在我的測試裡，廠商對金鑰的拒絕是作為資料返回的；其他錯誤我沒有測試。檢查回答的狀態是流程的責任。
+
+## 開發中
+
+以下內容已在 19.0.0 的規範裡設計並宣告，但 19.0.0 中沒有任何東西據此行動。除了註明的那一條警告，本節內容都沒有執行過。
+
+- **跟著廠商翻頁。** 聯結器複製將宣告廠商的分頁方式（頁碼、偏移量或游標），在一次執行中讀完所有頁，並在最後一頁之後一次性提交讀取位置。
+
+<details>
+<summary>這些記錄在哪裡</summary>
+
+- 19.0.0 規範的生效臺賬把[分頁塊列為 `planned`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L97-L102)："READ BY NOTHING YET: … `pullConnectorSource` still makes ONE action call"。
+- 19.0.0 的同步說明：["One response per pull. The connector's paging is not followed"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L235-L239)。
+- 我執行過的那一項檢查：在副本上宣告 `paging: { style: 'page', param: 'page' }`，`objectstack validate` 通過，並給出警告 "sets `connectorSource.paging` but this mapping property is planned — declared, and a consumer is being built against it (not read YET)."
+
+</details>
+
+## agent 寫的版本要檢查什麼
+
+agent 寫出來的版本是五六個小宣告。檢查五點：
+
+1. **聯結器的允許清單。** 清單裡的每個操作，流程或 agent 都能呼叫。應用不需要的破壞性操作應該不在裡面。
+2. **金鑰是引用，不是值。** 聲明裡寫的是憑據的名字（`credentialRef`）；直接寫入的金鑰在校驗時就會被拒絕。
+3. **權限在流程上。** 動作背後的流程帶著這項能力，所以每個能啟動它的入口都會檢查；動作上也帶著，這樣沒有權限的人看不到按鈕。返回內容多於副本的即時查詢同樣需要權限。
+4. **檢查了回答的狀態。** 呼叫廠商的步驟即使被廠商拒絕也報告成功；使用回答的地方應先檢查該步驟的 `ok` 或 `status`。
+5. **廠商的列表順序和頁大小**，對照你的重新整理間隔。把第一條執行記錄的讀取行數和廠商的總數比較，並確認副本的「某時間之後有改動」引數已在 OpenAPI 檔案裡宣告：在 19.0.0 上，複製不會發送操作沒有宣告的引數。
+
+## 交給你的 agent
+
+把聯結器指南（`objectstack.ai/docs/automation/connectors`，`openapi` provider 和「Authentication」）和任務指南的「Pulling a mapping」交給你的編碼 agent，再給它一句話規則：把廠商宣告為一個帶 `include` 允許清單和 `auth.credentialRef` 的 `provider: 'openapi'` 聯結器，並在 `plugins:` 裡列出 `@objectstack/connector-openapi` 的執行器；通過帶 `connectorSource`（寫明廠商的 `deletedField`，廠商沒有就寫 `deletePolicy: 'ignore'`）的 `mapping` 和一個 `job` 把讀取複製進來；寫入走一個 `type: 'flow'` 動作，其流程呼叫 `connector_action`，`requiredPermissions` 放在流程上（動作上也放，用來隱藏按鈕），並在使用 `<node>.body` 之前檢查 `<node>.ok`。[為 ObjectStack 配置編碼 agent 的指南](/en/blog/how-to-point-your-agent-at-objectstack/)介紹了承載這條規則的規則檔案和 MCP 端點。
+
+{/* the-proof */}
+## 證據
+
+以下全部在 2026-12-11 對 `@objectstack/cli` 19.0.0 執行：
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+應用是全新的 `npm create objectstack@latest apidemo -- --template blank` 腳手架（所有 `@objectstack/*` 依賴都是 `19.0.0`）。19.0.0 的腳手架不列出任何聯結器執行器，所以我按[聯結器指南](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L75-L77)的說法安裝了 `@objectstack/connector-openapi` 19.0.0，並把 `new ConnectorOpenApiPlugin()` 加進 `plugins:`。文件引用指向釋出標籤 `@objectstack/cli@19.0.0`，提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)。
+
+### 舊系統替身
+
+一個監聽 4010 埠、資料在記憶體裡的 Node.js `http` 服務：五個客戶 `C-1001` 到 `C-1005`，每個都是 `credit_status: 'ok'`，`updated_at` 從 2026-11-02 09:00 UTC 起每個相隔一分鐘。除非 `X-API-Key` 請求頭匹配，否則返回 `401`；它記錄每個請求，提供四個操作，由下面這個 OpenAPI 3.0 檔案描述（有刪節）：
+
+```json
+{
+  "openapi": "3.0.3",
+  "servers": [{ "url": "http://127.0.0.1:4010" }],
+  "components": { "securitySchemes": { "apiKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" } } },
+  "security": [{ "apiKey": [] }],
+  "paths": {
+    "/customers": { "get": { "operationId": "listCustomers",
+      "parameters": [{ "name": "since", "in": "query" }, { "name": "page", "in": "query" }] } },
+    "/customers/{id}": {
+      "get": { "operationId": "getCustomer" },
+      "delete": { "operationId": "deleteCustomer" } },
+    "/customers/{id}/credit-hold": { "post": { "operationId": "placeCreditHold",
+      "requestBody": { "required": true, "content": { "application/json": { "schema": {
+        "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } } }
+  }
+}
+```
+
+`GET /customers` 返回 `{ data, total, next_page }`：最多 3 個客戶，`updated_at` 最舊的在前；給了 `since` 時只返回不早於它的。
+
+### 宣告
+
+```ts
+// The vendor's API. Three of its four operations become actions.
+export const LegacyCrmConnector = defineConnector({
+  name: 'legacy_crm', label: 'Legacy customer API', type: 'api',
+  provider: 'openapi',
+  providerConfig: {
+    spec: './legacy/openapi.json',
+    include: ['listCustomers', 'getCustomer', 'placeCreditHold'],
+  },
+  auth: { type: 'api-key', credentialRef: 'LEGACY_API_KEY', headerName: 'X-API-Key' },
+});
+
+// The local copy: only the scheduled pull writes it.
+export const Customer = ObjectSchema.create({
+  name: 'apidemo_customer', managedBy: 'synced', sharingModel: 'public_read',
+  fields: {
+    customer_no: Field.text({ required: true }), name: Field.text(),
+    credit_status: Field.text(), source_updated_at: Field.datetime(),
+  },
+});
+
+// Copy-in: one call to listCustomers per run, from the newest stored change.
+export const CustomersPull = defineMapping({
+  name: 'customers_pull', targetObject: 'apidemo_customer',
+  mode: 'upsert', upsertKey: ['customer_no'],
+  fieldMapping: [
+    { source: 'id', target: 'customer_no' },
+    { source: 'name', target: 'name' },
+    { source: 'credit_status', target: 'credit_status' },
+    { source: 'updated_at', target: 'source_updated_at' },
+  ],
+  connectorSource: {
+    connector: 'legacy_crm', action: 'listCustomers', recordsPath: 'body.data',
+    watermark: { field: 'updated_at', param: 'since' },
+    // This vendor has no "deleted" flag, so the copy cannot see deletions.
+    deletePolicy: 'ignore',
+  },
+});
+export const CustomersPullJob = defineJob({
+  name: 'customers_pull_job',
+  schedule: { type: 'interval', intervalMs: 30000 },
+  pull: { mapping: 'customers_pull' },
+});
+
+// Who may place a hold.
+export const CreditHoldCapability = defineCapability({ name: 'apidemo.credit_hold', scope: 'org' });
+export const CreditDesk = definePermissionSet({
+  name: 'apidemo_credit_desk',
+  objects: { apidemo_customer: { allowRead: true } },
+  systemPermissions: ['apidemo.credit_hold'],
+});
+export const CustomerViewer = definePermissionSet({
+  name: 'apidemo_customer_viewer',
+  objects: { apidemo_customer: { allowRead: true } },
+});
+
+// The write: the flow carries the gate as well as the button.
+export const PlaceCreditHoldFlow = defineFlow({
+  name: 'apidemo_place_credit_hold', type: 'autolaunched', status: 'active',
+  requiredPermissions: ['apidemo.credit_hold'],
+  variables: [
+    { name: 'reason', type: 'text', isInput: true },
+    { name: 'hold.body', type: 'json', isOutput: true },
+  ],
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'hold', type: 'connector_action',
+      connectorConfig: {
+        connectorId: 'legacy_crm', actionId: 'placeCreditHold',
+        input: {
+          path: { dialect: 'cel', source: '{ "id": record.customer_no }' },
+          body: { dialect: 'cel', source: '{ "reason": reason }' },
+        },
+      } },
+    { id: 'end', type: 'end' },
+  ],
+  edges: [{ id: 'e1', source: 'start', target: 'hold' }, { id: 'e2', source: 'hold', target: 'end' }],
+});
+export const PlaceCreditHoldAction = defineAction({
+  name: 'apidemo_place_hold', objectName: 'apidemo_customer',
+  type: 'flow', target: 'apidemo_place_credit_hold', recordIdParam: 'recordId',
+  requiredPermissions: ['apidemo.credit_hold'],
+  params: [{ name: 'reason', type: 'text', required: true }],
+});
+```
+
+查詢的結構相同：一個流程 `apidemo_lookup_customer`，含一個呼叫 `getCustomer` 的 `connector_action` 和輸出變數 `lookup.body`（為下面的狀態檢查又加了 `lookup.status` 和 `lookup.ok`），掛在一個沒有 `requiredPermissions` 的動作 `apidemo_lookup` 後面。上面的清單省略了標籤。`objectstack validate` 校驗通過。服務以 `objectstack dev --fresh` 執行，環境裡設定了 `LEGACY_API_KEY` 和 `OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true`，因為定時任務預設關閉。Mia 和 Bob 由預置的管理員建立，各授予一個權限集。
+
+### 平台列出的聯結器
+
+`GET /api/v1/automation/connectors`，只保留這個實例：
+
+```json
+{ "name": "legacy_crm", "packageId": "com.example.apidemo", "origin": "declarative", "state": "ready",
+  "actions": [
+    { "key": "listCustomers", "inputSchema": { "properties": { "query": { "properties": {
+        "since": { "type": "string" }, "page": { "type": "integer" } } } } } },
+    { "key": "getCustomer", "inputSchema": { "properties": { "path": { "properties": { "id": { "type": "string" } } } } } },
+    { "key": "placeCreditHold", "inputSchema": { "properties": { "path": { "…": "…" },
+        "body": { "required": ["reason"], "properties": { "reason": { "type": "string" } } } } } } ] }
+```
+
+沒有 `deleteCustomer` 動作，也沒有 `X-API-Key` 輸入。金鑰由解析後的 `auth` 加到每個請求上，而輸入結構的構建會跳過認證請求頭，即使文件把它宣告成了引數（[`openapi-connector.ts`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/connectors/connector-openapi/src/openapi-connector.ts#L530-L541)）。`include` ["has the same allowlist meaning … every other operation stays out"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L172-L175)。
+
+### 副本：每次執行一頁
+
+每次執行留下一行 `sys_sync_run`。前四次，取自 `GET /api/v1/data/sys_sync_run`：
+
+```text
+started_at                status     read created updated  watermark_from
+2026-12-11T02:29:50.901Z  completed  3    3       0        (none)
+2026-12-11T02:30:20.896Z  completed  3    2       1        2026-11-02T09:02:00.000Z
+2026-12-11T02:30:50.897Z  completed  2    0       2        2026-11-02T09:04:00.000Z
+2026-12-11T02:31:20.897Z  completed  1    0       1        2026-12-11T02:30:48.590Z
+```
+
+替身對同樣這些呼叫的日誌：
+
+```text
+2026-12-11T02:29:50.932Z GET /customers key=ok
+2026-12-11T02:30:20.914Z GET /customers?since=2026-11-02T09%3A02%3A00.000Z key=ok
+2026-12-11T02:30:50.911Z GET /customers?since=2026-11-02T09%3A04%3A00.000Z key=ok
+2026-12-11T02:31:20.912Z GET /customers?since=2026-12-11T02%3A30%3A48.590Z key=ok
+```
+
+第一次執行沒有傳送 `since`（副本是空的），拿到第一頁，5 箇中的 3 個。第二次傳送了它已有的最新 `source_updated_at`；廠商「不早於」的過濾又返回了 C-1003，加上 C-1004 和 C-1005，所以新建 2 條、更新 1 條。執行記錄帶有 `"source_kind": "connector"`、`"source": "legacy_crm"`、`"trigger": "schedule"`，以及驅動它的那次任務執行的 `job_run_id`。對聯結器來源，讀取位置從副本本身讀出，所以 `watermark_committed` 保持為空：同步說明寫道 ["Nothing stores it: the starting point sent as `query[watermark.param]` is the highest value already stored in the target field"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L227-L230)。
+
+在 19.0.0 上，`since` 引數必須在操作上宣告：同步說明寫道，要傳送的輸入（包括水位引數）會先按讀取動作宣告的輸入來判定，["a key the action does not declare is refused with `VALIDATION_ERROR` naming it, and the action is not called"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/docs/SYNC_ARCHITECTURE.md#L222-L225)。
+
+在 19.0.0 上，增量複製還必須說明刪除怎麼處理。沒有 `deletePolicy` 時，`objectstack validate` 拒絕了這個對映："its `deletePolicy` is absent, which reads as 'mark': it would mark nothing. Name the source field whose truthy value means the record was deleted (`deletedField`), or write `deletePolicy: 'ignore'`." 替身沒有這樣的欄位，所以清單裡寫的是 `'ignore'`。執行記錄把它記為 `"deletes": "ignored"`。
+
+### Mia 的查詢、Bob 的被拒、Mia 的凍結
+
+```text
+== 02:30:48.319 Mia: POST /api/v1/actions/apidemo_customer/apidemo_lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"ok","updated_at":"2026-11-02T09:01:00.000Z"}},"flowLabel":"Look up in old system", …}}
+
+== 02:30:48.496 Bob: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Action 'apidemo_place_hold' on
+  'apidemo_customer' requires capability [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:30:48.537 Bob: POST /api/v1/automation/apidemo_place_credit_hold/trigger
+HTTP 403 {"success":false,"error":{"code":"PERMISSION_DENIED","message":"Starting this flow requires capability
+  [apidemo.credit_hold] — caller is missing [apidemo.credit_hold]"}}
+
+== 02:30:48.553 Mia: POST /api/v1/actions/apidemo_customer/apidemo_place_hold  {"params":{"reason":"90 days overdue"}}
+HTTP 200 {"success":true,"data":{"success":true,"output":{"hold.body":{"id":"C-1002","name":"Linden Mills",
+  "credit_status":"hold","updated_at":"2026-12-11T02:30:48.590Z","hold_reason":"90 days overdue"}}, …}}
+
+== 02:30:48.597 Mia: GET /api/v1/data/apidemo_customer/:id
+{"customer_no":"C-1002","credit_status":"ok","source_updated_at":"2026-11-02T09:01:00.000Z", …}
+
+== 02:30:48.613 Mia: PATCH /api/v1/data/apidemo_customer/:id  {"credit_status":"hold"}
+HTTP 403 {"error":"[Security] Access denied: 'apidemo_customer' is synced (managedBy:'synced', ADR-0153) — direct
+  update via the data API is disabled. … change the source through a declared action instead, and the next pull
+  brings it home.","code":"PERMISSION_DENIED"}
+```
+
+替身在這段時間的日誌：02:30:48.485 一次 `GET /customers/C-1002`，02:30:48.590 一次 `POST /customers/C-1002/credit-hold key=ok {"reason":"90 days overdue"}`，沒有來自 Bob 的任何請求。02:30:50 的定時執行讀到了 C-1002 的新時間戳；02:31:25 讀取時，副本顯示 `"credit_status":"hold","source_updated_at":"2026-12-11T02:30:48.590Z"`。
+
+動作入口的權限檢查是 [`requiredPermissions`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L610-L620)；流程自己的清單在每個啟動它的入口都會檢查（[`flow` 那一行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ui/actions.mdx#L850)：流程自己聲明瞭 `requiredPermissions` 時，不具備其中全部能力的呼叫者會被拒絕（**403** `PERMISSION_DENIED`），即使動作本身沒有宣告）。
+
+**流程本身沒有權限時。** 在同一個應用較早的一次執行裡，流程上還沒有 `requiredPermissions`，Bob 帶著 `recordId` 和 `objectName` 呼叫 `POST /api/v1/automation/apidemo_place_credit_hold/trigger`，流程被啟動了：它的摘要顯示 `start` 節點 `success`、`hold` 節點 `failure`，返回 `400 FLOW_FAILED` 和 `Unknown variable: record`，因為那個入口沒有把記錄交給流程。替身什麼也沒收到。如果流程改為把客戶編號作為輸入，就會呼叫廠商（推斷，未執行）。
+
+### 留下了什麼記錄
+
+這段時間之後，`sys_audit_log` 共有 53 行。兩條 `action_invocation`，有刪節：
+
+```json
+{ "created_at": "2026-12-11T02:30:48.489Z", "action": "action_invocation", "user_id": "bLUlfKry…",
+  "object_name": "apidemo_customer", "record_id": "4b142093-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_lookup\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+{ "created_at": "2026-12-11T02:30:48.592Z", "action": "action_invocation", "user_id": "bLUlfKry…",
+  "object_name": "apidemo_customer", "record_id": "4b142093-…",
+  "metadata": "{\"surface\":\"rest\",\"action_name\":\"apidemo_place_hold\",\"branch\":\"flow\",\"outcome\":\"succeeded\"}" }
+```
+
+`user_id` 是 Mia。沒有一行提到 Bob 的兩次被拒呼叫；提到他 id 的行都是他賬號的建立和登入。流程的執行歷史 `GET /api/v1/automation/apidemo_place_credit_hold/runs` 裡有一次執行：
+
+```json
+{ "status": "completed", "startedAt": "2026-12-11T02:30:48.584Z", "durationMs": 8,
+  "trigger": { "type": "manual", "userId": "bLUlfKry…", "object": "apidemo_customer", "recordId": "4b142093-…" },
+  "steps": [ { "nodeId": "start", "status": "success" },
+             { "nodeId": "hold", "nodeType": "connector_action", "status": "success", "metrics": { "unmeasuredEffect": true } } ],
+  "output": { "hold.body": { "id": "C-1002", "credit_status": "hold", "hold_reason": "90 days overdue", "…": "…" } } }
+```
+
+### 舊系統看到了什麼
+
+在替身裡開啟請求頭日誌後，Mia 又查詢了一次：
+
+```text
+2026-12-11T02:31:40.391Z GET /customers/C-1002 key=ok
+2026-12-11T02:31:40.391Z   headers: host, connection, x-api-key, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding
+```
+
+八個請求頭；唯一的憑據就是那把共用金鑰。指南說憑據是 ["environment-level: one value per reference for the whole environment"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L539-L540)，依次從環境變數、加密的聯結器憑據庫或宿主的金鑰庫解析（[按這個順序](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L446-L459)）。唯一按組織區分的是 OAuth `authorization_code` 授權，它 ["needs an administrator to **connect** it, once per organization"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L678-L679)。
+
+### 輪換後的金鑰
+
+我用另一把金鑰重啟替身，然後：
+
+```text
+== 02:31:48.926 Mia: lookup
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"}}, …}}
+
+== 02:31:49.985 GET /api/v1/automation/connectors → legacy_crm
+{ "state": "degraded", "degradedReason": "connector 'legacy_crm' was refused by its upstream (HTTP 401) on a call:
+  credential 'LEGACY_API_KEY' is missing, wrong or not authorized (the upstream said: invalid api key). The instance
+  is retried with backoff." }
+
+== 02:31:50.006 Mia: lookup again
+HTTP 400 {"success":false,"error":{"code":"FLOW_FAILED","message":"Flow 'apidemo_lookup_customer' failed: Node
+  'lookup' failed: connector_action 'lookup': connector 'legacy_crm' is degraded — … Dispatch is unavailable until
+  that is resolved; the platform retries automatically."}}
+```
+
+02:31:50 的定時執行以 `failed` 結束，`failure_reason: "connector_degraded"`，什麼也沒發出（`"Mapping \"customers_pull\" pulls from connector \"legacy_crm\", which is degraded (…); nothing was pulled"`）。02:31:53，也就是失敗後五秒，伺服器日誌寫著 `Connector 'legacy_crm' replaced`：實例重新投入使用，其間沒有呼叫過廠商。02:32:20 的執行發出了舊金鑰，以 `failed` 結束，`failure_reason: "upstream_not_ok"`，訊息為 `"Mapping \"customers_pull\": legacy_crm.listCustomers answered ok:false (status 401); nothing was written"`，並讓實例再次降級；十秒後它又被替換。我在 02:32:41 用原來的金鑰重啟替身；下一次執行的呼叫在 02:32:50 帶著 `key=ok`，併成功完成。指南描述了這兩半：`rest` 或 `openapi` 實例 ["finds out on the first call answering `401` / `403`; that call returns its answer as usual, and the instance is degraded after it"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L522-L524)，來自環境變數的憑據 ["is retried on the same 5s→5min backoff as an unreachable upstream"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L533-L536)。指南說，中斷時間更長時，等待可能長達五分鐘。替身日誌顯示，第一次查詢和 02:32:20 的重新整理帶著舊金鑰；第二次查詢和 02:31:50 的重新整理在應用內被攔下。
+
+**回答的狀態。** 上面的查詢只匯出了 `lookup.body`。在同一個應用後來的一次執行裡（新啟動的服務，同一個替身），我把 `lookup.status` 和 `lookup.ok` 也宣告為輸出變數，在金鑰匹配時和輪換之後各查詢一次：
+
+```text
+== 02:33:54.631 lookup, key matches
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"id":"C-1001", …},
+  "lookup.status":200,"lookup.ok":true}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+
+== 02:33:56.797 lookup, vendor rotated its key
+HTTP 200 {"success":true,"data":{"success":true,"output":{"lookup.body":{"error":"invalid api key"},
+  "lookup.status":401,"lookup.ok":false}, … "nodes":[ … {"nodeId":"lookup","nodeType":"connector_action","status":"success", …}]}}
+```
+
+兩次步驟都報告 `success`；區分它們的是 `lookup.ok` 和 `lookup.status`。
+
+### 19.0.0 已釋出的部分
+
+- **已釋出**：帶 `include` 的 `openapi` provider、`credentialRef` 認證以及降級並重試的行為（聯結器指南標為 ["Status: Shipped"](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/connectors.mdx#L7)）；由 `job` 驅動的 `connectorSource` 拉取，臺賬狀態為 [`live`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L47-L50)，每次執行[呼叫一次讀取動作、讀取一個回答](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/jobs.mdx#L285-L286)。標記已刪除的記錄：臺賬中 [`deletePolicy` 和 `deletedField` 為 `live`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/spec/liveness/mapping.json#L121-L132)，副本會給廠商報告為已刪除的記錄打上標記，記錄再次出現時清除標記（本文沒有執行）。
