@@ -1,0 +1,383 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "怎樣為 AI 搭建本體：開源本體建模工具能替你決定什麼？"
+description: "用開源工具為 AI 做本體建模：三個相互關聯的物件、一個操作、一個權限集，逐步計時；再看哪些決定沒有工具能替你做。"
+author: ObjectStack Team
+date: 2026-12-23
+status: published
+topic: app-building
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 本體
+  - 本體建模
+  - AI Agent
+  - MCP
+  - 開源
+  - Agent 權限
+---
+
+**簡短的回答**。為 AI 搭建本體，就是寫下你的業務物件、物件之間的關聯、人們可以執行的操作以及誰可以執行，然後讓一個執行環境（執行這份定義的軟體）把它變成 AI Agent 可以呼叫的工具。用開源工具，一個事先已經知道要搭什麼的 AI 程式設計 Agent 大約五分鐘做完了這件事：從一個空資料夾，到一個 Agent 以一位具名員工的身份把一張發票標記為已付款。這是工具花的時間，不是你的時間：決定要搭什麼不在其中。工具寫了三行中的兩行。另外三分之一是沒有工具能替你做的決定：物件是什麼，誰可以改誰的記錄，Agent 可以執行哪些操作，哪些變更不可撤回。
+
+*基於 ObjectStack 19.0.0 實測，即今天新安裝得到的版本，測於 2026-12-18。所有命令和響應見[證據](#證據)。*
+
+## 面向 AI 的本體要裝下什麼
+
+[本體](/zh-Hant/glossary/ontology/)，在對 AI Agent 有意義的那層工作含義上，是軟體所執行的一份業務定義：業務涉及哪些種類的事物、它們如何關聯、可以對它們做什麼、誰可以做。只讀你資料表的模型，這四件事全靠猜。通過本體工作的 Agent，這四件事是直接拿到的。
+
+於是要搭的是四個部分，外加一個橫跨四者的第五個問題：
+
+1. **物件**：事物本身及其欄位。客戶、合同、發票。
+2. **關聯**：合同屬於某個客戶；發票屬於某份合同。
+3. **操作**：業務允許的具名變更，比如「把這張發票標記為已付款」，而不是「任意改一個欄位」。
+4. **權限**：誰可以讀、可以改哪些記錄，以及代表這個人行事的 Agent 遵守同樣的規則。
+5. **每個數字歸誰管**：一份合同下的四張發票加起來是否必須等於合同金額，是一條業務規則；沒人決定，就沒人去寫。
+
+Agent 為什麼需要定義而不只是資料，見[本體即軟體](/zh-Hant/blog/the-ontology-is-the-software/)；搭好的本體如何變成 Agent 工具，見[什麼是本體 MCP？](/en/blog/ontology-mcp-agent-tools/)（英文）。這篇講的是搭建本身。
+
+## 用開源工具做本體建模，一步一步
+
+我們從開源的 ObjectStack 命令列工具和一個空專案開始。一個 AI 程式設計 Agent 寫了每一處修改、跑了每一條命令；我們給每一步計時。搭好的本體有三個相互關聯的物件（客戶、合同、發票）、一個操作（標記已付款）和一個權限集，也就是一組具名的權限（財務專員）。然後一位財務專員用她自己的訪問金鑰接入一個 Agent，Agent 通過本體讀資料、做操作。
+
+| 我們做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| 新建一個空專案（兩次執行分別 17 秒和 38 秒，含安裝依賴） | 一個目錄已經排好、還沒有業務物件的專案，外加給程式設計 Agent 的說明檔案，並標明這些檔案要先審過再交給 Agent 使用 | 你從一個已知的形狀開始，而不是一張白紙。給 Agent 的說明也是程式碼，工具也這麼提醒你。 |
+| 生成三個物件（14 秒） | 每個物件預設私有，並提示在有權限集授權之前只有管理員能開啟 | 訪問一開始是關著的。開啟它，是有人必須寫下來的決定。 |
+| 讓 Agent 加上欄位和關聯：合同關聯客戶，發票關聯合同，一個「未付 / 已付」狀態 | 三個物件共 11 個欄位。後來一張沒填合同的發票被拒絕：「contract is required」 | 你標為必填的關聯會被強制執行，不只是畫在圖上。 |
+| 生成一個操作和一個權限集（11 秒） | 兩個起點：一個要人填一個值的操作，一個允許專員新建發票、卻只能讀自己發票的權限集 | 生成的預設值只是猜測。兩者我們都改了。 |
+| 執行檢查（5 秒） | 92 條規則，通過，另有 3 條警告：沒有選單通向這些新物件 | 錯誤在任何東西執行之前就被攔下。與 Agent 無關的警告照樣出現，所以得有人讀。 |
+| 編譯定義並啟動應用 | 一個 8.6 KB 的定義檔案（最終 9.5 KB），啟動命令後 16 到 21 秒 Agent 連線就緒 | 整個本體是一個人能審閱的檔案。 |
+| 專員用自己的金鑰接入 Agent | 在她換掉臨時密碼之前被拒絕；之後得到 20 個工具，包括讀記錄、沿關聯查詢和執行操作 | Agent 不是另一個超級使用者。它就是這位專員，帶著專員的權限。 |
+| Agent 讀取一份合同及其發票 | 合同和它的兩張發票，每個回答都註明只包含她能看到的記錄 | Agent 可以沿關聯走，但只在她的權限範圍內。 |
+| Agent 查詢「標記已付款」操作 | 不在列表裡。列出了 34 個操作，沒有我們的這一個 | 作者不放行，任何操作都到不了 Agent 手裡。 |
+| 把操作開放給 Agent 後執行 | **被拒絕**：無權訪問這條記錄 | 她能讀每一張發票，卻只能改自己的。讀和改是兩項不同的授權。 |
+| 允許專員修改所有發票，再執行一次 | 發票被標記為已付款，記錄顯示由專員修改 | 變更記在 Agent 所代表的那個人名下。 |
+| 讓 Agent 嘗試刪除一張發票、新建一張、把已付款的重新開啟 | 刪除和新建被拒絕；重新開啟被拒絕：「A paid invoice cannot change status.」 | 專員不能做的事，她的 Agent 也不能做。已付款的發票無法重新開啟；再標記一次已付款仍然會通過。 |
+
+從第一條命令到最後一次 Agent 呼叫，鐘錶上大約五分鐘，期間由一個程式設計 Agent 邊做邊寫修改。命令本身（含重啟）跑了大約兩分鐘，其餘時間是 Agent 在寫。計時開始前 Agent 就被告知要搭什麼，所以這五分鐘裡沒有任何做決定的時間。我們沒有給一個人手工完成這件事計時。
+
+## 三行中的兩行：工具寫的部分
+
+五個定義檔案不算註釋共 107 行程式碼。生成器寫了其中 73 行，而這 73 行正是你手寫容易出錯的部分：物件結構、檔案之間的接線、預設私有的訪問、操作和權限的骨架。之後每次執行檢查，都有 92 條規則在任何東西執行之前找錯。
+
+其餘的事執行環境不用吩咐就做了。它建好儲存，從定義推匯出 20 個 Agent 工具，按專員的權限檢查 Agent 的每次呼叫，並在每次讀取上註明覆蓋的範圍。這些都不需要我們寫一行。
+
+## 三行中的一行：只有你能做的決定
+
+另外 34 行是手寫的，每一行都記錄著一個業務決定。我們把它們叫作**決定行**：生成器寫不出來的行，因為答案不在軟體裡，而在你的公司裡。這次搭建需要四類決定。
+
+**物件是什麼**。合同是一個獨立的事物，還是客戶身上的幾個欄位？發票屬於合同，還是直接屬於客戶？我們選了合同下掛發票。工具兩種都能生成，卻說不出哪一種符合你財務團隊的實際做法。
+
+**誰可以改誰的記錄**。我們已經讓專員能讀所有發票，可她的 Agent 第一次嘗試把一張發票標記為已付款時，執行環境拒絕了。她能看到所有發票，卻只能改自己名下的，而她名下一張也沒有：發票全是管理員建的。答案是一行：讓財務專員可以修改任何發票。這樣對不對，是財務負責人要回答的問題，不是工具的；正是這次拒絕讓我們去問了。
+
+**Agent 可以執行哪些操作**。這個操作在定義裡已經存在，可她的 Agent 看不到它。在這個執行環境上，只有作者主動放行、並用通俗語言寫明何時使用，操作才會到達 Agent。把一個按鈕變成 Agent 工具的，就是這一行：
+
+```typescript
+ai: { exposed: true, description: 'Mark an open invoice as paid once the payment has arrived in the bank account.' },
+```
+
+這段說明本身也是一個決定：它告訴以後的每個 Agent 什麼時候適合用這個操作，用的是財務負責人能核對的話。
+
+**哪些變更不可撤回**。我們先在已付款發票上隱藏了按鈕。那只是隱藏按鈕：Agent 仍然可以對已付款發票執行這個操作，而且成功了。真正守得住的是定義裡的規則：一旦已付款，狀態就不能再變。有了它，Agent 重新開啟已付款發票的嘗試被拒絕，返回的是規則自己的提示。再次把已付款的發票標記為已付款仍然成功；狀態沒變，規則沒有可拒絕的。已付款的發票能不能重新開啟、由誰開啟，又是一個財務決定。
+
+還有一個決定我們故意沒做，好讓你看看會怎樣：合同每年 48,000，每張發票 12,000。本體裡沒有任何地方說四張發票之和必須等於合同金額，所以沒有任何東西去檢查。**這個數字歸誰管**，是在 Agent 開始開發票之前要先定下的問題。
+
+## 支援 Palantir Foundry 或形式化本體編輯器的理由
+
+有兩個有力的替代選擇，對某些團隊來說任何一個都更合適。
+
+- **封閉的企業本體平台**。Palantir Foundry 的本體（Ontology）有物件型別、關聯型別和操作型別，同一個產品裡還帶資料管道和視覺化管理器。如果你要把幾十個源系統拉進一個模型，並且要一個廠商為執行負責，那麼自己運維開源執行環境的工作量更大。兩者的取捨見 [Palantir Foundry 與 Microsoft Fabric IQ 對比](/en/blog/enterprise-ontology-platform-comparison/)（英文）；如果離開，你能保留什麼，見[試點 Palantir Foundry 一年後，該不該續約？](/zh-Hant/blog/palantir-foundry-renewal-questions-after-a-year-pilot/)。
+- **形式化本體編輯器**。面向 OWL（W3C 用於形式化本體的標準語言）的開源編輯器，比如斯坦福大學的 Protégé，搭出來的本體可以交給推理機推出結論：類、繼承、推斷出的歸屬。如果你的問題是分類（「這些化合物裡哪些是激酶抑制劑？」），那它就是合適的工具，而像上面這樣的可執行業務本體沒有推理機。兩者的區別見[可執行本體與知識本體](/zh-Hant/blog/executable-ontology-vs-knowledge-ontology/)。
+
+**這是 Palantir 本體的開源替代嗎**？在一個層面上，是。ObjectStack 採用 Apache 2.0 許可，我們搭出來的東西有同樣的四個部分：物件、關聯、操作和權限，放在你自己保管的檔案裡。它不能替代整個產品。它沒有資料管道，也沒有視覺化的本體管理器；這次測試我們沒有執行 Foundry，這裡也沒有任何內容在規模上比較兩者。
+
+開源執行環境多給你的東西更窄：本體是你自己程式碼倉庫裡的一小組檔案，由 Agent 來寫，由人當作一次改動來審，而 Agent 行事所依據的也正是這同一份定義。開放還是封閉的定義會勝出，見[開放與封閉的企業本體](/zh-Hant/blog/enterprise-ontology-race-open-vs-closed/)。
+
+## 這解決不了什麼
+
+- **它不替你選物件**。工具讓一個三物件的本體變得便宜，卻沒讓它變得正確。為真實業務建模是一件緩慢、有爭議、要在經營者之間反覆商量的事。
+- **它不會把你現有的資料搬進來**。四條記錄是我們手工錄入的。匯入客戶名單或接入在用的系統是另一項工作。
+- **它不控制模型**。每次 Agent 呼叫都是我們自己按 Agent 的方式發出的。模型會不會選對工具、會不會引用操作的說明，取決於模型和客戶端；我們沒有測過模型自己做選擇。
+- **它不解決沒人管的數字**。如上所述，發票合計與合同金額是否一致，在有人決定之前不會被檢查。
+- **隱藏按鈕不是規則**。只隱藏操作的條件，並不阻止 Agent 呼叫它。不可撤回的狀態應該寫進定義的規則裡，就像這裡的已付款狀態。即便有了規則，再次把已付款發票標記為已付款仍然成功，並更新了記錄的最後修改時間。
+- **操作不是唯一的入口**。專員可以編輯發票，所以她的 Agent 也拿到了通用的「更新記錄」工具。我們測了：Agent 把一張發票的金額從 12,000 改成了 1，又繞過操作直接把一張未付發票設為已付款。狀態規則只阻止已付款發票被重新開啟。如果只應由具名操作來改記錄，或者金額一經開出就不能改，這也必須先決定、再寫下來。
+- **它不是推理機**。沒有繼承，也沒有推斷。兩者都需要的話，用形式化本體工具，或者兩者並用。
+
+用同樣方式搭一個完整 CRM、包括哪裡出了問題，見[用 AI Agent 搭一個 CRM](/en/blog/how-to-build-a-crm-with-an-ai-agent/)（英文）；一個需求如何變成物件、檢視和 Agent 工具，見[從需求到執行中的應用](/zh-Hant/blog/from-requirement-to-app/)。
+
+## 讓你的 Agent 來做
+
+最快的試法，是讓你自己的程式設計 Agent 去搭，把決定行留給自己。[把你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)（英文）：第一步裝好的說明檔案會教它寫物件，決定行會作為一次小改動回到你手上供你審閱。讓它開工之前，先寫下你對上面四個問題的回答。那是本體裡只有你能提供的部分。
+
+{/* the-proof */}
+## 證據
+
+上文全部內容於 2026-12-18 在 ObjectStack **19.0.0**、Node.js 22 上實測。響應只保留關鍵欄位；`…` 表示刪節，`$B` 是 `http://localhost:3466`，每個計時都是 shell 測得的整條命令的牆鍾時間。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 計時與大小
+
+| 步驟 | 命令 | 時間 |
+|:--|:--|--:|
+| 腳手架，含安裝依賴 | `npm create objectstack@latest billing -- --template blank --locale en` | 17.1 秒和 38.2 秒 |
+| 三個物件 | `npx os generate object customer`（以及 `contract`、`invoice`） | 14.0 秒 |
+| 操作和權限集 | `npx os generate action mark_paid …`、`npx os generate permission finance_clerk …` | 11.0 秒 |
+| 檢查 | `npx os validate` | 4.9 秒 |
+| 編譯 | `npx os compile` | 5.1–5.4 秒 |
+| 啟動到就緒 | `npx os dev --fresh -p 3466` | 16.1 秒和 20.7 秒 |
+| 修改後重啟 | 開發伺服器自帶的監視器 | 10.6–11.7 秒 |
+| Agent 工具列表 | `tools/list` | 0.07 秒 |
+| 其餘每次 Agent 呼叫，含被拒絕的 | `query_records`、`get_record`、`run_action` 等（13 次計時呼叫） | 每次 0.06–0.68 秒 |
+
+| 產物 | 大小 |
+|:--|--:|
+| 定義原始碼：3 個物件、1 個操作、1 個權限集 | 5 個檔案，215 行，不含註釋 107 行 |
+| 生成器寫出且未改動 | 73 行 |
+| 手寫或手改（另刪去 6 行生成內容） | 34 行 |
+| 編譯後的定義 `dist/objectstack.json` | 9,733 位元組 |
+| Agent 工具列表，`tools/list` 響應 | 20 個工具，42,176 位元組 |
+
+腳手架跑了兩次。第一次 38.2 秒，安裝了 549 個包，其中 523 個已在本機的包快取裡。第二次 17.1 秒，從空的包快取開始，549 個全部下載；這一步的耗時主要由下載速度決定，而不是工具。兩次安裝都寫入了 773 KB 的 Agent 技能檔案，第二次留下了一個 879 MB 的 `node_modules` 目錄。兩個啟動到就緒的時間來自同樣這兩次執行。從腳手架（12:06 UTC）到最後一次 Agent 呼叫（12:11 UTC）的牆鍾時間包括程式設計 Agent 寫修改的時間；之後又在第二次腳手架上重複了搭建，用於下文「直接改寫發票」的測試。
+
+### 腳手架與生成
+
+```text
+$ npm create objectstack@latest billing -- --template blank --locale en
+  ║   ◆ Create ObjectStack v19.0.0    ║
+  Template: blank — An empty app, with tasks and notes from the platform in the menu
+  ✓ Template files written (39)
+  + .claude/skills/                   72 files, 773 KB  ⚠ skills
+  ⚠ Skill files run with your coding agent's full permissions.
+    Review the paths marked ⚠ above before letting an agent use them.
+  ✓ Environment created!
+    No objects of your own yet: add one with `npx objectstack generate object NAME`
+
+$ npx os generate object invoice
+  Object: billing_invoice (manifest.namespace 'billing')
+  ✓ Created src/objects/invoice.object.ts
+  ✓ Reaches the stack: objectstack.config.ts carries it in `objects` as 'billing_invoice'
+  ⚠ No permission set grants billing_invoice yet: only an administrator can open it
+```
+
+修改之前，生成的權限集只授權了發票：`allowCreate: true`、`allowEdit: true`、`readScope: 'own'`。生成的操作要人填一個值：`params: [{ field: 'name' }]`。
+
+### 完成後的定義
+
+五個檔案中手寫的行。發票物件：
+
+```typescript
+    contract: Field.lookup('billing_contract', { required: true }),
+    amount: Field.currency({ required: true }),
+    due_date: Field.date({}),
+    status: Field.select({
+      options: [{ label: 'Open', value: 'open' }, { label: 'Paid', value: 'paid' }],
+      defaultValue: 'open',
+      uiReadonly: true,
+    }),
+  …
+  sharingModel: 'private',   // generated
+
+  validations: [
+    {
+      name: 'paid_is_final',
+      type: 'state_machine',
+      field: 'status',
+      initialStates: ['open'],
+      transitions: { open: ['paid'], paid: [] },
+      message: 'A paid invoice cannot change status.',
+    },
+  ],
+```
+
+合同加了 `customer: Field.lookup('billing_customer', { required: true })`、`annual_value: Field.currency({})` 和 `start_date: Field.date({})`；客戶加了 `industry: Field.select(['manufacturing', 'retail', 'services'], {})`。操作，去掉生成的註釋：
+
+```typescript
+const markPaidAction: UI.Action = {
+  name: 'billing_mark_paid',
+  label: 'Mark Paid',
+  objectName: 'billing_invoice',
+  operation: 'update',
+  patch: { status: 'paid' },                      // hand: was params: [{ field: 'name' }]
+  visible: P`record.status == 'open'`,            // hand
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Mark an open invoice as paid once the payment has arrived in the bank account.' },  // hand
+};
+```
+
+權限集：
+
+```typescript
+  objects: {
+    'billing_customer': { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false, readScope: 'org' },
+    'billing_contract': { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false, readScope: 'org' },
+    'billing_invoice': {
+      allowRead: true,
+      allowCreate: false,     // generated: true
+      allowEdit: true,
+      allowDelete: false,
+      readScope: 'org',       // generated: 'own'
+      writeScope: 'org',      // added after the first refusal
+    },
+  },
+```
+
+### 檢查與編譯
+
+```text
+$ npx os validate
+  → Running author-time rules (92)...
+  ✓ Validation passed (227ms)
+  Data: 3 Objects  11 Fields
+  UI: 1 Apps  1 Actions
+  Security: 1 Permissions
+  ⚠ object "billing_contract": no navigation entry opens object "billing_contract" … so the app shell offers no way to its list
+  ⚠ object "billing_customer": …
+  ⚠ object "billing_invoice": …
+
+$ npx os compile
+  ✓ Build complete (249ms)
+  Artifact: dist/objectstack.json (9.5 KB)
+```
+
+### 啟動、記錄與專員
+
+```text
+$ npx os dev --fresh -p 3466
+  ✓ Server is ready
+  ➜  MCP:       http://localhost:3466/api/v1/mcp
+  🔑  Dev admin: admin@objectos.ai / admin123
+```
+
+管理員用 `POST /api/v1/data/…` 建了一個客戶（Northwind Tools）、一份合同（Northwind 2027 support，`annual_value` 48000）和兩張各 12000 的發票（INV-2027-001 到期 2027-03-31，INV-2027-002 到期 2027-06-30）。然後是專員和她的授權：
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/auth/admin/create-user -d '{"email":"clerk@example.com","password":"…","name":"Cleo Clerk"}'
+{"success":true,"data":{"user":{"id":"hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8",…},"mustChangePassword":true,…}}
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_permission_set -d '{"user_id":"hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8","permission_set":"billing_finance_clerk"}'
+{"object":"sys_user_permission_set","id":"FjuP6HzXgnpzhZSB",…}
+
+$ curl -b clerk.jar -X POST $B/api/v1/keys -d '{"name":"clerk-agent"}'
+{"success":false,"error":{"code":"PASSWORD_RESET_REQUIRED","message":"You must change your password before continuing.","httpStatus":403}}
+$ curl -b clerk.jar -X POST $B/api/v1/auth/change-password -d '{"currentPassword":"…","newPassword":"…"}'
+$ curl -b clerk.jar -X POST $B/api/v1/keys -d '{"name":"clerk-agent"}'
+{"success":true,"data":{"id":"Mbtdt7j7eKO_0SxJ","name":"clerk-agent","prefix":"osk_xj1WNumf","key":"osk_…",…}}
+```
+
+### 以專員身份執行的 Agent
+
+下面每次呼叫都是發往 `$B/api/v1/mcp` 的 JSON-RPC 請求，帶 `Authorization: Bearer` 和專員的金鑰。
+
+```text
+# initialize
+"serverInfo":{"name":"objectstack","version":"19.0.0"}
+
+# tools/list — 20 tools
+list_objects, describe_object, validate_expression, query_records, aggregate_records, get_record,
+create_record, update_record, delete_record, delete_records, read_file, create_upload_link,
+list_actions, run_action, resume_run, list_datasets, query_dataset, search_package_docs,
+read_package_doc, get_current_user
+
+# query_records {"objectName":"billing_invoice","fields":["name","amount","due_date","status","contract"]}
+"records": [ { "name": "INV-2027-002", "amount": 12000, "due_date": "2027-06-30", "status": "open", … },
+             { "name": "INV-2027-001", "amount": 12000, "due_date": "2027-03-31", "status": "open", … } ],
+"source": { "scope": "visible_to_you", "records": 2,
+  "line": "Source: Invoices (billing_invoice); 2 records; only records visible to you." }
+
+# get_record {"objectName":"billing_contract","recordId":"U_i1jaftbAhvCRvF",
+#             "related":[{"object":"billing_invoice","fields":["id","name","amount","status"]}]}
+"record": { "name": "Northwind 2027 support", "customer": "KI0-Mkvm0kmT6LOq", "annual_value": 48000, … },
+"related": [ { "object": "billing_invoice", "field": "contract", "total": 2,
+  "records": [ { "id": "okLuUQJqAFOXynqz", "name": "INV-2027-002", "amount": 12000, "status": "open" },
+               { "id": "vwBoFFn22q1n9TU4", "name": "INV-2027-001", "amount": 12000, "status": "open" } ] } ]
+```
+
+操作放行之前，`list_actions` 返回 `"totalCount": 34`，全是平台操作（邀請使用者、審批、會話），沒有一個叫 `billing_mark_paid`。隨附的 Agent 技能在 19.0.0 標籤下寫明瞭這條規則：[「An Action reaches AI only when it opts in」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/skills/objectstack-ai/SKILL.md#L76)。加上 `ai` 這一行後，監視器在 11.7 秒內重啟了伺服器，然後：
+
+```text
+# list_actions — "totalCount": 35
+{ "name": "billing_mark_paid", "objectName": "billing_invoice", "label": "Mark Paid",
+  "description": "Mark an open invoice as paid once the payment has arrived in the bank account.",
+  "operation": "update", "requiresRecord": true, "requiresConfirmation": false, "aiExposed": true,
+  "face": "billing_invoice-billing_mark_paid" }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+  "message": "You do not have access to this record. Contact the person who owns it, or your administrator, if you need access.",
+  "status": 403 } }
+```
+
+管理員向平台詢問原因，用的是 `GET $B/api/v1/security/explain?object=billing_invoice&operation=update&userId=…&recordId=vwBoFFn22q1n9TU4`：
+
+```text
+object_crud  grants   update on 'billing_invoice' is granted by [billing_finance_clerk].
+owd_baseline narrows  Record baseline (OWD) is private: rows are owner-visible only; sharing can only WIDEN from here.
+depth        neutral  Effective write depth: 'own' …
+sharing      widens   … "No ownership and no edit/full share grants write on this record."
+"record": { "recordId": "vwBoFFn22q1n9TU4", "visible": false, … }
+```
+
+報告首行的 `"allowed": true` 指的是一般意義上能否更新發票；拒絕發生在這條記錄上：專員能讀它，卻不能改它。
+
+專員可以編輯發票，但寫入深度只到她自己的記錄，而兩張發票都歸管理員。權限集參考文件描述了 [`readScope` / `writeScope` 深度](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/permission-sets.mdx#L125-L136)。加上 `writeScope: 'org'` 並經過 10.6 秒重啟後：
+
+```text
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}
+{ "ok": true, "action": "billing_mark_paid",
+  "result": { "operation": "update", "record": { "name": "INV-2027-001", "status": "paid",
+    "owner_id": "m9rxha70u44seBRiytL68NS36FHit1O4", "updated_by": "hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8", … } } }
+
+# the same call again, on the now-paid invoice, before the status rule existed
+{ "ok": true, … "status": "paid" }
+
+# delete_record {"objectName":"billing_invoice","recordId":"okLuUQJqAFOXynqz","confirm":true}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+  "message": "You do not have permission to perform this action. Contact your administrator if you need access.", "status": 403 } }
+
+# create_record {"objectName":"billing_invoice","data":{"name":"INV-X","contract":"U_i1jaftbAhvCRvF","amount":1}}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED", … "status": 403 } }
+```
+
+`updated_by` 是專員的使用者 id：變更是她的，雖然是她的 Agent 做的。第二次呼叫說明 `visible`（在已付款發票上隱藏按鈕的條件）沒有攔住 Agent。我們沒有在瀏覽器裡開啟應用，所以隱藏本身是文件描述的行為，不是我們觀察到的。加上 `paid_is_final` 規則後（`npx os validate` 5.1 秒通過），以專員身份：
+
+```text
+# update_record {"objectName":"billing_invoice","recordId":"vwBoFFn22q1n9TU4","data":{"status":"open"}}
+isError: true
+{ "error": { "code": "VALIDATION_FAILED", "message": "A paid invoice cannot change status." } }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}   — already paid
+{ "ok": true, … "status": "paid" }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"okLuUQJqAFOXynqz"}   — the open one
+{ "ok": true, … "name": "INV-2027-002", "status": "paid", "updated_by": "hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8" }
+```
+
+### 直接改寫發票
+
+在第二次腳手架上重複（`npx os dev --fresh -p 3487`，16.1 秒就緒），用同樣五個完成後的檔案、一個新資料庫、一張歸管理員所有的 12000 發票，以及一位被授予同一權限集的新專員。她的 Agent 沒有走操作：
+
+```text
+# update_record {"objectName":"billing_invoice","recordId":"H29VssJnjTP5Qyr6","data":{"amount":1}}
+{ "object": "billing_invoice", "id": "H29VssJnjTP5Qyr6",
+  "record": { "name": "INV-2027-001", "amount": 1, "status": "open",
+    "updated_by": "b1r9Uq6X3QUqVfHJFXMryW43KWsRKwXu", … } }
+
+# update_record {"objectName":"billing_invoice","recordId":"H29VssJnjTP5Qyr6","data":{"status":"paid"}}
+{ … "record": { "name": "INV-2027-001", "amount": 1, "status": "paid", … } }
+```
+
+每次呼叫之後的 `get_record` 都返回同樣的值。兩個響應都沒有提到被丟棄的欄位。狀態欄位標記了 `uiReadonly`，這會把它排除在表單之外；隨附的資料技能說明，任何可以編輯該記錄的人仍然可以寫這個欄位，這裡正是這種情況。`paid_is_final` 規則按寫法允許從未付變為已付。
+
+### 未測的部分
+
+- 模型自己選擇這些呼叫：每次呼叫都是我們自己發的。
+- 對已付款發票重複「標記已付款」是否留下審計記錄：我們沒有讀審計日誌。
+- 任何真實的資料匯入或與現有系統的連線。
