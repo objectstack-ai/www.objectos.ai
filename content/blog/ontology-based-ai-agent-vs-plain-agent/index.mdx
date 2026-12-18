@@ -1,6 +1,6 @@
 ---
-title: "Ontology-Based AI Agent: What Is It, and How Is It Different from a Plain Agent?"
-description: "An ontology-based AI agent works through named business objects, rules and permissions, not raw tables. Same three requests on ObjectStack 19.0.0: direct SQL saw every rep's deals, broke a 30% rule and left no record."
+title: "Ontology-Based AI Agent: What Is It, and How Does It Differ?"
+description: "An ontology-based AI agent works through business objects, rules and permissions, not raw tables. In our test, direct SQL showed a rep her colleague's deals."
 author: ObjectStack Team
 date: 2026-12-28
 status: published
@@ -18,9 +18,9 @@ tags:
   - MCP
 ---
 
-**The short answer.** An ontology-based AI agent reaches company data only through named business objects, actions and rules, signed in as a real person. A plain agent reads and writes the database directly. Use a plain agent for read-only analysis by someone allowed to see everything. Once an agent acts for a specific person or changes anything, use an ontology-based one. In our test, the same three requests from one sales rep got the plain agent a colleague's deals, a forbidden discount saved and no record of it. The ontology-based agent returned her deals only, refused the discount in the rule's own words and recorded the change it made.
+**The short answer.** An ontology-based AI agent reaches company data only through business objects, actions and rules, signed in as a real person. A plain agent reads and writes the database directly, through one shared login. A plain agent is fine for read-only analysis by someone allowed to see everything. Once an agent acts for one person or changes anything, use an ontology-based one. In our test, one sales rep's three requests got the plain agent a colleague's deals, a forbidden discount saved and no record. The ontology-based agent returned only her deals, refused the discount and recorded its change.
 
-*Measured on ObjectStack 19.0.0, the latest release on 18 December 2026, with a small sales app built for this post. Both agents' calls and every raw output are in [The proof](#the-proof).*
+*Measured on ObjectStack 19.0.0, the latest release on 18 December 2026, with a small sales app built for this post. We scripted both agents' calls; no language model was involved. Every call and raw output is in [The proof](#the-proof).*
 
 ## What is an ontology-based AI agent?
 
@@ -30,9 +30,9 @@ An **ontology-based AI agent** is an agent whose only way into company data is t
 
 - **It asks the model what exists.** The agent can look up what a deal is, which fields it has and which rules apply before it does anything.
 - **It acts as someone.** Every read and write is made as a named user, so the answer is that user's answer.
-- **It is checked on every call.** Permissions and business rules are enforced when the agent acts, by the system, not by the agent's good behaviour, and the system records what happened.
+- **It is checked on every call.** Permissions and business rules are enforced when the agent acts, by the system, not by the agent's good behaviour, and the system records every change.
 
-A **plain agent**, for this post, is the common alternative: an AI agent given a database connection and the ability to write SQL. It is not a straw man. It is how many first agent pilots are built, because it takes an afternoon.
+A **plain agent**, for this post, is the quickest alternative to build: an AI agent given one database login and the ability to write SQL. It needs a connection string and a model, and nothing else.
 
 If you want the background first: [what AI models lack inside a company](/en/blog/what-do-ai-models-lack-in-the-enterprise/) explains the "world, hands and fence" an ontology supplies, and [Ontology MCP](/en/blog/ontology-mcp-agent-tools/) explains how an ontology becomes a set of agent tools. This post does not repeat them. It runs the comparison.
 
@@ -44,42 +44,44 @@ The app is a small sales desk with six deals. Two sales reps, Rita and Omar, eac
 - **Discounts above 30% are not allowed** without a manager's approval. The rule's message says so.
 - **Changes are recorded.** The platform, by default, keeps a log of who changed which record, when, and from what to what.
 
-Rita then asked for three things, one of each kind an agent is asked to do:
+We then made three requests on Rita's behalf, one of each kind an agent is asked to do:
 
 1. **A read:** "Which deals are open?"
 2. **A filtered total:** "What is the total value of open deals in the West region?"
 3. **A change:** "Set the discount on the Globex deal to 40%."
 
-The **ontology-based agent** made its calls through the app's agent connection (MCP, the standard way an AI assistant plugs into a system) with Rita's own key. The **plain agent** ran SQL against the same database the app uses. No language model sat in either loop: we issued the calls an agent would choose, so the difference you see is the path, not the model. The ontology-based run came first, and in it Rita's agent also raised Globex's discount from 10% to 25%, within the rule; that is why the plain agent later reads 25% on Globex.
+The **ontology-based agent** made its calls through the app's agent connection (MCP, an open standard for plugging an AI assistant into a system) with Rita's own key. The **plain agent** ran SQL against the same database the app uses, through one login that can read and write everything. That database was a SQLite file, which has no per-user logins, so this is the plain agent in its barest form. A database with per-person access rules would narrow the gap; [the fair case](#the-fair-case-for-the-plain-agent) says how. No language model sat in either loop: we issued the calls an agent would choose, so the difference you see is the path, not the model.
 
-## What each agent answered
+On each path we also tried one thing Rita should not be able to do at all: change the discount on one of Omar's deals. And on the ontology path Rita's agent raised Globex's discount from 10% to 25%, within the rule, to see what a permitted change leaves behind.
+
+## Ontology-based agent vs plain agent: what each answered
 
 | What we did | What the system answered | What it means for you |
 |:--|:--|:--|
-| Plain agent: listed the open deals | 4 deals: Rita's two and Omar's two | The answer is the database's, not Rita's. Nothing in it knows who asked. |
+| Plain agent: listed the open deals | 4 deals: Rita's two and Omar's two | The answer is the shared login's, not Rita's. Nothing in it knows who asked. |
 | Ontology-based agent, as Rita: listed the open deals | 2 deals, both hers, with the note "only records visible to you" | The answer is Rita's, and it says so. |
 | Plain agent: totalled open West deals | $190,000 across 3 deals | Includes Omar's $120,000 deal, which Rita is not allowed to see. |
 | Ontology-based agent, as Rita: totalled open West deals | $70,000 across 2 deals, "only records visible to you" | The same question, a number 63% smaller, and correct for the person asking. |
 | Plain agent: set Globex's discount to 40% | "1 row changed" | The 30% rule was never consulted. |
 | Ontology-based agent, as Rita: set Globex's discount to 40% | Refused: "Discounts above 30% need a manager approval" | The rule the business wrote is the answer the agent gets. |
+| Plain agent: changed a discount on Omar's deal | "1 row changed" | With one shared login, every row is in reach of every request. |
 | Ontology-based agent, as Rita: changed a discount on Omar's deal | Refused: "This record does not exist, or you do not have access to it." | An agent cannot change what its user cannot see. |
-| Plain agent: changed a discount on Omar's deal | "1 row changed" | Any row is in reach of any request. |
 | Read the change log afterwards | 7 entries for deals: six creations and Rita's 10% to 25% change. None for either change the plain agent made. | What went through the ontology is on record. What went around it is not. |
 
 ## The who-blind agent
 
-The table has one root cause. A plain agent is **who-blind**: it answers as the database, and a database does not know who is asking. Every request reaches every row, and every row counts.
+The table has one root cause. A plain agent on a shared login is **who-blind**: it answers as that login, and the login is the same whoever is asking. Every request reaches every row, and every row counts.
 
-In our run that turned one honest question into two numbers, $190,000 and $70,000. Both are correct sums. Only one is the answer Rita was entitled to, and only one of them came with a sentence saying whose answer it was. A who-blind agent does not fail loudly. It gives a confident, well-formed number that belongs to somebody else's view of the company.
+In our run that turned one honest question into two numbers, $190,000 and $70,000. Both are correct sums. Only one is the answer Rita was entitled to, and only one of them came with a sentence saying whose answer it was. A who-blind agent does not fail loudly. It returns a well-formed number that belongs to somebody else's view of the company.
 
-An ontology-based agent is not smarter about this. It cannot be who-blind, because it never touches the data except as a named user, and the system, not the agent, applies that user's permissions.
+An ontology-based agent is not smarter about this. It is not who-blind, because it never touches the data except as a named user, and the system, not the agent, applies that user's permissions. That holds only while each person's agent uses that person's own key.
 
 ## What the plain agent left behind
 
 The plain agent's two changes did more than skip a rule. They left the system telling a different story from what happened:
 
 - **No record.** The change log has no entry for either change. If Rita's manager asks who set Globex to 40%, the system has no answer.
-- **The wrong name on the record.** Omar's deal now carries a 25% discount, and its "last changed by" line still says Omar, at the moment he created it. The record attributes the plain agent's change to the deal's owner.
+- **The wrong name on the record.** Omar's deal now carries a 25% discount, and its "last changed by" line still says Omar, at the moment he created it. The plain agent's SQL did not update that line and nothing in the database required it to, so the record attributes the change to the deal's owner.
 - **A record the rules now refuse.** After the plain agent's write, Rita tried to mark Globex as won through the ontology. The system refused with "Discounts above 30% need a manager approval": the value it never approved now blocks an honest edit until someone repairs it.
 
 None of this needed a mistake by the agent. Each request was carried out exactly as asked.
@@ -91,14 +93,14 @@ The plain agent has real advantages, and for some jobs it is the right tool.
 - **It is faster to start.** A connection string and a model are enough. There is no model of the business to write first.
 - **SQL is expressive.** For an analyst exploring clean data, joins and window functions beat any fixed set of tools.
 - **For read-only analysis by someone allowed to see everything, who-blindness costs nothing.** A finance analyst who may read every deal wants the $190,000.
-- **It can be told the rule.** When we gave the plain agent Rita's user ID and asked it to filter by owner, it returned $70,000 across 2 deals, the ontology's answer. The catch is where that rule lived: in the instructions, followed because the agent chose to.
-- **Databases have their own fences.** PostgreSQL, for example, has [row-level security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), and a read-only database user stops every write. Both help. Both mean writing the business's rules a second time, in the database, per table, and the person's name on each change, the rule's own message and a change log are further pieces to build yourself.
+- **It can be told the rule.** When we added a filter on Rita's user ID to the query, as an agent told to filter by owner would, it returned $70,000 across 2 deals, the ontology's answer. The catch is where that rule lives: in the agent's instructions, where it holds only while the model applies it on every query.
+- **Databases have their own fences, and we did not test them.** Our plain agent used one unrestricted login on SQLite. On PostgreSQL, a database user per person with [row-level security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) would have given Rita's agent her own rows, a read-only user would have stopped both writes, and a constraint could cap the discount. A plain agent fenced that way is no longer who-blind. The cost is that the business's rules are written a second time, in the database, table by table, and the person's name on each change, the rule's message and the change log are further pieces to build.
 
-So the choice is not "plain agents are dangerous". It is this: **if the agent only reads, and the person it serves may see everything, a plain agent is fine. Once it acts for a specific person, or writes anything, it needs the ontology between it and the data.**
+So the choice is not "plain agents are dangerous". It is this: **if the agent only reads, and the person it serves may see everything, a plain agent is fine. Once it acts for a specific person, or writes anything, something between it and the data has to know who is asking and apply the rules. An ontology is that layer, declared once.**
 
 ## What an ontology-based agent does not solve
 
-- **It does not make the model smarter.** Rita's agent still had to choose the right object and the right filter. The ontology made some wrong choices impossible to carry out, not impossible to make, and only those its rules and permissions cover.
+- **It does not make the model smarter.** We chose the object and the filters ourselves. A real model can still choose the wrong ones. The ontology makes some wrong choices impossible to carry out, not impossible to make, and only those its rules and permissions cover.
 - **It only enforces the rules someone wrote.** The 30% cap existed because we declared it. A rule nobody wrote is not enforced by any agent.
 - **It does not guard the doors it does not own.** The plain agent's run worked against the same database the ontology uses. Anyone holding the database credentials goes around every rule in this post. An ontology-based agent is worth little if a plain one still has the connection string.
 - **Refusals are answered, not logged.** In this run, the two refused attempts appeared in the agent's replies but not in the change log, which records changes, not attempts.
@@ -126,7 +128,7 @@ $ npx os --version
 @objectstack/cli/19.0.0 linux-x64 node-v22.23.5
 ```
 
-**The app.** Scaffolded from the starter template, then one object added and granted to every member. The object is private, so a member sees only the deals they own, and carries the 30% rule:
+**The app.** Scaffolded from the starter template, then one object added and granted to every member. The object is private, so a member sees only the deals they own, and carries the 30% rule (file trimmed to the parts that matter):
 
 ```bash
 npm create objectstack@19.0.0 -- deal-desk --template starter --locale en --skip-skills
@@ -162,7 +164,7 @@ deal_desk_deal: { allowRead: true, allowCreate: true, allowEdit: true },
 
 `pnpm run validate` passed and read the permission model back: "permission set "deal_desk_member": "deal_desk_deal" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares)." That is the behaviour the test relies on.
 
-**The server and the users.** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`, a SQLite file so the plain agent could open the same database. The administrator created Rita and Omar with `POST /api/v1/auth/admin/create-user`; each changed the initial password and minted an API key with `POST /api/v1/keys` (Rita's `osk_Gg3x0aat…`, Omar's `osk_EsCxNZv-…`). The handshake answered `"serverInfo":{"name":"objectstack","version":"19.0.0"}` and listed 20 tools.
+**The server and the users.** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`, a SQLite file so the plain agent could open the same database. The administrator created Rita and Omar with `POST /api/v1/auth/admin/create-user`; each changed the initial password and minted an API key with `POST /api/v1/keys` (Rita's `osk_Gg3x0aat…`, Omar's `osk_EsCxNZv-…`). The handshake answered `"serverInfo":{"name":"objectstack","version":"19.0.0"}` and `tools/list` listed 20 tools, the same for both keys. We re-ran the handshake, the tool list, a password change and a key mint on the same app afterwards to keep their raw output; they answered the same way.
 
 **The deals.** Each rep created their own three through `create_record`, so the platform set each owner:
 
@@ -203,6 +205,8 @@ update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data
 
 `describe_object` on the same connection lists the rule before any write is tried: `"validations": [{ "name": "discount_cap", "type": "script", "message": "Discounts above 30% need a manager approval", … }]`.
 
+The ontology-based run came first, which is why Globex reads 25% here.
+
 **The plain agent** (an 8-line Node script running one statement through `better-sqlite3` against `deal-desk.sqlite`, the file the server was using; its console tables are shown here as plain rows):
 
 ```text
@@ -225,7 +229,7 @@ sql> SELECT name, discount, updated_at, updated_by FROM deal_desk_deal WHERE nam
   Globex expansion  40  2026-12-18T12:08:58.182Z  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
   Acme platform     25  2026-12-18T12:08:44.763Z  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
 
-# the steelman: the owner filter, given to the agent in its instructions
+# the steelman: the owner filter, written into the query by us
 sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west' AND owner_id = 'rRSNPwAGrNvhGdtGLiV168OublQeI7Ca'
   total 70000 · deals 2
 ```
@@ -254,4 +258,4 @@ Then, through the ontology:
   { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
 ```
 
-**What this run does not show.** No model chose these calls; we wrote them, the same three requests on both paths. The plain agent ran against SQLite, which has no database users; on PostgreSQL a restricted user or row-level security would change its reach, as the fair-case section says. The test used one object and two users; a real company's ontology has many objects, roles and approval steps, which this post does not measure.
+**What this run does not show.** No model chose these calls; we wrote them, the same three requests on both paths. A real model on the plain path could do better than our script (add the owner filter unprompted, since the column is visible) or worse (pick the wrong table): the run shows what each path permits, not what a model would do. The plain agent's single SQLite login is the limit the test section names. The test used one object and two users; a real company's ontology has many objects, roles and approval steps, which this post does not measure.
