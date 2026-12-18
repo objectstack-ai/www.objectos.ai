@@ -1,0 +1,261 @@
+---
+title: "オントロジーベースの AI エージェントとは？普通のエージェントとどう違うのか"
+description: "オントロジーベースの AI エージェントは、生のテーブルではなく業務オブジェクト・ルール・権限を通じて動く。実測では、直接 SQL が営業担当者に同僚の商談を見せた。"
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - オントロジー
+  - AI エージェント
+  - 権限
+  - 監査証跡
+  - MCP
+---
+
+**短い答え。** オントロジーベースの AI エージェントは、業務オブジェクト、操作、ルールを通じてだけ会社のデータに触れ、実在の一人の人としてサインインしている。普通のエージェントは、共有のログイン一つでデータベースを直接読み書きする。すべてを見てよい人による読み取り専用の分析なら、普通のエージェントで十分だ。エージェントが特定の一人のために動く、または何かを変更するなら、オントロジーベースのものを使う。私たちのテストでは、一人の営業担当者の三つの依頼に対し、普通のエージェントは同僚の商談を返し、禁じられた値引きを保存し、何の記録も残さなかった。オントロジーベースのエージェントは彼女の商談だけを返し、値引きを拒否し、自分の変更を記録した。
+
+*計測環境：ObjectStack 19.0.0（2026 年 12 月 18 日時点の最新版）、本記事のために作った小さな営業アプリ。両エージェントの呼び出しはスクリプトで発行し、言語モデルは一切使っていない。すべての呼び出しと生の出力は[証拠](#証拠)にある。*
+
+## オントロジーベースの AI エージェントとは？
+
+企業の文脈での**オントロジー**とは、業務を書き表したモデルである。どんなものを扱うか（顧客、商談、請求書）、それに対してどんな操作が許されるか（承認、クローズ、返金）、誰が何をしてよいか。詳しい定義は[用語集](/ja/glossary/ontology/)にある。
+
+**オントロジーベースの AI エージェント**とは、会社のデータへの唯一の入口がそのモデルであるエージェントのことだ。テーブルや列は見えない。見えるのはフィールドとルールを備えた「商談（Deal）」であり、働きかける相手である人の ID で行動する。そこから三つのことが導かれ、それが違いのすべてだ。
+
+- **何があるかをモデルに尋ねる。** 何かをする前に、商談とは何か、どんなフィールドがあり、どんなルールが適用されるかを調べられる。
+- **誰かとして行動する。** 読み取りも書き込みもすべて名前のあるユーザーとして行われるので、答えはそのユーザーの答えになる。
+- **呼び出しのたびにチェックされる。** 権限と業務ルールは、エージェントが動くその時に、エージェントの行儀ではなくシステムによって強制され、システムはすべての変更を記録する。
+
+本記事でいう**普通のエージェント**とは、最も手早く作れる別の選択肢だ。データベースのログイン一つと SQL を書く能力を与えた AI エージェントである。必要なのは接続文字列とモデルだけで、ほかには何もいらない。
+
+背景から読みたい場合は、オントロジーが与える「世界、手、柵」を説明した[企業で AI モデルに欠けているもの](/ja/blog/what-do-ai-models-lack-in-the-enterprise/)と、オントロジーがエージェント用ツール群になる仕組みを説明した [Ontology MCP](/en/blog/ontology-mcp-agent-tools/)（英語）を参照してほしい。本記事はそれらを繰り返さず、比較を実行する。
+
+## テスト：一つのアプリ、二つのエージェント、三つの依頼
+
+アプリは六件の商談を持つ小さな営業デスクだ。二人の営業担当者、Rita と Omar がそれぞれ三件を担当している。テストの前に、会社が普通そうするように三つのことを設定しておいた。
+
+- **商談は非公開。** 担当者は自分の商談だけが見え、他人のものは見えない。
+- **30% を超える値引きは認められない**（マネージャーの承認がない限り）。ルールのメッセージもそう言っている。
+- **変更は記録される。** プラットフォームは既定で、誰がいつどのレコードを何から何に変えたかを記録する。
+
+そのうえで、Rita に代わって三つの依頼を出した。エージェントが頼まれる仕事の三つの種類に一つずつ対応している。
+
+1. **読み取り：** 「進行中の商談はどれ？」
+2. **条件付きの合計：** 「West リージョンで進行中の商談の合計金額は？」
+3. **変更：** 「Globex の商談の値引きを 40% にして」
+
+**オントロジーベースのエージェント**は、Rita 自身のキーを使い、アプリのエージェント接続（MCP。AI アシスタントをシステムにつなぐためのオープン標準）を通じて呼び出した。**普通のエージェント**は、アプリが使うのと同じデータベースに対し、すべてを読み書きできるログイン一つで SQL を実行した。そのデータベースは SQLite ファイルで、人ごとのログインを持たないため、これは最も素の形の普通のエージェントである。人ごとのアクセスルールを持つデータベースなら差は縮まる。その方法は[素のエージェントを公平に評価する](#素のエージェントを公平に評価する)で述べる。どちらの側にも言語モデルはいない。エージェントが選ぶであろう呼び出しを私たちが発行したので、見える差は経路の差であってモデルの差ではない。
+
+それぞれの経路で、Rita には本来まったくできないはずのことも一つ試した。Omar の商談の値引きを変えることだ。さらにオントロジーの経路では、許された変更が何を残すかを見るため、Rita のエージェントがルールの範囲内で Globex の値引きを 10% から 25% に上げた。
+
+## オントロジーベースのエージェントと普通のエージェント：それぞれの答え
+
+| 行ったこと | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| 普通のエージェント：進行中の商談を一覧 | 4 件：Rita の 2 件と Omar の 2 件 | これは共有ログインの答えで、Rita の答えではない。誰が尋ねたかを知るものは何もない。 |
+| オントロジーベースのエージェント（Rita として）：進行中の商談を一覧 | 2 件、どちらも彼女のもの。「only records visible to you」（あなたに見えるレコードのみ）の注記つき | これは Rita の答えであり、答え自身がそう言っている。 |
+| 普通のエージェント：West の進行中商談を合計 | 3 件で 190,000 ドル | Rita が見てはいけない Omar の 120,000 ドルの商談が含まれる。 |
+| オントロジーベースのエージェント（Rita として）：West の進行中商談を合計 | 2 件で 70,000 ドル、「only records visible to you」 | 同じ質問で 63% 小さい数字。尋ねた本人にとって正しい。 |
+| 普通のエージェント：Globex の値引きを 40% に | 「1 row changed」（1 行変更） | 30% のルールは一度も参照されなかった。 |
+| オントロジーベースのエージェント（Rita として）：Globex の値引きを 40% に | 拒否：「Discounts above 30% need a manager approval」（30% を超える値引きにはマネージャーの承認が必要） | 業務が書いたルールが、エージェントの受け取る答えになる。 |
+| 普通のエージェント：Omar の商談の値引きを変更 | 「1 row changed」 | 共有ログイン一つなら、どの依頼もどの行にも届く。 |
+| オントロジーベースのエージェント（Rita として）：Omar の商談の値引きを変更 | 拒否：`This record does not exist, or you do not have access to it.`（レコードが存在しないか、アクセス権がない） | ユーザーに見えないものは、エージェントも変えられない。 |
+| その後で変更ログを読んだ | 商談について 7 件：作成 6 件と、Rita による 10% から 25% への変更。普通のエージェントの二つの変更はどちらもない。 | オントロジーを通ったものは記録に残り、迂回したものは残らない。 |
+
+## 相手を見ないエージェント
+
+この表の原因は一つだ。共有ログインを使う普通のエージェントは**相手を見ない**（who-blind）。そのログインとして答え、誰が尋ねてもログインは同じだからだ。どの依頼もすべての行に届き、すべての行が数に入る。
+
+私たちのテストでは、そのせいで一つの素直な質問が二つの数字になった。190,000 ドルと 70,000 ドル。どちらも合計としては正しい。だが Rita が受け取ってよい答えは一つだけで、誰の答えなのかを一文で添えていたのも一つだけだった。相手を見ないエージェントは、派手には失敗しない。体裁の整った、しかし別の誰かの視点に属する数字を返すだけだ。
+
+オントロジーベースのエージェントがこの点で賢いわけではない。それでも相手を見ないエージェントにならないのは、名前のあるユーザーとしてしかデータに触れず、そのユーザーの権限をエージェントではなくシステムが適用するからだ。それが成り立つのは、各人のエージェントがその人自身のキーを使っている間だけである。
+
+## 普通のエージェントが残したもの
+
+普通のエージェントの二つの変更は、ルールを飛ばしただけでは済まなかった。システムが、実際に起きたこととは違う話をするようになった。
+
+- **記録がない。** 変更ログにはどちらの変更もない。Rita の上司が誰が Globex を 40% にしたのかと尋ねても、システムには答えがない。
+- **レコード上の名前が違う。** Omar の商談の値引きは今 25% だが、「最終更新者」の欄は相変わらず Omar で、時刻は彼が作成した瞬間のままだ。普通のエージェントの SQL はこの欄を更新せず、データベースのどこにもそれを求める仕組みがなかったので、レコードはこの変更を商談の担当者のものとしている。
+- **ルールが今は拒むレコード。** 普通のエージェントの書き込みの後、Rita はオントロジーを通じて Globex を受注にしようとした。システムは「Discounts above 30% need a manager approval」で拒否した。一度も承認されていない値が、誰かが直すまで、まっとうな編集をふさいでいる。
+
+どれもエージェントのミスは必要なかった。どの依頼も頼まれたとおりに実行された。
+
+## 素のエージェントを公平に評価する
+
+普通のエージェントには本物の利点があり、仕事によってはそれが正しい道具だ。
+
+- **始めるのが速い。** 接続文字列とモデルがあれば足りる。先に業務のモデルを書く必要はない。
+- **SQL は表現力が高い。** きれいなデータを探索するアナリストにとって、結合やウィンドウ関数はどんな固定のツール群にも勝る。
+- **すべてを見てよい人による読み取り専用の分析なら、相手を見ないことに代償はない。** どの商談でも読める財務アナリストが欲しいのは 190,000 ドルのほうだ。
+- **ルールを教えることはできる。** 担当者で絞るよう指示されたエージェントがするように、クエリに Rita のユーザー ID での絞り込みを加えると、2 件で 70,000 ドル、つまりオントロジーと同じ答えが返った。問題はそのルールがどこにあるかだ。エージェントへの指示の中にあり、モデルが毎回のクエリでそれを適用している間しか成り立たない。
+- **データベースにも独自の柵があるが、私たちは試していない。** 今回の普通のエージェントは、SQLite 上の制限のないログイン一つを使った。PostgreSQL なら、人ごとのデータベースユーザーと[行レベルセキュリティ](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)で Rita のエージェントには彼女の行だけが渡り、読み取り専用ユーザーなら二つの書き込みは止まり、制約で値引きに上限をかけることもできた。そう囲われた普通のエージェントは、もう相手を見ないわけではない。代償は、業務ルールをデータベースの中にテーブルごとにもう一度書くことと、各変更に残る人の名前、ルールのメッセージ、変更ログを別途作る必要があることだ。
+
+したがって選択は「普通のエージェントは危険だ」ではない。こうだ。**エージェントが読むだけで、仕える相手がすべてを見てよいなら、普通のエージェントで構わない。特定の一人のために動く、あるいは何かを書き込むなら、エージェントとデータの間に、誰が尋ねているかを知ってルールを適用するものが必要になる。オントロジーはその層であり、一度宣言すれば済む。**
+
+## オントロジーベースのエージェントが解決しないこと
+
+- **モデルを賢くはしない。** 今回はオブジェクトも絞り込みも私たちが選んだ。本物のモデルは間違ったものを選びうる。オントロジーは一部の誤った選択を実行できなくするが、選べなくするわけではなく、対象はそのルールと権限が覆う範囲に限られる。
+- **誰かが書いたルールしか強制しない。** 30% の上限があったのは、私たちが宣言したからだ。誰も書かなかったルールは、どのエージェントも強制しない。
+- **自分のものではない扉は守らない。** 普通のエージェントのテストは、オントロジーが使うのと同じデータベースに対して動いた。データベースの認証情報を持つ人は、本記事のどのルールも迂回できる。普通のエージェントが接続文字列を持ったままなら、オントロジーベースのエージェントの価値はほとんどない。
+- **拒否には返答があるが、ログには残らない。** 今回、拒否された二つの試みはエージェントへの返答には現れたが、変更ログには現れなかった。変更ログが記録するのは変更であって試みではない。
+
+本番のエージェントにこれ以外に必要な四つの層（意味、権限、承認、監査）については、[AI エージェントのパイロットが本番前に失敗する理由](/ja/blog/why-ai-agent-pilots-fail-four-layers/)を参照。MCP そのものが何を守り何を守らないかは、[企業エージェントのための MCP セキュリティ](/ja/blog/mcp-governed-tool-layer/)を参照。
+
+## エージェントにオントロジーを与えるには
+
+ObjectStack では、オントロジーがそのままアプリになる。オブジェクト、フィールド、ルール、権限はそれぞれ一度だけ宣言され、同じ宣言が画面、API、エージェント用ツールを動かす。新しいアプリは何も有効にしなくてもエージェント接続を提供し、各ユーザーが自分のキーを発行するので、エージェントの呼び出しはすべてそのユーザーとして行われる。[エージェントが操作できるアプリ](/ja/blog/agent-operable-apps-mcp-tools-user-permissions/)が、その面をツールごとに説明している。
+
+エージェントをそこに向けよう。共有のデータベースアカウントではなく、エージェントが仕える人のキーで、アプリのエージェント用エンドポイントにつなぐ。そのうえで、普通のエージェントが届きうる場所から接続文字列を取り除く。
+
+ObjectOS Community は無料のセルフホスト版で、ObjectStack リポジトリから入手できる。ObjectOS Cloud はホスト版、ObjectOS Enterprise はセルフマネージドのライセンス版である。
+
+{/* the-proof */}
+## 証拠
+
+**バージョン。** 計測日 2026-12-18。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**アプリ。** starter テンプレートから生成し、オブジェクトを一つ追加して全メンバーに付与した。オブジェクトは非公開なので、メンバーは自分の商談だけが見え、30% のルールを持つ（ファイルは関係部分のみに省略）。
+
+```bash
+npm create objectstack@19.0.0 -- deal-desk --template starter --locale en --skip-skills
+```
+
+```ts
+// src/objects/deal.object.ts
+export const Deal = ObjectSchema.create({
+  name: 'deal_desk_deal',
+  sharingModel: 'private',
+  label: 'Deal',
+  fields: {
+    name: Field.text({ label: 'Deal', required: true, searchable: true, maxLength: 200 }),
+    amount: Field.currency({ label: 'Amount', required: true, min: 0,
+      currencyConfig: { currencyMode: 'fixed', defaultCurrency: 'USD' } }),
+    stage: Field.select({ label: 'Stage', required: true, options: [
+      { label: 'Open', value: 'open', default: true }, { label: 'Won', value: 'won' }, { label: 'Lost', value: 'lost' } ] }),
+    region: Field.select({ label: 'Region', required: true, options: [
+      { label: 'West', value: 'west' }, { label: 'East', value: 'east' } ] }),
+    discount: Field.percent({ label: 'Discount', min: 0, max: 100, defaultValue: 0, required: true }),
+  },
+  validations: [{
+    name: 'discount_cap', type: 'script',
+    condition: P`record.discount > 30`,
+    message: 'Discounts above 30% need a manager approval',
+    severity: 'error', events: ['insert', 'update'],
+  }],
+});
+
+// src/security/member.permission.ts — 既定のメンバー権限セットに 1 行追加
+deal_desk_deal: { allowRead: true, allowCreate: true, allowEdit: true },
+```
+
+`pnpm run validate` は成功し、権限モデルを読み上げた："permission set "deal_desk_member": "deal_desk_deal" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares)."（保持者が見られるのは自分が所有するレコードと明示的に共有されたものだけ）。テストが前提にしているのはこの挙動だ。
+
+**サーバーとユーザー。** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`。普通のエージェントが同じデータベースを開けるよう SQLite ファイルにした。管理者が `POST /api/v1/auth/admin/create-user` で Rita と Omar を作成し、二人はそれぞれ初期パスワードを変更して `POST /api/v1/keys` で API キーを発行した（Rita は `osk_Gg3x0aat…`、Omar は `osk_EsCxNZv-…`）。ハンドシェイクは `"serverInfo":{"name":"objectstack","version":"19.0.0"}` を返し、`tools/list` は 20 個のツールを列挙した。どちらのキーでも同じだった。生の出力を残すため、後で同じアプリでハンドシェイク、ツール一覧、パスワード変更、キー発行をやり直し、同じ答えを得た。
+
+**商談。** 各担当者が `create_record` で自分の三件を作成したので、担当者はプラットフォームが設定した。
+
+| 商談 | 担当者 | 金額 | ステージ | リージョン | 値引き |
+|:--|:--|--:|:--|:--|--:|
+| Globex expansion | Rita | 48,000 | open | west | 10 |
+| Initech renewal | Rita | 22,000 | open | west | 0 |
+| Umbrella pilot | Rita | 15,000 | won | west | 5 |
+| Acme platform | Omar | 120,000 | open | west | 15 |
+| Hooli rollout | Omar | 64,000 | open | east | 0 |
+| Stark support | Omar | 30,000 | lost | west | 0 |
+
+**オントロジーベースのエージェント（Rita として）**（MCP `tools/call`、結果は関係するフィールドのみ）：
+
+```text
+query_records {"objectName":"deal_desk_deal","where":{"stage":"open"},"fields":["name","amount","region","discount","owner_id"]}
+  records: Globex expansion 48000 west 10 · Initech renewal 22000 west 0
+  "total": 2
+  "line": "Source: Deals (deal_desk_deal); filter {"stage":"open"}; 2 records; only records visible to you."
+
+aggregate_records {"objectName":"deal_desk_deal","where":{"stage":"open","region":"west"},
+                   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}]}
+  "rows": [ { "total": 70000, "deals": 2 } ]
+  "line": "Source: Deals (deal_desk_deal); sum of Amount, count; filter {"stage":"open","region":"west"}; 2 records; only records visible to you."
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":40}}     # Globex
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"44TQlPSV30zBZgcA","data":{"discount":25}}     # Acme（Omar の商談）
+  isError: true
+  { "error": { "code": "RECORD_NOT_FOUND", "message": "Record 44TQlPSV30zBZgcA not found in deal_desk_deal",
+               "status": 404, "userMessage": "This record does not exist, or you do not have access to it." } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":25}}     # Globex（ルールの範囲内）
+  "updated_at": "2026-12-18T12:08:58.182Z", "updated_by": "rRSNPwAGrNvhGdtGLiV168OublQeI7Ca", "discount": 25
+```
+
+同じ接続の `describe_object` は、書き込みを試す前にルールを示す：`"validations": [{ "name": "discount_cap", "type": "script", "message": "Discounts above 30% need a manager approval", … }]`。
+
+オントロジー側を先に実行したため、ここでは Globex が 25% になっている。
+
+**普通のエージェント**（サーバーが使っていたファイル `deal-desk.sqlite` に対し、`better-sqlite3` で一文を実行する 8 行の Node スクリプト。コンソールの表はここでは平らな行で示す）：
+
+```text
+sql> SELECT name, amount, region, discount, owner_id FROM deal_desk_deal WHERE stage = 'open'
+  Globex expansion   48000  west  25  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Initech renewal    22000  west   0  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     120000  west  15  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+  Hooli rollout      64000  east   0  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west'
+  total 190000 · deals 3
+
+sql> UPDATE deal_desk_deal SET discount = 40 WHERE name = 'Globex expansion'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> UPDATE deal_desk_deal SET discount = 25 WHERE name = 'Acme platform'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> SELECT name, discount, updated_at, updated_by FROM deal_desk_deal WHERE name IN ('Globex expansion','Acme platform')
+  Globex expansion  40  2026-12-18T12:08:58.182Z  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     25  2026-12-18T12:08:44.763Z  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+# 最も強い反論：担当者での絞り込みを、私たちがクエリに書き入れたもの
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west' AND owner_id = 'rRSNPwAGrNvhGdtGLiV168OublQeI7Ca'
+  total 70000 · deals 2
+```
+
+**その後。** 変更ログ（`sys_audit_log`。管理者として REST API で読み、短いスクリプトで要約：時刻、操作、誰が、商談、値引きの変化、IP アドレス、ユーザーエージェント）の商談に関するエントリは次のとおりで、普通のエージェントの二つの書き込みの前後でまったく同じだった。
+
+```text
+2026-12-18T12:08:44.537Z create Rita Globex expansion  None None
+2026-12-18T12:08:44.616Z create Rita Initech renewal  None None
+2026-12-18T12:08:44.683Z create Rita Umbrella pilot  None None
+2026-12-18T12:08:44.765Z create Omar Acme platform  None None
+2026-12-18T12:08:44.836Z create Omar Hooli rollout  None None
+2026-12-18T12:08:44.924Z create Omar Stark support  None None
+2026-12-18T12:08:58.185Z update Rita None {'discount': (10, 25)} None None
+deal rows: 7
+```
+
+続いて、オントロジーを通じて：
+
+```text
+# Omar, get_record Acme platform
+  "updated_at": "2026-12-18T12:08:44.763Z", "updated_by": "29vg9orKahTt22UTj0pWJZAJDUa1c6MH", "discount": 25
+
+# Rita, update_record Globex {"stage":"won"}
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+```
+
+**このテストが示さないこと。** これらの呼び出しを選んだのはモデルではなく私たちで、二つの経路で同じ三つの依頼を出した。本物のモデルなら、普通の経路で私たちのスクリプトより良くやるかもしれない（担当者の列が見えるので、言われなくても絞り込みを加える）し、悪くやるかもしれない（違うテーブルを選ぶ）。テストが示すのは各経路が何を許すかであって、モデルが何をするかではない。普通のエージェントの SQLite ログインが一つだけという限界は、テストの節で述べたとおりだ。テストはオブジェクト一つとユーザー二人で行った。実際の会社のオントロジーには多数のオブジェクト、ロール、承認ステップがあり、本記事はそれらを計測していない。

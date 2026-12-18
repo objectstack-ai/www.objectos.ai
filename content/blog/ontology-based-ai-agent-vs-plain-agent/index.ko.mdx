@@ -1,0 +1,261 @@
+---
+title: "온톨로지 기반 AI 에이전트란? 일반 에이전트와 무엇이 다른가"
+description: "온톨로지 기반 AI 에이전트는 원시 테이블이 아니라 업무 객체, 규칙, 권한을 통해 일한다. 실측에서 직접 SQL은 영업 담당자에게 동료의 딜을 보여 주었다."
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - 온톨로지
+  - AI 에이전트
+  - 권한
+  - 감사 추적
+  - MCP
+---
+
+**짧은 답.** 온톨로지 기반 AI 에이전트는 업무 객체, 동작, 규칙을 통해서만 회사 데이터에 접근하며, 실제 한 사람으로 로그인해 있다. 일반 에이전트는 공유 로그인 하나로 데이터베이스를 직접 읽고 쓴다. 모든 것을 볼 수 있는 사람이 하는 읽기 전용 분석이라면 일반 에이전트로 충분하다. 에이전트가 특정한 한 사람을 위해 일하거나 무엇이든 바꾼다면 온톨로지 기반 에이전트를 써야 한다. 우리 테스트에서 영업 담당자 한 명의 요청 세 가지에 대해, 일반 에이전트는 동료의 딜을 돌려주고 금지된 할인을 저장했으며 아무 기록도 남기지 않았다. 온톨로지 기반 에이전트는 그녀의 딜만 돌려주고 할인을 거부했으며 자신의 변경을 기록했다.
+
+*측정 환경: ObjectStack 19.0.0(2026년 12월 18일 기준 최신 버전), 이 글을 위해 만든 작은 영업 앱. 두 에이전트의 호출은 스크립트로 보냈고 언어 모델은 전혀 쓰지 않았다. 모든 호출과 원시 출력은 [증거](#증거)에 있다.*
+
+## 온톨로지 기반 AI 에이전트란?
+
+기업 맥락에서 **온톨로지**는 업무를 글로 적은 모델이다. 어떤 것을 다루는지(고객, 딜, 청구서), 그것에 어떤 작업이 허용되는지(승인, 종료, 환불), 누가 무엇을 해도 되는지. 자세한 정의는 [용어집](/ko/glossary/ontology/)에 있다.
+
+**온톨로지 기반 AI 에이전트**는 회사 데이터로 들어가는 유일한 입구가 그 모델인 에이전트다. 테이블과 열은 보이지 않는다. 필드와 규칙을 갖춘 "딜(Deal)"이 보이고, 자신이 일해 주는 사람의 신원으로 행동한다. 여기서 세 가지가 따라오며, 그것이 차이의 전부다.
+
+- **무엇이 있는지 모델에 묻는다.** 무언가를 하기 전에 딜이 무엇인지, 어떤 필드가 있는지, 어떤 규칙이 적용되는지 찾아볼 수 있다.
+- **누군가로서 행동한다.** 모든 읽기와 쓰기가 이름 있는 사용자로 이루어지므로, 답은 그 사용자의 답이 된다.
+- **호출할 때마다 검사받는다.** 권한과 업무 규칙은 에이전트가 행동하는 순간, 에이전트의 선의가 아니라 시스템이 강제하며, 시스템은 모든 변경을 기록한다.
+
+이 글에서 말하는 **일반 에이전트**는 가장 빨리 만들 수 있는 대안이다. 데이터베이스 로그인 하나와 SQL을 쓰는 능력을 받은 AI 에이전트다. 연결 문자열과 모델만 있으면 되고 그 밖에는 아무것도 필요 없다.
+
+배경부터 보고 싶다면, 온톨로지가 제공하는 "세계, 손, 울타리"를 설명한 [기업에서 AI 모델에게 부족한 것](/ko/blog/what-do-ai-models-lack-in-the-enterprise/)과 온톨로지가 에이전트 도구 묶음이 되는 방식을 설명한 [Ontology MCP](/en/blog/ontology-mcp-agent-tools/)(영어)를 보라. 이 글은 그 내용을 반복하지 않고 비교를 실행한다.
+
+## 테스트: 앱 하나, 에이전트 둘, 요청 셋
+
+앱은 딜 여섯 건을 가진 작은 영업 데스크다. 영업 담당자 Rita와 Omar가 각각 세 건을 맡는다. 테스트 전에, 회사라면 갖추고 있을 세 가지를 설정해 두었다.
+
+- **딜은 비공개다.** 담당자는 자기 딜만 보고 다른 사람의 딜은 보지 못한다.
+- **30%를 넘는 할인은 허용되지 않는다**(매니저 승인이 없는 한). 규칙의 메시지도 그렇게 말한다.
+- **변경은 기록된다.** 플랫폼은 기본으로 누가 언제 어떤 레코드를 무엇에서 무엇으로 바꿨는지 기록한다.
+
+그다음 Rita를 대신해 세 가지 요청을 했다. 에이전트가 받는 일의 세 종류에 하나씩 해당한다.
+
+1. **읽기:** "진행 중인 딜은 어느 것인가?"
+2. **조건부 합계:** "West 지역에서 진행 중인 딜의 총액은 얼마인가?"
+3. **변경:** "Globex 딜의 할인을 40%로 바꿔 줘."
+
+**온톨로지 기반 에이전트**는 Rita 자신의 키로 앱의 에이전트 연결(MCP, AI 어시스턴트를 시스템에 연결하기 위한 개방형 표준)을 통해 호출했다. **일반 에이전트**는 앱이 쓰는 것과 같은 데이터베이스에 대해, 모든 것을 읽고 쓸 수 있는 로그인 하나로 SQL을 실행했다. 그 데이터베이스는 SQLite 파일로, 사람별 로그인이 없으므로 이것은 가장 맨 모습의 일반 에이전트다. 사람별 접근 규칙이 있는 데이터베이스라면 차이는 줄어든다. 방법은 [일반 에이전트를 공정하게 보면](#일반-에이전트를-공정하게-보면)에서 설명한다. 어느 쪽에도 언어 모델은 없었다. 에이전트가 고를 호출을 우리가 보냈으므로, 보이는 차이는 경로의 차이이지 모델의 차이가 아니다.
+
+각 경로에서 Rita가 아예 할 수 없어야 하는 일도 하나씩 시도했다. Omar의 딜 하나의 할인을 바꾸는 것이다. 또 온톨로지 경로에서는 허용된 변경이 무엇을 남기는지 보려고, Rita의 에이전트가 규칙 범위 안에서 Globex의 할인을 10%에서 25%로 올렸다.
+
+## 온톨로지 기반 에이전트 대 일반 에이전트: 각자의 답
+
+| 우리가 한 일 | 시스템의 답 | 당신에게 의미하는 것 |
+|:--|:--|:--|
+| 일반 에이전트: 진행 중인 딜 목록 | 4건: Rita의 2건과 Omar의 2건 | 이것은 공유 로그인의 답이지 Rita의 답이 아니다. 누가 물었는지 아는 것은 그 안에 없다. |
+| 온톨로지 기반 에이전트(Rita로서): 진행 중인 딜 목록 | 2건, 모두 그녀의 것, "only records visible to you"(당신에게 보이는 레코드만) 표시 | 이것은 Rita의 답이며, 답 스스로 그렇게 말한다. |
+| 일반 에이전트: West 진행 중 딜 합계 | 3건, 190,000달러 | Rita가 볼 수 없는 Omar의 120,000달러 딜이 포함된다. |
+| 온톨로지 기반 에이전트(Rita로서): West 진행 중 딜 합계 | 2건, 70,000달러, "only records visible to you" | 같은 질문에 63% 작은 숫자, 묻는 사람에게는 맞는 숫자. |
+| 일반 에이전트: Globex 할인을 40%로 | "1 row changed"(1행 변경) | 30% 규칙은 한 번도 참조되지 않았다. |
+| 온톨로지 기반 에이전트(Rita로서): Globex 할인을 40%로 | 거부: "Discounts above 30% need a manager approval"(30%를 넘는 할인에는 매니저 승인이 필요) | 업무가 적어 둔 규칙이 곧 에이전트가 받는 답이다. |
+| 일반 에이전트: Omar 딜의 할인 변경 | "1 row changed" | 공유 로그인 하나라면 어떤 요청도 어떤 행에나 닿는다. |
+| 온톨로지 기반 에이전트(Rita로서): Omar 딜의 할인 변경 | 거부: `This record does not exist, or you do not have access to it.`(레코드가 없거나 접근 권한이 없음) | 사용자가 볼 수 없는 것은 에이전트도 바꿀 수 없다. |
+| 이후 변경 로그를 읽음 | 딜 관련 7건: 생성 6건과 Rita의 10%에서 25%로의 변경. 일반 에이전트의 두 변경은 어느 것도 없다. | 온톨로지를 거친 것은 기록에 남고, 우회한 것은 남지 않는다. |
+
+## 사람을 못 보는 에이전트
+
+이 표의 원인은 하나다. 공유 로그인을 쓰는 일반 에이전트는 **사람을 못 본다**(who-blind). 그 로그인으로서 답하고, 누가 묻든 로그인은 같기 때문이다. 모든 요청이 모든 행에 닿고, 모든 행이 셈에 들어간다.
+
+우리 테스트에서는 그 때문에 하나의 정직한 질문이 두 개의 숫자가 되었다. 190,000달러와 70,000달러. 둘 다 합계로는 맞다. 하지만 Rita가 받을 자격이 있는 답은 하나뿐이고, 누구의 답인지 한 문장으로 밝힌 것도 하나뿐이었다. 사람을 못 보는 에이전트는 요란하게 실패하지 않는다. 형식은 멀쩡하지만 다른 누군가의 시야에 속한 숫자를 돌려줄 뿐이다.
+
+온톨로지 기반 에이전트가 이 점에서 더 똑똑한 것은 아니다. 그래도 사람을 못 보는 에이전트가 되지 않는 것은, 이름 있는 사용자로서만 데이터를 만지고 그 사용자의 권한을 에이전트가 아니라 시스템이 적용하기 때문이다. 이는 각 사람의 에이전트가 그 사람 자신의 키를 쓰는 동안에만 성립한다.
+
+## 일반 에이전트가 남긴 것
+
+일반 에이전트의 두 변경은 규칙 하나를 건너뛴 것으로 끝나지 않았다. 시스템이 실제로 일어난 일과 다른 이야기를 하게 만들었다.
+
+- **기록이 없다.** 변경 로그에는 두 변경 모두 없다. Rita의 상사가 누가 Globex를 40%로 바꿨는지 물으면 시스템은 답하지 못한다.
+- **레코드의 이름이 틀렸다.** Omar의 딜은 이제 25% 할인을 달고 있지만, "마지막 수정자" 줄은 여전히 Omar이고 시각은 그가 만든 순간 그대로다. 일반 에이전트의 SQL은 이 줄을 갱신하지 않았고 데이터베이스의 어떤 것도 그것을 요구하지 않았으므로, 레코드는 이 변경을 딜 담당자의 것으로 돌린다.
+- **이제 규칙이 거부하는 레코드.** 일반 에이전트가 쓴 뒤, Rita는 온톨로지를 통해 Globex를 수주로 표시하려 했다. 시스템은 "Discounts above 30% need a manager approval"로 거부했다. 한 번도 승인되지 않은 값이, 누군가 고칠 때까지 정당한 수정을 막고 있다.
+
+이 중 어느 것도 에이전트의 실수가 필요하지 않았다. 모든 요청은 요청받은 그대로 실행되었다.
+
+## 일반 에이전트를 공정하게 보면
+
+일반 에이전트에는 진짜 장점이 있고, 어떤 일에는 그것이 맞는 도구다.
+
+- **시작이 빠르다.** 연결 문자열과 모델이면 충분하다. 업무 모델을 먼저 쓸 필요가 없다.
+- **SQL은 표현력이 높다.** 깨끗한 데이터를 탐색하는 분석가에게는 조인과 윈도 함수가 어떤 고정된 도구 묶음보다 낫다.
+- **모든 것을 볼 수 있는 사람의 읽기 전용 분석이라면, 사람을 못 보는 것에 대가가 없다.** 모든 딜을 읽을 수 있는 재무 분석가가 원하는 것은 190,000달러다.
+- **규칙을 알려 줄 수는 있다.** 담당자로 거르라는 지시를 받은 에이전트처럼 쿼리에 Rita의 사용자 ID 필터를 넣자, 2건에 70,000달러, 즉 온톨로지와 같은 답이 나왔다. 문제는 그 규칙이 어디에 사느냐다. 에이전트의 지시 안에 있고, 모델이 매 쿼리마다 그것을 적용하는 동안에만 성립한다.
+- **데이터베이스에도 자체 울타리가 있지만, 우리는 테스트하지 않았다.** 이번 일반 에이전트는 SQLite에서 제한 없는 로그인 하나를 썼다. PostgreSQL이라면 사람마다 데이터베이스 사용자를 두고 [행 수준 보안](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)을 걸어 Rita의 에이전트에 그녀의 행만 주었을 것이고, 읽기 전용 사용자는 두 쓰기를 막았을 것이며, 제약 조건으로 할인에 상한을 둘 수도 있다. 그렇게 울타리를 친 일반 에이전트는 더 이상 사람을 못 보지 않는다. 대가는 업무 규칙을 데이터베이스 안에 테이블마다 한 번 더 쓰는 것, 그리고 각 변경에 남는 사람 이름, 규칙의 메시지, 변경 로그를 따로 만들어야 한다는 것이다.
+
+그러므로 선택은 "일반 에이전트는 위험하다"가 아니다. 이것이다. **에이전트가 읽기만 하고 그것이 돕는 사람이 모든 것을 볼 수 있다면 일반 에이전트로 괜찮다. 특정한 한 사람을 위해 일하거나 무엇이든 쓴다면, 에이전트와 데이터 사이에 누가 묻는지 알고 규칙을 적용하는 무언가가 있어야 한다. 온톨로지가 바로 그 층이며, 한 번만 선언하면 된다.**
+
+## 온톨로지 기반 에이전트가 해결하지 못하는 것
+
+- **모델을 더 똑똑하게 만들지는 않는다.** 이번에는 객체와 필터를 우리가 골랐다. 실제 모델은 여전히 틀린 것을 고를 수 있다. 온톨로지는 일부 잘못된 선택을 실행할 수 없게 할 뿐 고를 수 없게 하지는 않으며, 그 범위도 규칙과 권한이 덮는 부분에 한정된다.
+- **누군가 적어 둔 규칙만 강제한다.** 30% 상한이 있었던 것은 우리가 선언했기 때문이다. 아무도 적지 않은 규칙은 어떤 에이전트도 강제하지 않는다.
+- **자기 것이 아닌 문은 지키지 않는다.** 일반 에이전트의 테스트는 온톨로지가 쓰는 것과 같은 데이터베이스를 대상으로 돌았다. 데이터베이스 자격 증명을 가진 사람은 이 글의 모든 규칙을 우회한다. 일반 에이전트가 아직 연결 문자열을 갖고 있다면 온톨로지 기반 에이전트의 가치는 거의 없다.
+- **거부에는 응답하지만 로그에 남기지는 않는다.** 이번 테스트에서 거부된 두 시도는 에이전트가 받은 응답에는 나타났지만 변경 로그에는 나타나지 않았다. 변경 로그가 기록하는 것은 변경이지 시도가 아니다.
+
+운영 환경의 에이전트에 이것 말고 필요한 네 층(의미, 권한, 승인, 감사)은 [AI 에이전트 파일럿이 운영 전에 실패하는 이유](/ko/blog/why-ai-agent-pilots-fail-four-layers/)를 보라. MCP 자체가 무엇을 지키고 무엇을 지키지 않는지는 [기업 에이전트를 위한 MCP 보안](/ko/blog/mcp-governed-tool-layer/)을 보라.
+
+## 에이전트에 온톨로지를 주는 방법
+
+ObjectStack에서는 온톨로지가 곧 앱이다. 객체, 필드, 규칙, 권한은 각각 한 번만 선언되고, 같은 선언이 화면, API, 에이전트 도구를 움직인다. 새 앱은 아무것도 켜지 않아도 에이전트 연결을 제공하고, 사용자마다 자기 키를 발급하므로 에이전트의 모든 호출은 그 사용자로서 이루어진다. [에이전트가 다룰 수 있는 앱](/ko/blog/agent-operable-apps-mcp-tools-user-permissions/)이 그 면을 도구별로 설명한다.
+
+에이전트를 그쪽으로 향하게 하라. 공유 데이터베이스 계정이 아니라 에이전트가 일해 주는 사람의 키로 앱의 에이전트 엔드포인트에 연결한다. 그런 다음 일반 에이전트가 닿을 수 있는 모든 곳에서 연결 문자열을 치운다.
+
+ObjectOS Community는 무료 자체 호스팅 버전으로 ObjectStack 저장소에서 받을 수 있다. ObjectOS Cloud는 호스팅 버전, ObjectOS Enterprise는 자체 관리형 라이선스 버전이다.
+
+{/* the-proof */}
+## 증거
+
+**버전.** 측정일 2026-12-18.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**앱.** starter 템플릿으로 생성한 뒤 객체 하나를 추가해 모든 구성원에게 부여했다. 객체는 비공개이므로 구성원은 자기 딜만 보며, 30% 규칙을 가진다(파일은 관련 부분만 남김):
+
+```bash
+npm create objectstack@19.0.0 -- deal-desk --template starter --locale en --skip-skills
+```
+
+```ts
+// src/objects/deal.object.ts
+export const Deal = ObjectSchema.create({
+  name: 'deal_desk_deal',
+  sharingModel: 'private',
+  label: 'Deal',
+  fields: {
+    name: Field.text({ label: 'Deal', required: true, searchable: true, maxLength: 200 }),
+    amount: Field.currency({ label: 'Amount', required: true, min: 0,
+      currencyConfig: { currencyMode: 'fixed', defaultCurrency: 'USD' } }),
+    stage: Field.select({ label: 'Stage', required: true, options: [
+      { label: 'Open', value: 'open', default: true }, { label: 'Won', value: 'won' }, { label: 'Lost', value: 'lost' } ] }),
+    region: Field.select({ label: 'Region', required: true, options: [
+      { label: 'West', value: 'west' }, { label: 'East', value: 'east' } ] }),
+    discount: Field.percent({ label: 'Discount', min: 0, max: 100, defaultValue: 0, required: true }),
+  },
+  validations: [{
+    name: 'discount_cap', type: 'script',
+    condition: P`record.discount > 30`,
+    message: 'Discounts above 30% need a manager approval',
+    severity: 'error', events: ['insert', 'update'],
+  }],
+});
+
+// src/security/member.permission.ts — 기본 구성원 권한 세트에 한 줄 추가
+deal_desk_deal: { allowRead: true, allowCreate: true, allowEdit: true },
+```
+
+`pnpm run validate`는 통과했고 권한 모델을 다시 읽어 주었다: "permission set "deal_desk_member": "deal_desk_deal" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares)."(보유자는 자기가 소유한 레코드와 명시적으로 공유된 것만 본다). 테스트가 기대는 것이 바로 이 동작이다.
+
+**서버와 사용자.** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`. 일반 에이전트가 같은 데이터베이스를 열 수 있도록 SQLite 파일로 했다. 관리자가 `POST /api/v1/auth/admin/create-user`로 Rita와 Omar를 만들었고, 두 사람은 각각 초기 비밀번호를 바꾼 뒤 `POST /api/v1/keys`로 API 키를 발급했다(Rita는 `osk_Gg3x0aat…`, Omar는 `osk_EsCxNZv-…`). 핸드셰이크는 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`을 돌려주었고 `tools/list`는 도구 20개를 나열했으며, 두 키 모두 같았다. 원시 출력을 남기기 위해 나중에 같은 앱에서 핸드셰이크, 도구 목록, 비밀번호 변경, 키 발급을 다시 실행했고 같은 답을 얻었다.
+
+**딜.** 각 담당자가 `create_record`로 자기 딜 세 건을 만들었으므로 담당자는 플랫폼이 설정했다:
+
+| 딜 | 담당자 | 금액 | 단계 | 지역 | 할인 |
+|:--|:--|--:|:--|:--|--:|
+| Globex expansion | Rita | 48,000 | open | west | 10 |
+| Initech renewal | Rita | 22,000 | open | west | 0 |
+| Umbrella pilot | Rita | 15,000 | won | west | 5 |
+| Acme platform | Omar | 120,000 | open | west | 15 |
+| Hooli rollout | Omar | 64,000 | open | east | 0 |
+| Stark support | Omar | 30,000 | lost | west | 0 |
+
+**온톨로지 기반 에이전트, Rita로서**(MCP `tools/call`, 결과는 관련 필드만):
+
+```text
+query_records {"objectName":"deal_desk_deal","where":{"stage":"open"},"fields":["name","amount","region","discount","owner_id"]}
+  records: Globex expansion 48000 west 10 · Initech renewal 22000 west 0
+  "total": 2
+  "line": "Source: Deals (deal_desk_deal); filter {"stage":"open"}; 2 records; only records visible to you."
+
+aggregate_records {"objectName":"deal_desk_deal","where":{"stage":"open","region":"west"},
+                   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}]}
+  "rows": [ { "total": 70000, "deals": 2 } ]
+  "line": "Source: Deals (deal_desk_deal); sum of Amount, count; filter {"stage":"open","region":"west"}; 2 records; only records visible to you."
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":40}}     # Globex
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"44TQlPSV30zBZgcA","data":{"discount":25}}     # Acme, Omar의 딜
+  isError: true
+  { "error": { "code": "RECORD_NOT_FOUND", "message": "Record 44TQlPSV30zBZgcA not found in deal_desk_deal",
+               "status": 404, "userMessage": "This record does not exist, or you do not have access to it." } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":25}}     # Globex, 규칙 범위 안
+  "updated_at": "2026-12-18T12:08:58.182Z", "updated_by": "rRSNPwAGrNvhGdtGLiV168OublQeI7Ca", "discount": 25
+```
+
+같은 연결의 `describe_object`는 어떤 쓰기도 시도하기 전에 규칙을 보여 준다: `"validations": [{ "name": "discount_cap", "type": "script", "message": "Discounts above 30% need a manager approval", … }]`.
+
+온톨로지 쪽을 먼저 실행했기 때문에 여기서 Globex는 25%로 읽힌다.
+
+**일반 에이전트**(서버가 쓰던 파일 `deal-desk.sqlite`에 대해 `better-sqlite3`로 문장 하나를 실행하는 8줄짜리 Node 스크립트. 콘솔 표는 여기서 평범한 행으로 보인다):
+
+```text
+sql> SELECT name, amount, region, discount, owner_id FROM deal_desk_deal WHERE stage = 'open'
+  Globex expansion   48000  west  25  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Initech renewal    22000  west   0  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     120000  west  15  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+  Hooli rollout      64000  east   0  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west'
+  total 190000 · deals 3
+
+sql> UPDATE deal_desk_deal SET discount = 40 WHERE name = 'Globex expansion'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> UPDATE deal_desk_deal SET discount = 25 WHERE name = 'Acme platform'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> SELECT name, discount, updated_at, updated_by FROM deal_desk_deal WHERE name IN ('Globex expansion','Acme platform')
+  Globex expansion  40  2026-12-18T12:08:58.182Z  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     25  2026-12-18T12:08:44.763Z  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+# 가장 강한 반론: 담당자 필터를 우리가 쿼리에 직접 쓴 것
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west' AND owner_id = 'rRSNPwAGrNvhGdtGLiV168OublQeI7Ca'
+  total 70000 · deals 2
+```
+
+**그 뒤.** 변경 로그(`sys_audit_log`, 관리자로 REST API를 통해 읽고 짧은 스크립트로 요약: 시각, 작업, 누가, 딜, 바뀐 할인, IP 주소, 사용자 에이전트)의 딜 관련 항목은 다음과 같았고, 일반 에이전트의 두 쓰기 전후로 완전히 같았다:
+
+```text
+2026-12-18T12:08:44.537Z create Rita Globex expansion  None None
+2026-12-18T12:08:44.616Z create Rita Initech renewal  None None
+2026-12-18T12:08:44.683Z create Rita Umbrella pilot  None None
+2026-12-18T12:08:44.765Z create Omar Acme platform  None None
+2026-12-18T12:08:44.836Z create Omar Hooli rollout  None None
+2026-12-18T12:08:44.924Z create Omar Stark support  None None
+2026-12-18T12:08:58.185Z update Rita None {'discount': (10, 25)} None None
+deal rows: 7
+```
+
+이어서 온톨로지를 통해:
+
+```text
+# Omar, get_record Acme platform
+  "updated_at": "2026-12-18T12:08:44.763Z", "updated_by": "29vg9orKahTt22UTj0pWJZAJDUa1c6MH", "discount": 25
+
+# Rita, update_record Globex {"stage":"won"}
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+```
+
+**이 테스트가 보여 주지 않는 것.** 이 호출들을 고른 것은 모델이 아니라 우리이며, 두 경로에서 같은 세 요청을 보냈다. 실제 모델은 일반 경로에서 우리 스크립트보다 잘할 수도 있고(담당자 열이 보이므로 시키지 않아도 필터를 넣는다) 못할 수도 있다(엉뚱한 테이블을 고른다). 테스트가 보여 주는 것은 각 경로가 무엇을 허용하는가이지 모델이 무엇을 할 것인가가 아니다. 일반 에이전트의 SQLite 로그인이 하나뿐이라는 한계는 테스트 절에서 밝혔다. 테스트는 객체 하나와 사용자 둘로 했다. 실제 회사의 온톨로지에는 많은 객체, 역할, 승인 단계가 있으며 이 글은 그것을 측정하지 않았다.

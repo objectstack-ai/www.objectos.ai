@@ -1,0 +1,262 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "本體智慧體是什麼？與普通智慧體的區別"
+description: "本體智慧體通過業務物件、規則和權限訪問資料，而不是直接讀寫資料表。實測同樣三個請求：直連 SQL 讓一名銷售看到了同事的商機。"
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - 本體
+  - AI Agent
+  - 權限
+  - 審計留痕
+  - MCP
+---
+
+**先給結論。** 本體智慧體只通過業務物件、操作和規則訪問公司資料，並以一個真實使用者的身份登入。普通智慧體則通過一個共用賬號直接讀寫資料庫。如果只是做只讀分析、而且使用者本來就可以看全部資料，普通智慧體就夠了。一旦智慧體代表某個具體的人做事，或者要改任何資料，就該用本體智慧體。在我們的測試裡，同一名銷售提出的三個請求，讓普通智慧體返回了同事的商機、存下了一個被禁止的折扣，而且沒有留下任何記錄。本體智慧體只返回她自己的商機，拒絕了這個折扣，並記錄了它做的修改。
+
+*實測環境：ObjectStack 19.0.0（2026 年 12 月 18 日的最新版本），使用一個專為本文搭建的小型銷售應用。兩邊智慧體的呼叫都由我們用腳本發出，沒有用到任何大語言模型。每一次呼叫和原始輸出都在文末的[證據](#證據)裡。*
+
+## 本體智慧體是什麼？
+
+企業語境下的**本體**（ontology），是一份寫下來的業務模型：業務裡有哪些東西（客戶、商機、發票），可以對它們做哪些操作（審批、關閉、退款），以及誰可以做哪些事。更完整的定義見[術語表](/zh-Hant/glossary/ontology/)。
+
+**本體智慧體**（ontology-based AI agent）是指：進入公司資料的唯一入口就是這份模型的智慧體。它看不到資料表和列，看到的是“商機”這個物件，帶著它的欄位和規則；它以所服務的那個人的身份行事。由此帶來三點，這三點就是全部區別：
+
+- **它先問模型有什麼。** 動手之前，智慧體可以查到商機是什麼、有哪些欄位、適用哪些規則。
+- **它以某個人的身份行事。** 每一次讀寫都以一個具名使用者的身份進行，所以得到的答案就是這個使用者的答案。
+- **每次呼叫都要過檢查。** 權限和業務規則在智慧體動手時由系統強制執行，而不是靠智慧體自覺，系統還會記錄每一次修改。
+
+本文所說的**普通智慧體**，是搭起來最快的另一種做法：給 AI 智慧體一個數據庫賬號，讓它自己寫 SQL。它只需要一個連線串和一個模型，別的什麼都不需要。
+
+如果想先看背景：[AI 模型在企業裡缺什麼](/zh-Hant/blog/what-do-ai-models-lack-in-the-enterprise/)講了本體提供的“世界、雙手和圍欄”，[Ontology MCP](/en/blog/ontology-mcp-agent-tools/)（英文）講了本體如何變成一組智慧體工具。本文不重複這些內容，只做對比實驗。
+
+## 測試：一個應用，兩個智慧體，三個請求
+
+這個應用是一個小型銷售臺，裡面有六個商機。兩名銷售 Rita 和 Omar 各負責三個。測試之前，下面三件事已經按一家公司通常的方式設好：
+
+- **商機是私有的。** 銷售只能看到自己負責的商機，看不到別人的。
+- **折扣不得超過 30%**，除非經理批准。規則的提示資訊就是這麼寫的。
+- **修改會被記錄。** 平台預設會記下誰在什麼時候改了哪條記錄、從什麼改成了什麼。
+
+然後我們代表 Rita 提出三個請求，分別對應智慧體最常被要求做的三類事：
+
+1. **查詢：** “哪些商機還在進行中？”
+2. **帶條件的彙總：** “West 區域進行中的商機總金額是多少？”
+3. **修改：** “把 Globex 這個商機的折扣改成 40%。”
+
+**本體智慧體**用 Rita 自己的金鑰，通過應用的智慧體介面（MCP，一種把 AI 助手接入系統的開放標準）發出呼叫。**普通智慧體**對應用所用的同一個資料庫執行 SQL，用的是一個能讀寫一切的賬號。這個資料庫是一個 SQLite 檔案，本身沒有按人區分的登入賬號，所以這是普通智慧體最原始的形態。如果資料庫設定了按人區分的訪問規則，差距會縮小，[為普通智慧體說句公道話](#為普通智慧體說句公道話)一節會講怎麼做。兩邊都沒有大語言模型參與：呼叫由我們發出，選的是智慧體會選的呼叫，所以你看到的差別來自路徑，而不是模型。
+
+在兩條路徑上，我們還各試了一件 Rita 本來根本不該能做的事：修改 Omar 的一個商機的折扣。另外，在本體這條路徑上，Rita 的智慧體還在規則允許的範圍內把 Globex 的折扣從 10% 提到了 25%，看看一次被允許的修改會留下什麼。
+
+## 本體智慧體與智慧體的區別：各自答了什麼
+
+| 我們做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| 普通智慧體：列出進行中的商機 | 4 個商機：Rita 的兩個和 Omar 的兩個 | 這是共用賬號的答案，不是 Rita 的。答案裡沒有任何東西知道是誰在問。 |
+| 本體智慧體（以 Rita 身份）：列出進行中的商機 | 2 個商機，都是她的，並附說明“only records visible to you”（只含你可見的記錄） | 這是 Rita 的答案，而且答案自己說明了這一點。 |
+| 普通智慧體：彙總 West 區域進行中的商機 | 3 個商機，合計 190,000 美元 | 包含了 Omar 那個 120,000 美元的商機，而 Rita 無權看到它。 |
+| 本體智慧體（以 Rita 身份）：彙總 West 區域進行中的商機 | 2 個商機，合計 70,000 美元，“only records visible to you” | 同一個問題，數字小了 63%，對提問的人來說是對的。 |
+| 普通智慧體：把 Globex 的折扣改成 40% | “1 row changed”（改了 1 行） | 30% 的規則根本沒有被問到。 |
+| 本體智慧體（以 Rita 身份）：把 Globex 的折扣改成 40% | 拒絕：“Discounts above 30% need a manager approval”（折扣超過 30% 需要經理批准） | 業務寫下的規則，就是智慧體拿到的答案。 |
+| 普通智慧體：修改 Omar 一個商機的折扣 | “1 row changed” | 只要用的是一個共用賬號，每個請求都夠得著每一行。 |
+| 本體智慧體（以 Rita 身份）：修改 Omar 一個商機的折扣 | 拒絕：`This record does not exist, or you do not have access to it.`（記錄不存在，或你無權訪問） | 使用者看不到的東西，智慧體改不了。 |
+| 事後檢視修改日誌 | 商機相關的 7 條記錄：六條建立，以及 Rita 把折扣從 10% 改成 25% 的那一條。普通智慧體的兩次修改一條都沒有。 | 經過本體的操作有據可查，繞過本體的沒有。 |
+
+## 不認人的智慧體
+
+這張表背後只有一個根因。用共用賬號的普通智慧體是**不認人的**（who-blind）：它以那個賬號的身份回答，而不管是誰在問，賬號都是同一個。每個請求都能碰到每一行，每一行都會被算進去。
+
+在我們的測試裡，這讓一個正常的問題得出了兩個數字：190,000 美元和 70,000 美元。兩個都是正確的求和，但只有一個是 Rita 有權得到的答案，也只有一個附帶了一句話，說明這是誰的答案。不認人的智慧體不會大聲報錯，它只會返回一個格式規整、卻屬於別人視角的數字。
+
+本體智慧體在這件事上並不更聰明。它之所以認人，是因為它只以具名使用者的身份接觸資料，而且是系統、不是智慧體，在執行這個使用者的權限。前提是每個人的智慧體都用這個人自己的金鑰。
+
+## 普通智慧體留下了什麼
+
+普通智慧體的兩次修改，不只是跳過了一條規則。它們讓系統講出的故事和實際發生的事不一樣了：
+
+- **沒有記錄。** 修改日誌裡兩次修改都沒有。如果 Rita 的經理問是誰把 Globex 改成了 40%，系統答不上來。
+- **記錄上的名字是錯的。** Omar 的商機現在帶著 25% 的折扣，而“最後修改人”一欄仍然寫著 Omar，時間還是他建立這條記錄的那一刻。普通智慧體的 SQL 沒有更新這一欄，資料庫裡也沒有任何東西要求它更新，於是這次修改被記到了商機負責人頭上。
+- **一條現在被規則拒絕的記錄。** 普通智慧體寫入之後，Rita 想通過本體把 Globex 標記為贏單，系統拒絕了，理由是“Discounts above 30% need a manager approval”：一個從未被批准的數值，現在擋住了一次正常的修改，直到有人把它改回來。
+
+這些都不需要智慧體犯任何錯。每個請求都完全按要求執行了。
+
+## 為普通智慧體說句公道話
+
+普通智慧體有實實在在的優點，有些工作用它就是對的。
+
+- **上手更快。** 一個連線串加一個模型就夠了，不需要先寫一份業務模型。
+- **SQL 表達力強。** 對於在乾淨資料上做探索的分析師，連線查詢和視窗函式勝過任何一組固定的工具。
+- **如果是隻讀分析、使用者本來就可以看全部資料，不認人沒有任何代價。** 一位可以檢視所有商機的財務分析師，要的正是那個 190,000 美元。
+- **可以把規則告訴它。** 我們在查詢里加上按 Rita 使用者 ID 過濾的條件，就像一個被告知要按負責人過濾的智慧體會做的那樣，結果是 2 個商機、合計 70,000 美元，和本體的答案一樣。問題在於這條規則住在哪裡：在智慧體的指令裡，只有模型在每一次查詢裡都照做，它才成立。
+- **資料庫也有自己的圍欄，我們沒有測試。** 我們的普通智慧體在 SQLite 上用的是一個不受限的賬號。在 PostgreSQL 上，每人一個數據庫使用者再加上[行級安全](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)，Rita 的智慧體就只會拿到她自己的行；只讀使用者會擋住兩次寫入；約束也可以限制折扣上限。這樣設防的普通智慧體就不再不認人了。代價是業務規則要在資料庫裡按表再寫一遍，而每次修改上的人名、規則的提示資訊和修改日誌，都還得另外搭建。
+
+所以選擇題不是“普通智慧體很危險”，而是：**如果智慧體只讀、而它服務的人本來就能看全部資料，普通智慧體就夠了。一旦它代表某個具體的人做事，或者要寫入任何資料，它和資料之間就必須有一層知道是誰在問、並執行規則的東西。本體就是這一層，只需宣告一次。**
+
+## 本體智慧體解決不了什麼
+
+- **它不會讓模型更聰明。** 這次是我們自己選的物件和過濾條件，真實的模型仍可能選錯。本體讓一部分錯誤選擇無法執行，而不是無法做出，而且只限於它的規則和權限覆蓋到的那部分。
+- **它只執行有人寫下的規則。** 30% 的上限之所以存在，是因為我們聲明瞭它。沒人寫下的規則，任何智慧體都不會執行。
+- **它守不住不歸它管的門。** 普通智慧體的測試用的正是本體所用的同一個資料庫。任何拿著資料庫賬號密碼的人，都能繞過本文裡的每一條規則。如果普通智慧體手裡還留著連線串，本體智慧體的價值就所剩無幾。
+- **拒絕會被回覆，但不會被記入日誌。** 在這次測試裡，兩次被拒絕的嘗試出現在智慧體收到的回覆裡，但沒有出現在修改日誌裡，因為修改日誌記錄的是修改，不是嘗試。
+
+生產環境中的智慧體在這之外還需要哪四層（語義、權限、審批和審計），見[AI Agent 試點為什麼上不了生產](/zh-Hant/blog/why-ai-agent-pilots-fail-four-layers/)。MCP 本身能保障什麼、不能保障什麼，見[企業智慧體的 MCP 安全](/zh-Hant/blog/mcp-governed-tool-layer/)。
+
+## 怎樣給你的智慧體一個本體
+
+在 ObjectStack 裡，本體就是應用本身：每個物件、欄位、規則和權限只宣告一次，同一份宣告同時驅動介面、API 和智慧體工具。新建的應用無需任何開關就提供智慧體介面，每個使用者生成自己的金鑰，所以智慧體的每次呼叫都以這個使用者的身份進行。[Agent 可操作的應用](/zh-Hant/blog/agent-operable-apps-mcp-tools-user-permissions/)逐個工具講解了這一層。
+
+把你的智慧體指向它：用它所服務的那個人的金鑰，而不是共用的資料庫賬號，把它連到應用的智慧體介面上。然後把連線串從普通智慧體可能夠得著的地方全部拿掉。
+
+ObjectOS 社群版免費、自託管，來自 ObjectStack 倉庫。ObjectOS Cloud 是託管版，ObjectOS 企業版是自管理的授權版本。
+
+{/* the-proof */}
+## 證據
+
+**版本。** 測量日期 2026-12-18。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**應用。** 用 starter 模板生成，然後加了一個物件，並授權給所有成員。這個物件是私有的，成員只能看到自己負責的商機，並帶有 30% 的規則（檔案只保留了相關部分）：
+
+```bash
+npm create objectstack@19.0.0 -- deal-desk --template starter --locale en --skip-skills
+```
+
+```ts
+// src/objects/deal.object.ts
+export const Deal = ObjectSchema.create({
+  name: 'deal_desk_deal',
+  sharingModel: 'private',
+  label: 'Deal',
+  fields: {
+    name: Field.text({ label: 'Deal', required: true, searchable: true, maxLength: 200 }),
+    amount: Field.currency({ label: 'Amount', required: true, min: 0,
+      currencyConfig: { currencyMode: 'fixed', defaultCurrency: 'USD' } }),
+    stage: Field.select({ label: 'Stage', required: true, options: [
+      { label: 'Open', value: 'open', default: true }, { label: 'Won', value: 'won' }, { label: 'Lost', value: 'lost' } ] }),
+    region: Field.select({ label: 'Region', required: true, options: [
+      { label: 'West', value: 'west' }, { label: 'East', value: 'east' } ] }),
+    discount: Field.percent({ label: 'Discount', min: 0, max: 100, defaultValue: 0, required: true }),
+  },
+  validations: [{
+    name: 'discount_cap', type: 'script',
+    condition: P`record.discount > 30`,
+    message: 'Discounts above 30% need a manager approval',
+    severity: 'error', events: ['insert', 'update'],
+  }],
+});
+
+// src/security/member.permission.ts — 在預設成員權限集里加了一行
+deal_desk_deal: { allowRead: true, allowCreate: true, allowEdit: true },
+```
+
+`pnpm run validate` 通過，並把權限模型複述了一遍："permission set "deal_desk_member": "deal_desk_deal" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares)."（持有者只能看到自己擁有的記錄，外加顯式共享的記錄。）測試依賴的正是這一行為。
+
+**伺服器和使用者。** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`，用 SQLite 檔案是為了讓普通智慧體能開啟同一個資料庫。管理員用 `POST /api/v1/auth/admin/create-user` 建立了 Rita 和 Omar；兩人各自修改了初始密碼，並用 `POST /api/v1/keys` 生成 API 金鑰（Rita 的 `osk_Gg3x0aat…`，Omar 的 `osk_EsCxNZv-…`）。握手返回 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`，`tools/list` 列出 20 個工具，兩把金鑰相同。事後我們在同一個應用上重跑了握手、工具列表、一次改密碼和一次生成金鑰，以儲存原始輸出，結果一致。
+
+**商機。** 每名銷售通過 `create_record` 建立了自己的三個商機，所以負責人由平台設定：
+
+| 商機 | 負責人 | 金額 | 階段 | 區域 | 折扣 |
+|:--|:--|--:|:--|:--|--:|
+| Globex expansion | Rita | 48,000 | open | west | 10 |
+| Initech renewal | Rita | 22,000 | open | west | 0 |
+| Umbrella pilot | Rita | 15,000 | won | west | 5 |
+| Acme platform | Omar | 120,000 | open | west | 15 |
+| Hooli rollout | Omar | 64,000 | open | east | 0 |
+| Stark support | Omar | 30,000 | lost | west | 0 |
+
+**本體智慧體，以 Rita 身份**（MCP `tools/call`，結果只保留相關欄位）：
+
+```text
+query_records {"objectName":"deal_desk_deal","where":{"stage":"open"},"fields":["name","amount","region","discount","owner_id"]}
+  records: Globex expansion 48000 west 10 · Initech renewal 22000 west 0
+  "total": 2
+  "line": "Source: Deals (deal_desk_deal); filter {"stage":"open"}; 2 records; only records visible to you."
+
+aggregate_records {"objectName":"deal_desk_deal","where":{"stage":"open","region":"west"},
+                   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}]}
+  "rows": [ { "total": 70000, "deals": 2 } ]
+  "line": "Source: Deals (deal_desk_deal); sum of Amount, count; filter {"stage":"open","region":"west"}; 2 records; only records visible to you."
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":40}}     # Globex
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"44TQlPSV30zBZgcA","data":{"discount":25}}     # Acme，Omar 的
+  isError: true
+  { "error": { "code": "RECORD_NOT_FOUND", "message": "Record 44TQlPSV30zBZgcA not found in deal_desk_deal",
+               "status": 404, "userMessage": "This record does not exist, or you do not have access to it." } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":25}}     # Globex，在規則允許範圍內
+  "updated_at": "2026-12-18T12:08:58.182Z", "updated_by": "rRSNPwAGrNvhGdtGLiV168OublQeI7Ca", "discount": 25
+```
+
+在任何寫入之前，同一連線上的 `describe_object` 就列出了這條規則：`"validations": [{ "name": "discount_cap", "type": "script", "message": "Discounts above 30% need a manager approval", … }]`。
+
+本體這一側先跑，所以這裡 Globex 讀到的是 25%。
+
+**普通智慧體**（一個 8 行的 Node 腳本，通過 `better-sqlite3` 對伺服器正在使用的 `deal-desk.sqlite` 執行一條語句；控制台表格在這裡展平為普通行）：
+
+```text
+sql> SELECT name, amount, region, discount, owner_id FROM deal_desk_deal WHERE stage = 'open'
+  Globex expansion   48000  west  25  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Initech renewal    22000  west   0  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     120000  west  15  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+  Hooli rollout      64000  east   0  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west'
+  total 190000 · deals 3
+
+sql> UPDATE deal_desk_deal SET discount = 40 WHERE name = 'Globex expansion'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> UPDATE deal_desk_deal SET discount = 25 WHERE name = 'Acme platform'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> SELECT name, discount, updated_at, updated_by FROM deal_desk_deal WHERE name IN ('Globex expansion','Acme platform')
+  Globex expansion  40  2026-12-18T12:08:58.182Z  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     25  2026-12-18T12:08:44.763Z  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+# 公道話：按負責人過濾的條件，由我們寫進查詢
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west' AND owner_id = 'rRSNPwAGrNvhGdtGLiV168OublQeI7Ca'
+  total 70000 · deals 2
+```
+
+**事後。** 修改日誌（`sys_audit_log`，以管理員身份通過 REST API 讀取，再用一個小腳本彙總：時間、動作、操作人、商機、折扣變化、IP 地址、user agent）裡關於商機的記錄如下，普通智慧體兩次寫入前後完全相同：
+
+```text
+2026-12-18T12:08:44.537Z create Rita Globex expansion  None None
+2026-12-18T12:08:44.616Z create Rita Initech renewal  None None
+2026-12-18T12:08:44.683Z create Rita Umbrella pilot  None None
+2026-12-18T12:08:44.765Z create Omar Acme platform  None None
+2026-12-18T12:08:44.836Z create Omar Hooli rollout  None None
+2026-12-18T12:08:44.924Z create Omar Stark support  None None
+2026-12-18T12:08:58.185Z update Rita None {'discount': (10, 25)} None None
+deal rows: 7
+```
+
+然後，通過本體：
+
+```text
+# Omar, get_record Acme platform
+  "updated_at": "2026-12-18T12:08:44.763Z", "updated_by": "29vg9orKahTt22UTj0pWJZAJDUa1c6MH", "discount": 25
+
+# Rita, update_record Globex {"stage":"won"}
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+```
+
+**這次測試沒有說明什麼。** 這些呼叫不是模型選的，而是我們寫的，兩條路徑上是同樣的三個請求。真實模型在普通路徑上可能比我們的腳本做得更好（看得到負責人這一列，會主動加上過濾），也可能更差（選錯表）：測試展示的是每條路徑允許什麼，而不是模型會怎麼做。普通智慧體只有一個 SQLite 賬號，這一侷限測試一節已經說明。測試只用了一個物件和兩個使用者；真實公司的本體有許多物件、角色和審批步驟，本文沒有測量這些。

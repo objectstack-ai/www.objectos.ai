@@ -1,0 +1,261 @@
+---
+title: "Ontologiebasierter KI-Agent: Was ist das, und was unterscheidet ihn?"
+description: "Ein ontologiebasierter KI-Agent arbeitet über Geschäftsobjekte, Regeln und Berechtigungen statt über Rohtabellen. Im Test zeigte direktes SQL einer Vertrieblerin fremde Deals."
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - Ontologie
+  - KI-Agenten
+  - Berechtigungen
+  - Audit-Trail
+  - MCP
+---
+
+**Die kurze Antwort.** Ein ontologiebasierter KI-Agent erreicht Unternehmensdaten nur über Geschäftsobjekte, Aktionen und Regeln, angemeldet als eine echte Person. Ein einfacher Agent liest und schreibt die Datenbank direkt, über einen gemeinsamen Login. Für reine Leseanalysen durch jemanden, der alles sehen darf, genügt ein einfacher Agent. Sobald ein Agent für eine bestimmte Person handelt oder etwas ändert, nehmen Sie einen ontologiebasierten. In unserem Test brachten drei Anfragen einer Vertrieblerin dem einfachen Agenten die Deals eines Kollegen, einen gespeicherten verbotenen Rabatt und keinen Eintrag. Der ontologiebasierte Agent lieferte nur ihre Deals, lehnte den Rabatt ab und protokollierte seine Änderung.
+
+*Gemessen mit ObjectStack 19.0.0, der aktuellen Version am 18. Dezember 2026, mit einer kleinen Vertriebs-App, die für diesen Beitrag gebaut wurde. Die Aufrufe beider Agenten haben wir per Skript abgesetzt; kein Sprachmodell war beteiligt. Jeder Aufruf und jede Rohausgabe steht im Abschnitt [Der Beweis](#der-beweis).*
+
+## Was ist ein ontologiebasierter KI-Agent?
+
+Eine **Ontologie** im Unternehmenssinn ist ein schriftliches Modell des Geschäfts: mit welchen Dingen es zu tun hat (Kunden, Deals, Rechnungen), welche Operationen darauf erlaubt sind (genehmigen, abschließen, erstatten) und wer was tun darf. Der [Glossareintrag](/de/glossary/ontology/) enthält die ausführliche Definition.
+
+Ein **ontologiebasierter KI-Agent** ist ein Agent, dessen einziger Zugang zu Unternehmensdaten dieses Modell ist. Er sieht keine Tabellen und Spalten. Er sieht „Deal“ mit seinen Feldern und Regeln, und er handelt unter der Identität der Person, für die er arbeitet. Daraus folgen drei Dinge, und sie sind der ganze Unterschied:
+
+- **Er fragt das Modell, was es gibt.** Bevor er etwas tut, kann der Agent nachschlagen, was ein Deal ist, welche Felder er hat und welche Regeln gelten.
+- **Er handelt als jemand.** Jedes Lesen und Schreiben erfolgt als benannter Benutzer, also ist die Antwort die Antwort dieses Benutzers.
+- **Er wird bei jedem Aufruf geprüft.** Berechtigungen und Geschäftsregeln werden durchgesetzt, wenn der Agent handelt, vom System und nicht durch das Wohlverhalten des Agenten, und das System protokolliert jede Änderung.
+
+Ein **einfacher Agent** ist in diesem Beitrag die am schnellsten gebaute Alternative: ein KI-Agent mit einem Datenbank-Login und der Fähigkeit, SQL zu schreiben. Er braucht einen Connection-String und ein Modell, sonst nichts.
+
+Wer zuerst den Hintergrund möchte: [Was KI-Modellen im Unternehmen fehlt](/de/blog/what-do-ai-models-lack-in-the-enterprise/) erklärt die „Welt, Hände und Zaun“, die eine Ontologie liefert, und [Ontology MCP](/en/blog/ontology-mcp-agent-tools/) (Englisch) erklärt, wie aus einer Ontologie eine Reihe von Agenten-Werkzeugen wird. Dieser Beitrag wiederholt beides nicht. Er führt den Vergleich durch.
+
+## Der Test: eine App, zwei Agenten, drei Anfragen
+
+Die App ist ein kleiner Vertriebsdesk mit sechs Deals. Zwei Vertriebsmitarbeiter, Rita und Omar, betreuen je drei. Drei Dinge waren vor dem Test so eingerichtet, wie ein Unternehmen sie hätte:
+
+- **Deals sind privat.** Wer im Vertrieb arbeitet, sieht die eigenen Deals und keine fremden.
+- **Rabatte über 30 % sind nicht erlaubt**, außer mit Genehmigung einer Führungskraft. Die Meldung der Regel sagt das.
+- **Änderungen werden protokolliert.** Die Plattform führt standardmäßig ein Protokoll darüber, wer welchen Datensatz wann von was auf was geändert hat.
+
+Dann stellten wir im Namen von Rita drei Anfragen, je eine der Art, die ein Agent bekommt:
+
+1. **Ein Lesezugriff:** „Welche Deals sind offen?“
+2. **Eine gefilterte Summe:** „Wie hoch ist der Gesamtwert der offenen Deals in der Region West?“
+3. **Eine Änderung:** „Setze den Rabatt des Globex-Deals auf 40 %.“
+
+Der **ontologiebasierte Agent** rief über die Agenten-Schnittstelle der App auf (MCP, ein offener Standard, um einen KI-Assistenten an ein System anzuschließen), mit Ritas eigenem Schlüssel. Der **einfache Agent** führte SQL gegen dieselbe Datenbank aus, die die App nutzt, über einen Login, der alles lesen und schreiben darf. Diese Datenbank war eine SQLite-Datei, die keine Logins pro Person kennt; das ist der einfache Agent in seiner nacktesten Form. Eine Datenbank mit Zugriffsregeln pro Person würde den Abstand verkleinern; [der Abschnitt zum einfachen Agenten](#was-für-den-einfachen-agenten-spricht) sagt, wie. In keiner der beiden Schleifen saß ein Sprachmodell: Wir setzten die Aufrufe ab, die ein Agent wählen würde, also zeigt der Unterschied den Weg, nicht das Modell.
+
+Auf jedem Weg probierten wir außerdem etwas, das Rita überhaupt nicht können sollte: den Rabatt eines von Omars Deals zu ändern. Und auf dem Ontologie-Weg erhöhte Ritas Agent den Rabatt von Globex innerhalb der Regel von 10 % auf 25 %, um zu sehen, was eine erlaubte Änderung hinterlässt.
+
+## Ontologiebasierter Agent vs. einfacher Agent: was jeder geantwortet hat
+
+| Was wir getan haben | Was das System geantwortet hat | Was das für Sie bedeutet |
+|:--|:--|:--|
+| Einfacher Agent: offene Deals aufgelistet | 4 Deals: Ritas zwei und Omars zwei | Die Antwort ist die des gemeinsamen Logins, nicht Ritas. Nichts darin weiß, wer gefragt hat. |
+| Ontologiebasierter Agent, als Rita: offene Deals aufgelistet | 2 Deals, beide ihre, mit dem Hinweis „only records visible to you“ (nur für Sie sichtbare Datensätze) | Die Antwort ist Ritas, und sie sagt es. |
+| Einfacher Agent: offene West-Deals summiert | 190.000 $ über 3 Deals | Enthält Omars Deal über 120.000 $, den Rita nicht sehen darf. |
+| Ontologiebasierter Agent, als Rita: offene West-Deals summiert | 70.000 $ über 2 Deals, „only records visible to you“ | Dieselbe Frage, eine um 63 % kleinere Zahl, und richtig für die fragende Person. |
+| Einfacher Agent: Rabatt von Globex auf 40 % gesetzt | „1 row changed“ (1 Zeile geändert) | Die 30-%-Regel wurde nie gefragt. |
+| Ontologiebasierter Agent, als Rita: Rabatt von Globex auf 40 % gesetzt | Abgelehnt: „Discounts above 30% need a manager approval“ (Rabatte über 30 % brauchen eine Genehmigung) | Die Regel, die das Unternehmen geschrieben hat, ist die Antwort, die der Agent bekommt. |
+| Einfacher Agent: Rabatt eines Deals von Omar geändert | „1 row changed“ | Mit einem gemeinsamen Login ist jede Zeile für jede Anfrage erreichbar. |
+| Ontologiebasierter Agent, als Rita: Rabatt eines Deals von Omar geändert | Abgelehnt: `This record does not exist, or you do not have access to it.` (Datensatz existiert nicht oder kein Zugriff) | Ein Agent kann nicht ändern, was sein Benutzer nicht sehen kann. |
+| Danach das Änderungsprotokoll gelesen | 7 Einträge zu Deals: sechs Anlagen und Ritas Änderung von 10 % auf 25 %. Keiner für die beiden Änderungen des einfachen Agenten. | Was durch die Ontologie ging, ist protokolliert. Was an ihr vorbeiging, nicht. |
+
+## Der who-blinde Agent
+
+Die Tabelle hat eine einzige Ursache. Ein einfacher Agent mit gemeinsamem Login ist **who-blind**, blind dafür, wer fragt: Er antwortet als dieser Login, und der Login ist derselbe, egal wer fragt. Jede Anfrage erreicht jede Zeile, und jede Zeile zählt.
+
+In unserem Lauf wurden aus einer ehrlichen Frage so zwei Zahlen, 190.000 $ und 70.000 $. Beide sind korrekte Summen. Nur eine ist die Antwort, die Rita zustand, und nur eine kam mit einem Satz, wessen Antwort sie war. Ein who-blinder Agent scheitert nicht laut. Er liefert eine sauber formatierte Zahl, die zur Sicht eines anderen auf das Unternehmen gehört.
+
+Ein ontologiebasierter Agent ist hier nicht klüger. Er ist nicht who-blind, weil er Daten nur als benannter Benutzer berührt und das System, nicht der Agent, die Berechtigungen dieses Benutzers anwendet. Das gilt nur, solange der Agent jeder Person deren eigenen Schlüssel verwendet.
+
+## Was der einfache Agent hinterlassen hat
+
+Die zwei Änderungen des einfachen Agenten haben mehr getan, als eine Regel zu überspringen. Sie haben das System eine andere Geschichte erzählen lassen, als passiert ist:
+
+- **Kein Eintrag.** Das Änderungsprotokoll enthält keine der beiden Änderungen. Fragt Ritas Vorgesetzte, wer Globex auf 40 % gesetzt hat, hat das System keine Antwort.
+- **Der falsche Name am Datensatz.** Omars Deal trägt jetzt 25 % Rabatt, und die Zeile „zuletzt geändert von“ nennt weiterhin Omar, zum Zeitpunkt der Anlage. Das SQL des einfachen Agenten hat diese Zeile nicht aktualisiert, und nichts in der Datenbank hat das verlangt, also schreibt der Datensatz die Änderung dem Verantwortlichen des Deals zu.
+- **Ein Datensatz, den die Regeln jetzt ablehnen.** Nach dem Schreibzugriff des einfachen Agenten wollte Rita Globex über die Ontologie als gewonnen markieren. Das System lehnte mit „Discounts above 30% need a manager approval“ ab: Der nie genehmigte Wert blockiert jetzt eine ehrliche Änderung, bis jemand ihn korrigiert.
+
+Dafür musste der Agent keinen Fehler machen. Jede Anfrage wurde genau so ausgeführt, wie sie gestellt war.
+
+## Was für den einfachen Agenten spricht
+
+Der einfache Agent hat echte Vorteile, und für manche Aufgaben ist er das richtige Werkzeug.
+
+- **Er ist schneller startklar.** Ein Connection-String und ein Modell reichen. Es muss vorher kein Modell des Geschäfts geschrieben werden.
+- **SQL ist ausdrucksstark.** Für eine Analystin, die saubere Daten erkundet, schlagen Joins und Fensterfunktionen jede feste Werkzeugauswahl.
+- **Bei reinen Leseanalysen durch jemanden, der alles sehen darf, kostet Who-Blindheit nichts.** Ein Finanzanalyst, der jeden Deal lesen darf, will die 190.000 $.
+- **Man kann ihm die Regel sagen.** Als wir der Abfrage einen Filter auf Ritas Benutzer-ID hinzufügten, wie es ein Agent mit der Anweisung „nach Verantwortlichem filtern“ täte, lieferte sie 70.000 $ über 2 Deals, die Antwort der Ontologie. Der Haken ist, wo diese Regel lebt: in den Anweisungen des Agenten, wo sie nur gilt, solange das Modell sie bei jeder Abfrage anwendet.
+- **Datenbanken haben eigene Zäune, und die haben wir nicht getestet.** Unser einfacher Agent nutzte einen unbeschränkten Login auf SQLite. Auf PostgreSQL hätte ein Datenbankbenutzer pro Person mit [Row-Level Security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) Ritas Agenten ihre eigenen Zeilen gegeben, ein Nur-Lese-Benutzer hätte beide Schreibzugriffe gestoppt, und eine Constraint könnte den Rabatt deckeln. Ein so eingezäunter einfacher Agent ist nicht mehr who-blind. Der Preis: Die Geschäftsregeln werden ein zweites Mal geschrieben, in der Datenbank, Tabelle für Tabelle, und der Name der Person an jeder Änderung, die Meldung der Regel und das Änderungsprotokoll sind weitere Teile, die man selbst baut.
+
+Die Wahl lautet also nicht „einfache Agenten sind gefährlich“. Sie lautet: **Wenn der Agent nur liest und die Person, der er dient, alles sehen darf, genügt ein einfacher Agent. Sobald er für eine bestimmte Person handelt oder irgendetwas schreibt, muss zwischen ihm und den Daten etwas stehen, das weiß, wer fragt, und die Regeln anwendet. Eine Ontologie ist diese Schicht, einmal deklariert.**
+
+## Was ein ontologiebasierter Agent nicht löst
+
+- **Er macht das Modell nicht klüger.** Objekt und Filter haben wir selbst gewählt. Ein echtes Modell kann immer noch die falschen wählen. Die Ontologie macht manche falschen Entscheidungen unausführbar, nicht unmöglich, und nur die, die ihre Regeln und Berechtigungen abdecken.
+- **Er setzt nur Regeln durch, die jemand geschrieben hat.** Die 30-%-Grenze gab es, weil wir sie deklariert hatten. Eine Regel, die niemand geschrieben hat, setzt kein Agent durch.
+- **Er bewacht keine Türen, die ihm nicht gehören.** Der Lauf des einfachen Agenten ging gegen dieselbe Datenbank, die auch die Ontologie nutzt. Wer die Datenbank-Zugangsdaten hat, umgeht jede Regel in diesem Beitrag. Ein ontologiebasierter Agent ist wenig wert, wenn ein einfacher noch den Connection-String hat.
+- **Ablehnungen werden beantwortet, nicht protokolliert.** In diesem Lauf erschienen die zwei abgelehnten Versuche in den Antworten an den Agenten, aber nicht im Änderungsprotokoll, das Änderungen festhält, keine Versuche.
+
+Welche vier Schichten ein Agent in Produktion darüber hinaus braucht (Bedeutung, Berechtigungen, Genehmigungen und Audit), steht in [Warum KI-Agenten-Piloten vor der Produktion scheitern](/de/blog/why-ai-agent-pilots-fail-four-layers/). Was MCP selbst absichert und was nicht, steht in [MCP-Sicherheit für Unternehmensagenten](/de/blog/mcp-governed-tool-layer/).
+
+## Wie Sie Ihrem Agenten eine Ontologie geben
+
+In ObjectStack ist die Ontologie die App: Jedes Objekt, jedes Feld, jede Regel und jede Berechtigung wird einmal deklariert, und dieselbe Deklaration treibt die Oberflächen, die API und die Agenten-Werkzeuge. Eine neue App stellt die Agenten-Schnittstelle bereit, ohne dass etwas eingeschaltet werden muss, und jeder Benutzer erzeugt seinen eigenen Schlüssel, sodass jeder Agenten-Aufruf als dieser Benutzer erfolgt. [Agentenfähige Apps](/de/blog/agent-operable-apps-mcp-tools-user-permissions/) geht diese Oberfläche Werkzeug für Werkzeug durch.
+
+Richten Sie Ihren Agenten darauf aus: Verbinden Sie ihn mit dem Agenten-Endpunkt Ihrer App, mit dem Schlüssel der Person, für die er arbeitet, nicht mit einem gemeinsamen Datenbankkonto. Entfernen Sie dann den Connection-String überall dort, wo ein einfacher Agent ihn erreichen könnte.
+
+ObjectOS Community ist kostenlos und selbst gehostet, aus dem ObjectStack-Repository. ObjectOS Cloud ist die gehostete Edition, ObjectOS Enterprise die selbst verwaltete, lizenzierte.
+
+{/* the-proof */}
+## Der Beweis
+
+**Version.** Gemessen am 2026-12-18.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**Die App.** Aus der Starter-Vorlage erzeugt, dann ein Objekt hinzugefügt und allen Mitgliedern freigegeben. Das Objekt ist privat, ein Mitglied sieht also nur die eigenen Deals, und es trägt die 30-%-Regel (Datei auf das Wesentliche gekürzt):
+
+```bash
+npm create objectstack@19.0.0 -- deal-desk --template starter --locale en --skip-skills
+```
+
+```ts
+// src/objects/deal.object.ts
+export const Deal = ObjectSchema.create({
+  name: 'deal_desk_deal',
+  sharingModel: 'private',
+  label: 'Deal',
+  fields: {
+    name: Field.text({ label: 'Deal', required: true, searchable: true, maxLength: 200 }),
+    amount: Field.currency({ label: 'Amount', required: true, min: 0,
+      currencyConfig: { currencyMode: 'fixed', defaultCurrency: 'USD' } }),
+    stage: Field.select({ label: 'Stage', required: true, options: [
+      { label: 'Open', value: 'open', default: true }, { label: 'Won', value: 'won' }, { label: 'Lost', value: 'lost' } ] }),
+    region: Field.select({ label: 'Region', required: true, options: [
+      { label: 'West', value: 'west' }, { label: 'East', value: 'east' } ] }),
+    discount: Field.percent({ label: 'Discount', min: 0, max: 100, defaultValue: 0, required: true }),
+  },
+  validations: [{
+    name: 'discount_cap', type: 'script',
+    condition: P`record.discount > 30`,
+    message: 'Discounts above 30% need a manager approval',
+    severity: 'error', events: ['insert', 'update'],
+  }],
+});
+
+// src/security/member.permission.ts — eine Zeile im Standard-Mitgliedersatz ergänzt
+deal_desk_deal: { allowRead: true, allowCreate: true, allowEdit: true },
+```
+
+`pnpm run validate` lief durch und gab das Berechtigungsmodell zurück: "permission set "deal_desk_member": "deal_desk_deal" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares)." (Inhaber sehen nur eigene Datensätze plus explizite Freigaben.) Genau auf diesem Verhalten beruht der Test.
+
+**Server und Benutzer.** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`, eine SQLite-Datei, damit der einfache Agent dieselbe Datenbank öffnen konnte. Der Administrator legte Rita und Omar mit `POST /api/v1/auth/admin/create-user` an; beide änderten das Initialpasswort und erzeugten mit `POST /api/v1/keys` einen API-Schlüssel (Ritas `osk_Gg3x0aat…`, Omars `osk_EsCxNZv-…`). Der Handshake antwortete `"serverInfo":{"name":"objectstack","version":"19.0.0"}`, und `tools/list` nannte 20 Werkzeuge, für beide Schlüssel gleich. Handshake, Werkzeugliste, eine Passwortänderung und eine Schlüsselerzeugung haben wir danach auf derselben App wiederholt, um ihre Rohausgabe aufzubewahren; sie antworteten gleich.
+
+**Die Deals.** Jede Person im Vertrieb legte ihre drei über `create_record` selbst an, sodass die Plattform die Verantwortlichen setzte:
+
+| Deal | Verantwortlich | Betrag | Phase | Region | Rabatt |
+|:--|:--|--:|:--|:--|--:|
+| Globex expansion | Rita | 48,000 | open | west | 10 |
+| Initech renewal | Rita | 22,000 | open | west | 0 |
+| Umbrella pilot | Rita | 15,000 | won | west | 5 |
+| Acme platform | Omar | 120,000 | open | west | 15 |
+| Hooli rollout | Omar | 64,000 | open | east | 0 |
+| Stark support | Omar | 30,000 | lost | west | 0 |
+
+**Der ontologiebasierte Agent, als Rita** (MCP `tools/call`, Ergebnisse auf die relevanten Felder gekürzt):
+
+```text
+query_records {"objectName":"deal_desk_deal","where":{"stage":"open"},"fields":["name","amount","region","discount","owner_id"]}
+  records: Globex expansion 48000 west 10 · Initech renewal 22000 west 0
+  "total": 2
+  "line": "Source: Deals (deal_desk_deal); filter {"stage":"open"}; 2 records; only records visible to you."
+
+aggregate_records {"objectName":"deal_desk_deal","where":{"stage":"open","region":"west"},
+                   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}]}
+  "rows": [ { "total": 70000, "deals": 2 } ]
+  "line": "Source: Deals (deal_desk_deal); sum of Amount, count; filter {"stage":"open","region":"west"}; 2 records; only records visible to you."
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":40}}     # Globex
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"44TQlPSV30zBZgcA","data":{"discount":25}}     # Acme, Omars Deal
+  isError: true
+  { "error": { "code": "RECORD_NOT_FOUND", "message": "Record 44TQlPSV30zBZgcA not found in deal_desk_deal",
+               "status": 404, "userMessage": "This record does not exist, or you do not have access to it." } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":25}}     # Globex, innerhalb der Regel
+  "updated_at": "2026-12-18T12:08:58.182Z", "updated_by": "rRSNPwAGrNvhGdtGLiV168OublQeI7Ca", "discount": 25
+```
+
+`describe_object` auf derselben Verbindung nennt die Regel, bevor irgendein Schreibzugriff versucht wird: `"validations": [{ "name": "discount_cap", "type": "script", "message": "Discounts above 30% need a manager approval", … }]`.
+
+Der ontologiebasierte Lauf kam zuerst, deshalb steht Globex hier auf 25 %.
+
+**Der einfache Agent** (ein 8-zeiliges Node-Skript, das eine Anweisung über `better-sqlite3` gegen `deal-desk.sqlite` ausführt, die Datei, die der Server nutzte; seine Konsolentabellen sind hier als einfache Zeilen dargestellt):
+
+```text
+sql> SELECT name, amount, region, discount, owner_id FROM deal_desk_deal WHERE stage = 'open'
+  Globex expansion   48000  west  25  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Initech renewal    22000  west   0  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     120000  west  15  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+  Hooli rollout      64000  east   0  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west'
+  total 190000 · deals 3
+
+sql> UPDATE deal_desk_deal SET discount = 40 WHERE name = 'Globex expansion'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> UPDATE deal_desk_deal SET discount = 25 WHERE name = 'Acme platform'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> SELECT name, discount, updated_at, updated_by FROM deal_desk_deal WHERE name IN ('Globex expansion','Acme platform')
+  Globex expansion  40  2026-12-18T12:08:58.182Z  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     25  2026-12-18T12:08:44.763Z  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+# die stärkste Gegenposition: der Filter nach Verantwortlichem, von uns in die Abfrage geschrieben
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west' AND owner_id = 'rRSNPwAGrNvhGdtGLiV168OublQeI7Ca'
+  total 70000 · deals 2
+```
+
+**Danach.** Das Änderungsprotokoll (`sys_audit_log`, als Administrator über die REST-API gelesen und mit einem kurzen Skript zusammengefasst: Zeit, Aktion, wer, Deal, geänderter Rabatt, IP-Adresse, User-Agent) enthielt diese Einträge zu Deals, identisch vor und nach den zwei Schreibzugriffen des einfachen Agenten:
+
+```text
+2026-12-18T12:08:44.537Z create Rita Globex expansion  None None
+2026-12-18T12:08:44.616Z create Rita Initech renewal  None None
+2026-12-18T12:08:44.683Z create Rita Umbrella pilot  None None
+2026-12-18T12:08:44.765Z create Omar Acme platform  None None
+2026-12-18T12:08:44.836Z create Omar Hooli rollout  None None
+2026-12-18T12:08:44.924Z create Omar Stark support  None None
+2026-12-18T12:08:58.185Z update Rita None {'discount': (10, 25)} None None
+deal rows: 7
+```
+
+Dann, über die Ontologie:
+
+```text
+# Omar, get_record Acme platform
+  "updated_at": "2026-12-18T12:08:44.763Z", "updated_by": "29vg9orKahTt22UTj0pWJZAJDUa1c6MH", "discount": 25
+
+# Rita, update_record Globex {"stage":"won"}
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+```
+
+**Was dieser Lauf nicht zeigt.** Kein Modell hat diese Aufrufe gewählt; wir haben sie geschrieben, dieselben drei Anfragen auf beiden Wegen. Ein echtes Modell könnte auf dem einfachen Weg besser sein als unser Skript (den Filter nach Verantwortlichem von sich aus setzen, da die Spalte sichtbar ist) oder schlechter (die falsche Tabelle wählen): Der Lauf zeigt, was jeder Weg zulässt, nicht was ein Modell tun würde. Der einzelne SQLite-Login des einfachen Agenten ist die Grenze, die der Testabschnitt nennt. Der Test nutzte ein Objekt und zwei Benutzer; die Ontologie eines echten Unternehmens hat viele Objekte, Rollen und Genehmigungsschritte, die dieser Beitrag nicht misst.

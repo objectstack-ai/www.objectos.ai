@@ -1,0 +1,261 @@
+---
+title: "Agent IA fondé sur une ontologie : qu’est-ce que c’est, et qu’est-ce qui change ?"
+description: "Un agent IA fondé sur une ontologie passe par des objets métier, des règles et des permissions, pas par les tables. Dans notre test, le SQL direct a montré à une commerciale les deals d’un collègue."
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - Ontologie
+  - Agents IA
+  - Permissions
+  - Piste d’audit
+  - MCP
+---
+
+**La réponse courte.** Un agent IA fondé sur une ontologie n’accède aux données de l’entreprise qu’à travers des objets métier, des actions et des règles, connecté sous l’identité d’une vraie personne. Un agent simple lit et écrit directement dans la base de données, avec un identifiant partagé. Un agent simple suffit pour une analyse en lecture seule par quelqu’un qui a le droit de tout voir. Dès qu’un agent agit pour une personne précise ou modifie quoi que ce soit, prenez un agent fondé sur une ontologie. Dans notre test, trois demandes d’une commerciale ont valu à l’agent simple les deals d’un collègue, une remise interdite enregistrée et aucune trace. L’agent fondé sur l’ontologie n’a renvoyé que ses deals, a refusé la remise et a tracé sa modification.
+
+*Mesuré sur ObjectStack 19.0.0, la dernière version au 18 décembre 2026, avec une petite application commerciale construite pour cet article. Les appels des deux agents ont été lancés par un script ; aucun modèle de langage n’a été utilisé. Chaque appel et chaque sortie brute figurent dans [La preuve](#la-preuve).*
+
+## Qu’est-ce qu’un agent IA fondé sur une ontologie ?
+
+Une **ontologie**, au sens de l’entreprise, est un modèle écrit du métier : les choses qu’il manipule (clients, deals, factures), les opérations permises sur elles (approuver, clôturer, rembourser) et qui a le droit de faire quoi. L’[entrée du glossaire](/fr/glossary/ontology/) en donne la définition complète.
+
+Un **agent IA fondé sur une ontologie** est un agent dont le seul accès aux données de l’entreprise passe par ce modèle. Il ne voit ni tables ni colonnes. Il voit « Deal », avec ses champs et ses règles, et il agit sous l’identité de la personne pour qui il travaille. Trois conséquences en découlent, et elles font toute la différence :
+
+- **Il demande au modèle ce qui existe.** Avant d’agir, l’agent peut savoir ce qu’est un deal, quels champs il porte et quelles règles s’appliquent.
+- **Il agit en tant que quelqu’un.** Chaque lecture et chaque écriture se font sous un utilisateur nommé : la réponse est donc celle de cet utilisateur.
+- **Il est contrôlé à chaque appel.** Les permissions et les règles métier sont appliquées au moment où l’agent agit, par le système et non par la bonne conduite de l’agent, et le système trace chaque modification.
+
+Un **agent simple**, dans cet article, est l’alternative la plus rapide à construire : un agent IA doté d’un identifiant de base de données et capable d’écrire du SQL. Il lui faut une chaîne de connexion et un modèle, rien d’autre.
+
+Pour le contexte : [ce qui manque aux modèles d’IA en entreprise](/fr/blog/what-do-ai-models-lack-in-the-enterprise/) explique le « monde, les mains et la clôture » qu’apporte une ontologie, et [Ontology MCP](/en/blog/ontology-mcp-agent-tools/) (en anglais) explique comment une ontologie devient un ensemble d’outils pour agents. Cet article ne les répète pas. Il fait la comparaison.
+
+## Le test : une application, deux agents, trois demandes
+
+L’application est un petit bureau commercial avec six deals. Deux commerciaux, Rita et Omar, en suivent trois chacun. Trois choses étaient en place avant le test, comme dans une entreprise :
+
+- **Les deals sont privés.** Un commercial voit les siens, et aucun autre.
+- **Les remises au-delà de 30 % sont interdites** sans l’accord d’un manager. Le message de la règle le dit.
+- **Les modifications sont tracées.** La plateforme garde par défaut un journal de qui a modifié quel enregistrement, quand, et de quelle valeur à quelle valeur.
+
+Nous avons ensuite fait trois demandes pour le compte de Rita, une de chaque type qu’on confie à un agent :
+
+1. **Une lecture :** « Quels deals sont ouverts ? »
+2. **Un total filtré :** « Quelle est la valeur totale des deals ouverts dans la région West ? »
+3. **Une modification :** « Mets la remise du deal Globex à 40 %. »
+
+L’**agent fondé sur l’ontologie** a passé ses appels par la connexion agent de l’application (MCP, un standard ouvert pour brancher un assistant IA sur un système) avec la clé de Rita. L’**agent simple** a exécuté du SQL sur la même base que celle de l’application, avec un identifiant qui peut tout lire et tout écrire. Cette base était un fichier SQLite, qui n’a pas d’identifiants par personne : c’est l’agent simple dans sa forme la plus dépouillée. Une base avec des règles d’accès par personne réduirait l’écart ; [le plaidoyer pour un agent simple](#plaidoyer-pour-un-agent-simple) explique comment. Aucun modèle de langage n’était dans la boucle, d’un côté comme de l’autre : nous avons lancé les appels qu’un agent choisirait, donc l’écart observé tient au chemin, pas au modèle.
+
+Sur chaque chemin, nous avons aussi tenté une chose que Rita ne devrait pas pouvoir faire du tout : modifier la remise d’un deal d’Omar. Et sur le chemin de l’ontologie, l’agent de Rita a porté la remise de Globex de 10 % à 25 %, dans les limites de la règle, pour voir ce que laisse une modification autorisée.
+
+## Agent fondé sur une ontologie ou agent simple : ce que chacun a répondu
+
+| Ce que nous avons fait | Ce que le système a répondu | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| Agent simple : liste des deals ouverts | 4 deals : deux de Rita, deux d’Omar | La réponse est celle de l’identifiant partagé, pas celle de Rita. Rien en elle ne sait qui a demandé. |
+| Agent fondé sur l’ontologie, en tant que Rita : liste des deals ouverts | 2 deals, les siens, avec la mention « only records visible to you » (seulement les enregistrements visibles pour vous) | La réponse est celle de Rita, et elle le dit. |
+| Agent simple : total des deals ouverts de West | 190 000 $ sur 3 deals | Inclut le deal de 120 000 $ d’Omar, que Rita n’a pas le droit de voir. |
+| Agent fondé sur l’ontologie, en tant que Rita : total des deals ouverts de West | 70 000 $ sur 2 deals, « only records visible to you » | La même question, un chiffre inférieur de 63 %, et juste pour la personne qui demande. |
+| Agent simple : remise de Globex à 40 % | « 1 row changed » (1 ligne modifiée) | La règle des 30 % n’a jamais été consultée. |
+| Agent fondé sur l’ontologie, en tant que Rita : remise de Globex à 40 % | Refusé : « Discounts above 30% need a manager approval » (au-delà de 30 %, il faut l’accord d’un manager) | La règle écrite par l’entreprise est la réponse que reçoit l’agent. |
+| Agent simple : remise modifiée sur un deal d’Omar | « 1 row changed » | Avec un identifiant partagé, chaque ligne est à la portée de chaque demande. |
+| Agent fondé sur l’ontologie, en tant que Rita : remise modifiée sur un deal d’Omar | Refusé : `This record does not exist, or you do not have access to it.` (enregistrement inexistant ou inaccessible) | Un agent ne peut pas modifier ce que son utilisateur ne peut pas voir. |
+| Lecture du journal des modifications ensuite | 7 entrées pour les deals : six créations et le passage de 10 % à 25 % par Rita. Aucune pour les deux modifications de l’agent simple. | Ce qui est passé par l’ontologie est tracé. Ce qui l’a contournée ne l’est pas. |
+
+## L’agent who-blind
+
+Le tableau a une seule cause. Un agent simple sur un identifiant partagé est **who-blind**, aveugle à qui demande : il répond en tant que cet identifiant, et l’identifiant est le même quelle que soit la personne qui demande. Chaque demande atteint chaque ligne, et chaque ligne compte.
+
+Dans notre test, une question honnête a ainsi donné deux chiffres, 190 000 $ et 70 000 $. Les deux sont des sommes justes. Un seul est la réponse à laquelle Rita avait droit, et un seul était accompagné d’une phrase disant à qui appartenait la réponse. Un agent who-blind n’échoue pas bruyamment. Il renvoie un chiffre bien formé qui appartient à la vue de quelqu’un d’autre sur l’entreprise.
+
+Un agent fondé sur une ontologie n’est pas plus malin sur ce point. Il n’est pas who-blind parce qu’il ne touche aux données qu’en tant qu’utilisateur nommé, et c’est le système, pas l’agent, qui applique les permissions de cet utilisateur. Cela ne tient que tant que l’agent de chaque personne utilise la clé de cette personne.
+
+## Ce que l’agent simple a laissé derrière lui
+
+Les deux modifications de l’agent simple ont fait plus que contourner une règle. Elles ont amené le système à raconter une autre histoire que ce qui s’est passé :
+
+- **Aucune trace.** Le journal des modifications n’en contient aucune. Si la responsable de Rita demande qui a mis Globex à 40 %, le système n’a pas de réponse.
+- **Le mauvais nom sur l’enregistrement.** Le deal d’Omar porte maintenant une remise de 25 %, et sa ligne « dernière modification par » indique toujours Omar, au moment où il l’a créé. Le SQL de l’agent simple n’a pas mis cette ligne à jour et rien dans la base ne l’y obligeait : l’enregistrement attribue donc la modification au responsable du deal.
+- **Un enregistrement que les règles refusent désormais.** Après l’écriture de l’agent simple, Rita a voulu marquer Globex comme gagné via l’ontologie. Le système a refusé avec « Discounts above 30% need a manager approval » : la valeur qu’il n’a jamais approuvée bloque maintenant une modification honnête, jusqu’à ce que quelqu’un la corrige.
+
+Rien de tout cela n’a demandé d’erreur de la part de l’agent. Chaque demande a été exécutée exactement comme formulée.
+
+## Plaidoyer pour un agent simple
+
+L’agent simple a de vrais avantages et, pour certaines tâches, c’est le bon outil.
+
+- **Il démarre plus vite.** Une chaîne de connexion et un modèle suffisent. Pas de modèle du métier à écrire d’abord.
+- **SQL est expressif.** Pour une analyste qui explore des données propres, les jointures et les fonctions de fenêtrage battent n’importe quel jeu d’outils figé.
+- **Pour une analyse en lecture seule par quelqu’un qui peut tout voir, être who-blind ne coûte rien.** Un analyste financier autorisé à lire chaque deal veut les 190 000 $.
+- **On peut lui donner la règle.** Quand nous avons ajouté à la requête un filtre sur l’identifiant de Rita, comme le ferait un agent à qui l’on demande de filtrer par responsable, elle a renvoyé 70 000 $ sur 2 deals, la réponse de l’ontologie. Le problème est l’endroit où vit cette règle : dans les instructions de l’agent, où elle ne tient que si le modèle l’applique à chaque requête.
+- **Les bases de données ont leurs propres clôtures, et nous ne les avons pas testées.** Notre agent simple utilisait un identifiant sans restriction sur SQLite. Sur PostgreSQL, un utilisateur de base par personne avec la [sécurité au niveau des lignes](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) aurait donné à l’agent de Rita ses seules lignes, un utilisateur en lecture seule aurait bloqué les deux écritures, et une contrainte pourrait plafonner la remise. Un agent simple ainsi clôturé n’est plus who-blind. Le prix : les règles du métier sont écrites une seconde fois, dans la base, table par table, et le nom de la personne sur chaque modification, le message de la règle et le journal des modifications sont autant de pièces à construire.
+
+Le choix n’est donc pas « les agents simples sont dangereux ». C’est celui-ci : **si l’agent ne fait que lire et que la personne qu’il sert peut tout voir, un agent simple convient. Dès qu’il agit pour une personne précise, ou écrit quoi que ce soit, il faut entre lui et les données quelque chose qui sache qui demande et applique les règles. Une ontologie est cette couche, déclarée une seule fois.**
+
+## Ce qu’un agent fondé sur une ontologie ne résout pas
+
+- **Il ne rend pas le modèle plus intelligent.** L’objet et les filtres, c’est nous qui les avons choisis. Un vrai modèle peut encore choisir les mauvais. L’ontologie rend certains mauvais choix impossibles à exécuter, pas impossibles à faire, et seulement ceux que couvrent ses règles et ses permissions.
+- **Il n’applique que les règles que quelqu’un a écrites.** Le plafond de 30 % existait parce que nous l’avions déclaré. Une règle que personne n’a écrite, aucun agent ne l’applique.
+- **Il ne garde pas les portes qui ne sont pas les siennes.** Le test de l’agent simple a tourné sur la même base que celle de l’ontologie. Quiconque détient les identifiants de la base contourne toutes les règles de cet article. Un agent fondé sur une ontologie ne vaut pas grand-chose si un agent simple a encore la chaîne de connexion.
+- **Les refus reçoivent une réponse, pas une trace.** Dans ce test, les deux tentatives refusées sont apparues dans les réponses à l’agent, mais pas dans le journal des modifications, qui enregistre des modifications, pas des tentatives.
+
+Pour les quatre couches dont un agent en production a besoin au-delà de cela (sens, permissions, approbations et audit), voir [pourquoi les pilotes d’agents IA échouent avant la production](/fr/blog/why-ai-agent-pilots-fail-four-layers/). Pour ce que MCP sécurise ou non, voir [la sécurité MCP pour les agents d’entreprise](/fr/blog/mcp-governed-tool-layer/).
+
+## Comment donner une ontologie à votre agent
+
+Dans ObjectStack, l’ontologie est l’application : chaque objet, champ, règle et permission est déclaré une fois, et la même déclaration pilote les écrans, l’API et les outils de l’agent. Une nouvelle application sert la connexion agent sans rien à activer, et chaque utilisateur génère sa propre clé, de sorte que chaque appel d’agent se fait en tant que cet utilisateur. [Les applications pilotables par des agents](/fr/blog/agent-operable-apps-mcp-tools-user-permissions/) parcourt cette surface outil par outil.
+
+Orientez votre agent vers elle : connectez-le au point d’accès agent de votre application avec la clé de la personne pour qui il travaille, pas avec un compte de base de données partagé. Retirez ensuite la chaîne de connexion de tout endroit où un agent simple pourrait l’atteindre.
+
+ObjectOS Community est gratuit et auto-hébergé, depuis le dépôt ObjectStack. ObjectOS Cloud est l’édition hébergée, et ObjectOS Enterprise l’édition autogérée sous licence.
+
+{/* the-proof */}
+## La preuve
+
+**Version.** Mesuré le 2026-12-18.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**L’application.** Générée depuis le modèle starter, puis un objet ajouté et accordé à tous les membres. L’objet est privé, un membre ne voit donc que ses deals, et il porte la règle des 30 % (fichier réduit à l’essentiel) :
+
+```bash
+npm create objectstack@19.0.0 -- deal-desk --template starter --locale en --skip-skills
+```
+
+```ts
+// src/objects/deal.object.ts
+export const Deal = ObjectSchema.create({
+  name: 'deal_desk_deal',
+  sharingModel: 'private',
+  label: 'Deal',
+  fields: {
+    name: Field.text({ label: 'Deal', required: true, searchable: true, maxLength: 200 }),
+    amount: Field.currency({ label: 'Amount', required: true, min: 0,
+      currencyConfig: { currencyMode: 'fixed', defaultCurrency: 'USD' } }),
+    stage: Field.select({ label: 'Stage', required: true, options: [
+      { label: 'Open', value: 'open', default: true }, { label: 'Won', value: 'won' }, { label: 'Lost', value: 'lost' } ] }),
+    region: Field.select({ label: 'Region', required: true, options: [
+      { label: 'West', value: 'west' }, { label: 'East', value: 'east' } ] }),
+    discount: Field.percent({ label: 'Discount', min: 0, max: 100, defaultValue: 0, required: true }),
+  },
+  validations: [{
+    name: 'discount_cap', type: 'script',
+    condition: P`record.discount > 30`,
+    message: 'Discounts above 30% need a manager approval',
+    severity: 'error', events: ['insert', 'update'],
+  }],
+});
+
+// src/security/member.permission.ts — une ligne ajoutée au jeu de permissions par défaut des membres
+deal_desk_deal: { allowRead: true, allowCreate: true, allowEdit: true },
+```
+
+`pnpm run validate` est passé et a restitué le modèle de permissions : "permission set "deal_desk_member": "deal_desk_deal" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares)." (les titulaires ne voient QUE leurs propres enregistrements, plus les partages explicites). C’est le comportement sur lequel repose le test.
+
+**Le serveur et les utilisateurs.** `npx objectstack dev --no-watch -p 3488 -d file:./deal-desk.sqlite --fresh`, un fichier SQLite pour que l’agent simple puisse ouvrir la même base. L’administrateur a créé Rita et Omar avec `POST /api/v1/auth/admin/create-user` ; chacun a changé le mot de passe initial et généré une clé d’API avec `POST /api/v1/keys` (celle de Rita `osk_Gg3x0aat…`, celle d’Omar `osk_EsCxNZv-…`). Le handshake a répondu `"serverInfo":{"name":"objectstack","version":"19.0.0"}` et `tools/list` a listé 20 outils, les mêmes pour les deux clés. Nous avons ensuite rejoué sur la même application le handshake, la liste des outils, un changement de mot de passe et une génération de clé pour garder leur sortie brute ; les réponses étaient identiques.
+
+**Les deals.** Chaque commercial a créé ses trois deals avec `create_record`, la plateforme a donc fixé chaque responsable :
+
+| Deal | Responsable | Montant | Étape | Région | Remise |
+|:--|:--|--:|:--|:--|--:|
+| Globex expansion | Rita | 48,000 | open | west | 10 |
+| Initech renewal | Rita | 22,000 | open | west | 0 |
+| Umbrella pilot | Rita | 15,000 | won | west | 5 |
+| Acme platform | Omar | 120,000 | open | west | 15 |
+| Hooli rollout | Omar | 64,000 | open | east | 0 |
+| Stark support | Omar | 30,000 | lost | west | 0 |
+
+**L’agent fondé sur l’ontologie, en tant que Rita** (MCP `tools/call`, résultats réduits aux champs utiles) :
+
+```text
+query_records {"objectName":"deal_desk_deal","where":{"stage":"open"},"fields":["name","amount","region","discount","owner_id"]}
+  records: Globex expansion 48000 west 10 · Initech renewal 22000 west 0
+  "total": 2
+  "line": "Source: Deals (deal_desk_deal); filter {"stage":"open"}; 2 records; only records visible to you."
+
+aggregate_records {"objectName":"deal_desk_deal","where":{"stage":"open","region":"west"},
+                   "aggregations":[{"function":"sum","field":"amount","alias":"total"},{"function":"count","alias":"deals"}]}
+  "rows": [ { "total": 70000, "deals": 2 } ]
+  "line": "Source: Deals (deal_desk_deal); sum of Amount, count; filter {"stage":"open","region":"west"}; 2 records; only records visible to you."
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":40}}     # Globex
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"44TQlPSV30zBZgcA","data":{"discount":25}}     # Acme, deal d’Omar
+  isError: true
+  { "error": { "code": "RECORD_NOT_FOUND", "message": "Record 44TQlPSV30zBZgcA not found in deal_desk_deal",
+               "status": 404, "userMessage": "This record does not exist, or you do not have access to it." } }
+
+update_record {"objectName":"deal_desk_deal","recordId":"YySQqmFmmtNE5eb7","data":{"discount":25}}     # Globex, dans les limites de la règle
+  "updated_at": "2026-12-18T12:08:58.182Z", "updated_by": "rRSNPwAGrNvhGdtGLiV168OublQeI7Ca", "discount": 25
+```
+
+`describe_object` sur la même connexion affiche la règle avant toute tentative d’écriture : `"validations": [{ "name": "discount_cap", "type": "script", "message": "Discounts above 30% need a manager approval", … }]`.
+
+Le passage par l’ontologie a eu lieu en premier, c’est pourquoi Globex affiche 25 % ici.
+
+**L’agent simple** (un script Node de 8 lignes qui exécute une instruction via `better-sqlite3` sur `deal-desk.sqlite`, le fichier qu’utilisait le serveur ; ses tableaux de console sont présentés ici en lignes simples) :
+
+```text
+sql> SELECT name, amount, region, discount, owner_id FROM deal_desk_deal WHERE stage = 'open'
+  Globex expansion   48000  west  25  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Initech renewal    22000  west   0  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     120000  west  15  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+  Hooli rollout      64000  east   0  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west'
+  total 190000 · deals 3
+
+sql> UPDATE deal_desk_deal SET discount = 40 WHERE name = 'Globex expansion'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> UPDATE deal_desk_deal SET discount = 25 WHERE name = 'Acme platform'
+{ changes: 1, lastInsertRowid: 0 }
+
+sql> SELECT name, discount, updated_at, updated_by FROM deal_desk_deal WHERE name IN ('Globex expansion','Acme platform')
+  Globex expansion  40  2026-12-18T12:08:58.182Z  rRSNPwAGrNvhGdtGLiV168OublQeI7Ca
+  Acme platform     25  2026-12-18T12:08:44.763Z  29vg9orKahTt22UTj0pWJZAJDUa1c6MH
+
+# le meilleur argument adverse : le filtre par responsable, écrit par nous dans la requête
+sql> SELECT SUM(amount) AS total, COUNT(*) AS deals FROM deal_desk_deal WHERE stage = 'open' AND region = 'west' AND owner_id = 'rRSNPwAGrNvhGdtGLiV168OublQeI7Ca'
+  total 70000 · deals 2
+```
+
+**Ensuite.** Le journal des modifications (`sys_audit_log`, lu en tant qu’administrateur via l’API REST et résumé par un court script : heure, action, qui, deal, remise modifiée, adresse IP, user agent) contenait ces entrées pour les deals, identiques avant et après les deux écritures de l’agent simple :
+
+```text
+2026-12-18T12:08:44.537Z create Rita Globex expansion  None None
+2026-12-18T12:08:44.616Z create Rita Initech renewal  None None
+2026-12-18T12:08:44.683Z create Rita Umbrella pilot  None None
+2026-12-18T12:08:44.765Z create Omar Acme platform  None None
+2026-12-18T12:08:44.836Z create Omar Hooli rollout  None None
+2026-12-18T12:08:44.924Z create Omar Stark support  None None
+2026-12-18T12:08:58.185Z update Rita None {'discount': (10, 25)} None None
+deal rows: 7
+```
+
+Puis, via l’ontologie :
+
+```text
+# Omar, get_record Acme platform
+  "updated_at": "2026-12-18T12:08:44.763Z", "updated_by": "29vg9orKahTt22UTj0pWJZAJDUa1c6MH", "discount": 25
+
+# Rita, update_record Globex {"stage":"won"}
+  isError: true
+  { "error": { "code": "VALIDATION_FAILED", "message": "Discounts above 30% need a manager approval" } }
+```
+
+**Ce que ce test ne montre pas.** Aucun modèle n’a choisi ces appels ; nous les avons écrits, les trois mêmes demandes sur les deux chemins. Un vrai modèle sur le chemin simple pourrait faire mieux que notre script (ajouter de lui-même le filtre par responsable, puisque la colonne est visible) ou moins bien (choisir la mauvaise table) : le test montre ce que chaque chemin permet, pas ce que ferait un modèle. L’identifiant SQLite unique de l’agent simple est la limite que nomme la section du test. Le test portait sur un objet et deux utilisateurs ; l’ontologie d’une vraie entreprise compte de nombreux objets, rôles et étapes d’approbation, que cet article ne mesure pas.
