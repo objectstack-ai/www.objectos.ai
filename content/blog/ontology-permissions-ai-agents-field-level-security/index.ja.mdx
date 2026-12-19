@@ -1,0 +1,351 @@
+---
+title: AI エージェントのオントロジー権限：同じ質問に、違う答え
+description: オントロジー権限を実測：同じリクエストで、マネージャーには従業員 3 名分が給与なしで、人事には 6 名全員分が給与付きで返った。フィールドレベルセキュリティはマネージャーの給与の合計・絞り込み・並べ替えも拒否した。
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: governance
+audience: business
+solutions:
+  - hr
+industries: []
+cover: ./cover.svg
+tags:
+  - AI エージェント
+  - エージェント権限
+  - フィールドレベルセキュリティ
+  - オントロジー
+---
+
+**短い答え**。 はい、権限が AI への指示ではなく、オントロジー、つまり業務レコードの共有された定義に書かれていれば可能です。AI エージェントが送るのと同じリクエストを、2 人それぞれの立場で送りました。内容は「従業員と給与を一覧にして」です。チームマネージャーには部下 3 名が返り、給与はありませんでした。人事パートナーには 6 名全員が給与付きで返りました。マネージャーによる給与の合計、給与での絞り込み、給与順の並べ替えの 3 つのリクエストは拒否されました。管理者でさえ給与は得られませんでした。給与には専用の権限が必要で、誰もそれを付与していなかったからです。違う 2 つの答えが、どちらも正しいのです。
+
+*ObjectStack 19.0.0（2026 年 12 月 19 日に新規インストールで入ったバージョン）で測定。オープンソースのスターターアプリに従業員のレコード型を 1 つ追加して使いました。呼び出しを選んだ AI モデルはありません。すべての呼び出しはスクリプトが、エージェントが送るのと同じ形式で送りました。すべてのリクエストとレスポンスは[証拠](#証拠)にあります。*
+
+## 何を尋ね、何が返ってきたか
+
+スターターアプリに「従業員」レコード型を追加し、氏名、部署、職位、給与の各フィールドと、営業 3 名・エンジニアリング 3 名の計 6 名の従業員を入れました。テストユーザーの Maya と Hana は、それぞれ自分のアカウントでアクセスキーを作成しました。アクセスキーとはソフトウェア用の長いパスワードで、それを使って接続したエージェントはその人として動きます。エージェントの代わりを務めたのは私たちのスクリプトです。本記事で「Maya のエージェント」と書くときは、Maya のキーでエージェントの呼び出しを送るスクリプトを指します。接続先はアプリに組み込まれた MCP エンドポイントです。MCP（Model Context Protocol）は、AI エージェントがシステムのツールを呼び出すための標準的な方法です。
+
+- **Maya** はチームマネージャーです。どのレコードに届くかを決めるルールである行レベルセキュリティにより、彼女が読めるのは自分が所有する従業員レコード、つまり営業の 3 名だけです。この 3 名がテスト上の彼女のチームです。
+- **Hana** は人事パートナーです。すべての従業員レコードを読め、給与を開く唯一の権限を持っています。
+- アプリ組み込みの**管理者**が、比較のため同じ呼び出しを送りました。これは開発環境を新規インストールすると作られるアカウントです。アプリを管理し、すべてのレコードを開けますが、アプリ自身が宣言する権限は 1 つも持っておらず、給与の権限もその 1 つです。
+
+| 何をしたか | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| Maya として、全従業員の氏名・部署・職位・給与を要求 | 自分の部下 3 名。氏名、部署、職位あり。**給与はなく、この回答のどこにも給与があることは示されない**。 | マネージャーの回答は彼女が見てよい範囲では完全で、給与をうかがわせるものは何もない。 |
+| 同じ質問を Hana として | 6 名全員、それぞれ給与付き。64,000 から 155,000。 | 同じ質問に違う答え。どちらも正しい。 |
+| 同じ質問を管理者として | 6 名全員、給与なし。さらに、給与は存在するがこの人には見えないこと、空とは決して言わないことをエージェントに伝える注記。 | 管理者は「何でも見られる」と同じではない。給与は専用の権限で開く。 |
+| 各人として、部署別の給与合計を要求 | Maya：**拒否**。Hana：営業 244,000、エンジニアリング 404,000。管理者：**拒否**。 | 隠されたフィールドを合計として読み戻すことはできない。 |
+| 90,000 を超える人と、給与順の全員一覧を要求 | Maya と管理者：**拒否**。隠されたフィールドでの絞り込みや並べ替えは値を漏らすため。Hana：4 名の名前と並べ替えた一覧。 | 隠されたフィールドは、はい・いいえの答えや順序としても読み戻せない。 |
+| 特定の従業員 1 名のレコードを、エージェント経由とアプリのデータインターフェース直接の両方で要求 | Maya：部下のレコードは給与なし。エンジニアのレコードは「存在しないか、アクセス権がありません」。Hana：両方のレコードを給与付きで。 | これらの読み取りでは、エージェントは直接読み取りと同じフィールドを得た。どちらの経路も多くは見せなかった。 |
+
+## 行と列：2 つの別々の問い
+
+業務データに対する権限は 2 つの問いに答えます。今回のテストはそれをきれいに切り分けます。
+
+**どのレコードか？** これが行レベルセキュリティです。Maya の 3 名と Hana の 6 名の違いが行の答えです。以前の[営業パイプラインのテスト](/ja/blog/can-you-trust-the-ai-pipeline-number/)はこの半分だけを測りました。営業担当 2 名がステージ別のパイプラインを尋ね、それぞれ自分の商談の合計を得ました。その記事は、フィールドを隠すことはテストしていないと明記していました。
+
+**それらのレコードのどのフィールドか？** これがフィールドレベルセキュリティです。給与のような 1 つのフィールドに対するルールで、その人がレコード自体は開ける場合でも、誰がそのフィールドを読めるかを決めます。Dataverse の基盤である Microsoft の Power Platform は、同じ考え方を列レベルセキュリティと呼んでいます。本記事はこの半分を測ります。Maya は Alice Moreno のレコードを開けます。Alice は彼女のチームにいるからです。それでも Alice の給与は読めません。
+
+ObjectStack では、この 2 つの半分はどちらもオントロジーの中で一度だけ宣言します。給与フィールド自体に書かれた、フィールドレベルのルールの全体がこれです。
+
+```typescript
+salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
+```
+
+平たく言えば、このフィールドを読むには「報酬の閲覧」という権限が必要です。権限セットとは、職位に応じて人に配られる、名前の付いた権限の束で、これがその権限を運びます。私たちのアプリでは、人事パートナーのセットだけがそれを持ちます。ランタイム、つまりアプリを動かしてすべてのリクエストに答えるサーバーは、テストしたすべての経路でこのルールを適用しました。エージェントの一覧・合計・単一レコードのツール、アプリのデータインターフェース、そしてエージェントが何かを尋ねる前に読むレコード型の説明です。
+
+## 裏口テスト
+
+一覧からフィールドを隠すのは簡単な部分です。難しいのは裏口です。給与を読めないエージェントでも、1 人しかいない部署の給与合計や、90,000 を超える人の一覧、給与順に並べたチームを求めることはできます。こうした答えはどれも、数字を見せないまま数字を漏らします。私たちはこれを**裏口テスト**と呼びます。隠されたフィールドは、合計、絞り込み、並べ替えのどれからも読み戻せないときに初めて隠されたと言えます。
+
+Maya のエージェントは給与に届く 5 つの方法を試しました。一覧、単一レコード、部署別の合計、90,000 超の絞り込み、給与順の並べ替えです。**どれも給与や給与から導けるものを返しませんでした**。3 つの裏口はすべて拒否されました。絞り込みと並べ替えの拒否は理由を示しています。隠されたフィールドでの絞り込み、並べ替え、グループ化、集計は `would leak its values`（その値を漏らす）というものです。合計の拒否は、給与の合計は許可されていないとだけ述べています。管理者も同じ拒否を受けました。権限を持つ Hana は 5 つすべての答えを得ました。
+
+[ObjectStack のドキュメント](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60)は、給与のような機密性の高いフィールドにまさにこの形を勧めています。フィールド自体に必要な権限を書き、より広い権限では再び開けないようにする形です。より弱い形もあります。権限セットでフィールドを「読み取り不可」にできますが、その人が持つ別のセットがそれを読み取り可としていれば、そちらが勝ちます。権限は足し合わされるからです。給与については、要件をフィールドに置いてください。私たちがテストしたのはフィールド上の要件だけで、弱い形はテストしていません。
+
+## 「いいえ」の 2 つの伝え方
+
+マネージャーと管理者はどちらも給与を拒否されましたが、伝えられた内容は違い、その違いは意図されたものです。
+
+管理者のエージェントには、従業員レコードの説明の中で給与が示されるので、このフィールドは管理者にとって秘密ではありません。給与を求めると、回答はフィールドが存在するもののフィールドレベルセキュリティによりこの人は読めないと述べ、続けて `Say they are not visible to you; never say they are empty or blank.`（あなたには見えないと言い、空だとは決して言わないこと）と伝えました。これで最悪の失敗、つまりエージェントが「この従業員には給与がない」と報告することを防げます。
+
+マネージャーのエージェントには、このフィールドがまったく示されません。従業員レコードの説明には氏名、部署、職位が並び、給与はありません。一覧で給与を名指しで求めても、レコードは給与なしで、注記もなく返りました。給与について一度も尋ねないマネージャーは、そのフィールドがあることを知らされません。
+
+これには代償があり、彼女が実際に尋ねたときに表れます。Maya の拒否された 3 つのリクエスト、つまり合計、絞り込み、並べ替えには、エージェントへの追加の指示 `tell the user this data is not recorded`（このデータは記録されていないとユーザーに伝えること）が付いていました。給与は記録されています。Maya が読めないだけです。同じ回答は逆のことも言っています。絞り込みと並べ替えの拒否は給与を `hidden field`（隠されたフィールド）と呼び、ユーザー向けの正しいメッセージ `a field you do not have access to`（アクセス権のないフィールド）を添えています。合計の拒否にはそのようなメッセージはありません。つまり、給与を名指しで尋ねたエージェントはフィールドが存在することを知り、正しい理由の横に誤った理由も渡されます。3 つのどれでも数字は漏れていません。ループの中にモデルはいなかったので、モデルがどちらの理由を繰り返すかは言えません。指示に文字どおり従うモデルなら、会社は給与を記録していないとマネージャーに伝えるでしょう。私たちはこの文言を欠陥として数えます。
+
+## テストした 2 つの経路で同じルール
+
+ドキュメントの[セキュリティモデル](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737)は、エージェントの呼び出しはすべて接続した人として実行され、行レベルとフィールドレベルのセキュリティが `exactly as they do to a person`（人に対するのとまったく同じように）適用されると述べています。私たちは届く範囲の経路でこの主張を確かめました。Maya として、エージェントの単一レコード読み取りとアプリのデータインターフェースによる直接読み取りは、Alice Moreno について同じフィールドを返し、チーム外のエンジニアについて同じ「存在しないか、アクセス権がありません」を返しました。Hana として、両方の経路が Alice に 92,000、そのエンジニアに 128,000 を返しました。データインターフェース経由の完全な一覧は、3 人とも、エージェントの一覧と同じレコードを含み、給与があったのは Hana の一覧だけでした。
+
+これが、権限をオントロジーで宣言することの効用です。ルールは保護するフィールドのすぐ隣に一度だけ書かれ、エージェントがずれていく第 2 のコピーはありません。権限がどこで適用されるか、なぜデータがモデルに届く前にチェックが走らなければならないかは、[AI エージェントの権限はどこで適用されるか](/en/blog/objectos-agent-permission-boundaries/)で扱っています。今回のテストが測ったのは、送った 1 回の合計、1 回の絞り込み、1 回の並べ替えを含め、給与に対するフィールドチェックが持ちこたえたことです。
+
+## 別の場所で行うという選択肢
+
+共有の業務データモデルで列を隠すことは ObjectStack に特有のものではなく、有力な選択肢がいくつかあります。
+
+- **Palantir Foundry の Ontology**。Foundry のドキュメントは、オブジェクト型に設定する[オブジェクトとプロパティのセキュリティポリシー](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)を説明しており、行レベル、列レベル、セルレベル（1 レコードの 1 フィールド）の権限を 1 つの機能で提供します。データがすでに Foundry にあるなら、給与のルールを書く自然な場所はそこです。Foundry のページは自らの限界も明記しています。これらの制御はデータを読み取るときに適用され、下流の出力やエクスポートには及びません。「Palantir ontology permissions」で検索する方への用語の補足です。Foundry の[ドキュメント](https://www.palantir.com/docs/foundry/object-permissioning/overview/)は、オブジェクト型やアクション型といったオントロジーの定義に対する権限と、データそのものに対する権限を分けています。本記事の 2 つの問いはデータの側にあり、Foundry はそれをオブジェクトセキュリティと呼んでいます。
+- **Microsoft Power Platform と Dataverse**。Microsoft の[列レベルセキュリティ](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security)は、列の読み取りや設定を制限し、値の一部だけを見せるマスキングもできます。組織全体で一度設定し、すべてのデータリクエストに適用されます。私たちの測定との違いが 1 つあります。Microsoft のページによれば、列レベルセキュリティはシステム管理者には適用されず、データが管理者から隠されることはありません。私たちのテストでは、管理者に給与は示されませんでした。その後に権限を付与することはしていません。
+- **データベースそのもの**。データベースの列ごとのアクセス権や制限付きビュー（テーブルを絞り込んだ版）は、1 つのプラットフォームだけでなく、接続するすべてのツールに効きます。多くのシステムが同じテーブルを読むなら、それが適切な下限です。
+
+オントロジーの経路が加えるものは、もっと限られています。ルールはアプリの定義の中に、レビュー担当者が変更の中で読める 1 行として存在し、同じルールがデータインターフェースとエージェントを律します。ドキュメントによればアプリの画面も同様ですが、私たちは画面を開いていません。データベースはアプリ全体で共有される 1 つのログインしか見ないことが多く、そこで人と職位を作り直さない限り、Maya と Hana を区別できません。
+
+## これで解決しないこと
+
+- **モデルを制御しない**。拒否や隠されたフィールドについての注記はエージェントに渡されます。モデルがそれを正確に伝えるかどうかは、モデルの性質です。私たちはスクリプトで呼び出しを送り、モデルは測っていません。
+- **ルールを決めてはくれない**。給与に専用の権限が必要だと決め、誰が持つかを決める人が必要です。ランタイムは宣言されたものを適用します。誰も機密と宣言していないフィールドは、レコードを開ける人なら誰でも読めます。
+- **人を止めない**。Hana は給与を読み、どこにでも貼り付けられます。フィールドレベルセキュリティが決めるのはシステムが何を渡すかであり、人がそれをどうするかではありません。
+- **管理者を締め出すわけではない**。管理者が給与を得られなかったのは誰も付与していなかったからで、それは既定値であって壁ではありません。この同じ管理者が Maya と Hana に職位を割り当てており、インストール自身の起動メッセージも、このアカウントに権限セットを付与できると述べています。管理者が自分に人事の職位を割り当てることはテストしていません。誰が給与の権限を配れるかは、あなたが決め、監査すべきことです。
+- **マネージャーのエージェントは「記録されていない」と伝えられる**。前述のとおり、給与に関するリクエストへの拒否はどれも、データは記録されていないと言うようマネージャーのエージェントに指示します。数字は漏れませんが、理由が間違っています。
+- **測ったのは 1 つの構成だけ**。レコード型 1 つ、隠されたフィールド 1 つ、読み取りのみ、19.0.0、ローカルの開発サーバー上です。試した裏口は、部署別の合計 1 回、「より大きい」の絞り込み 1 回、降順の並べ替え 1 回です。平均、最小値、最大値、給与でのグループ化、エージェントの 20 のツールのうち残り 15 はテストしていません。マスキング（値の一部だけを表示）、給与への書き込み、給与に基づく保存済みの指標、権限セットごとの弱いルール、ホスト型（クラウド）エディションもテストしていません。
+
+## あなたのエージェントをここに向ける
+
+社内で誰かがエージェントに給与、健康データ、利益率について尋ねるなら、エージェントを各人のキーで本人として接続し、要件をフィールドに置いてください。[エージェントを ObjectStack に向けて](/en/blog/how-to-point-your-agent-at-objectstack/)、そのルールを誰かがレビューする変更として書かせましょう。そもそもエージェントがなぜユーザーとして動くべきかは[AI エージェントはどう企業の権限境界の内側にとどまるか](/ja/blog/ai-agent-business-data-security-boundaries/)を、なぜ全員が同じツールを見て違う答えを得るのかは[エージェントが操作できるアプリ](/ja/blog/agent-operable-apps-mcp-tools-user-permissions/)を、管理者がユーザーにレコードが届かない理由をどう説明するかは[営業から顧客が見えない](/ja/blog/sales-cant-see-the-customer-how-does-an-admin-answer/)を、権限の変更を出荷前に捕まえるには[アクセスマトリクスのスナップショットゲート](/ja/blog/catch-ai-silent-permission-change-access-matrix-gate/)をご覧ください。用語は用語集の[オントロジー](/ja/glossary/ontology/)、[行レベルセキュリティ](/ja/glossary/row-level-security/)、[MCP](/en/glossary/mcp/)にあります。
+
+{/* the-proof */}
+## 証拠
+
+ここまでの内容はすべて 2026-12-19 に ObjectStack **19.0.0** で測定しました。レスポンスは重要なフィールドに絞っています。`…` は省略を示し、`$B` は `http://localhost:3489` です。すべての呼び出しはスクリプトが `fetch` で送り、ここでは同等の `curl` コマンドとして示しています。モデルは関与していません。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 準備
+
+タグ `@objectstack/cli@19.0.0`（コミット [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）のスターター例を、公開済みの 19.0.0 パッケージでインストールしました。`workspace:*` の依存は `19.0.0` にし、テストとテスト専用の開発依存は外しています。
+
+```text
+$ git -C ~/objectstack archive '@objectstack/cli@19.0.0' examples/app-starter | tar -x --strip-components=2
+$ npm install
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+レコード型 1 つ、`src/objects/employee.object.ts`（一部省略：`icon` と `description` を除外）を `src/objects/index.ts` からエクスポートします。非公開なので、権限セットが広げない限り、人は自分が所有する従業員レコードしか読めません。
+
+```typescript
+export const Employee = ObjectSchema.create({
+  name: 'biz_employee',
+  sharingModel: 'private',
+  label: 'Employee',
+  pluralLabel: 'Employees',
+  fields: {
+    name: Field.text({ label: 'Name', required: true, searchable: true, maxLength: 200 }),
+    department: Field.select({ label: 'Department', options: [
+      { label: 'Sales', value: 'sales' }, { label: 'Engineering', value: 'engineering' } ] }),
+    job_title: Field.text({ label: 'Job Title', maxLength: 200 }),
+    salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
+  },
+});
+```
+
+権限、2 つの権限セット、2 つの職位を `src/security/people.ts` に置きます。セットは `src/security/index.ts` からエクスポートし、職位とケイパビリティは `positions` と `capabilities` として `objectstack.config.ts` に追加します。
+
+```typescript
+export const ViewCompensation = defineCapability({
+  name: 'biz.view_compensation', label: 'View Compensation', description: 'Read salary fields.', scope: 'org',
+});
+export const TeamLeadPermissionSet = definePermissionSet({
+  name: 'biz_team_lead', label: 'Team Lead',
+  objects: { biz_employee: { allowRead: true } },
+});
+export const HrPermissionSet = definePermissionSet({
+  name: 'biz_hr', label: 'HR Partner',
+  systemPermissions: ['biz.view_compensation'],
+  objects: { biz_employee: { allowRead: true, viewAllRecords: true } },
+});
+export const TeamManagerPosition = definePosition({ name: 'biz_team_manager', label: 'Team Manager', permissionSets: ['biz_team_lead'] });
+export const HrPartnerPosition = definePosition({ name: 'biz_hr_partner', label: 'HR Partner', permissionSets: ['biz_hr'] });
+```
+
+`src/data/index.ts` に、氏名をキーとして 6 名の従業員をシードしました。Alice Moreno（営業、92,000）、Bram Okafor（営業、88,000）、Chiara Lund（営業、64,000）、Dev Raman（エンジニアリング、128,000）、Elif Sato（エンジニアリング、121,000）、Farah Quist（エンジニアリング、155,000）。
+
+コンパイルは、チームリードのセットが行レベルにもたらす結果を警告として示します。
+
+```text
+$ npx os compile
+  …
+  ⚠ permission set "biz_team_lead": "biz_employee" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares).
+    fix: If that is intended (personal data), ignore this. Otherwise add readScope: 'org', or widen the object's sharingModel. …
+    rule: security-private-no-readscope  at permissions[3].objects.biz_employee.readScope
+  …
+  ✓ Build complete (172ms)
+  ⚠ 5 author-time warning(s) — see above
+  …
+  Security: 2 Positions  4 Permissions
+  …
+```
+
+続いて、新しい使い捨てのデータベースです。起動バナーは、組み込み管理者が何を持つかを示しています。
+
+```text
+$ npx os dev --fresh -p 3489
+  …
+  ✓ Server is ready
+  …
+  ➜  MCP:       http://localhost:3489/api/v1/mcp
+  …
+  🔑  Dev admin: admin@objectos.ai / admin123
+      seeded on empty DB · dev only — do not use in production
+      platform admin — Setup, Studio and every record, but NO app-declared capability, so
+      an app that gates navigation on requiredPermissions may show it an empty menu; grant
+      it a permission set under Setup → Users, or sign in as an account your app seeds
+  …
+  Seeds:   com.example.starter 21 rows
+  …
+```
+
+### 2 人、2 本のキー
+
+管理者がサインインし、`POST /api/v1/auth/admin/create-user` で `maya@example.com` と `hana@example.com` を作成し、それぞれにデータ行として職位を割り当てます。2 人はそれぞれサインインして仮パスワードを変更し（`POST /api/v1/auth/change-password`）、もう一度サインインして自分のアカウントでアクセスキーを発行します。管理者も 1 本発行します。
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"JlUMk2bsSAfyyfqs68kOBrG1wMuK2dAA","position":"biz_team_manager"}'
+HTTP 201
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"IzoSdbaSWeFUwDxoPyCRHhwykOVyH1dq","position":"biz_hr_partner"}'
+HTTP 201
+$ curl -b maya.jar -X POST $B/api/v1/keys -d '{"name":"maya-agent"}'
+HTTP 201
+{"success":true,"data":{…,"name":"maya-agent","prefix":"osk_…","key":"osk_…",…}}
+```
+
+シードされた行はすべて管理者の所有です。管理者は営業の 3 名を Maya に渡します（`owner_id` を付けた `PATCH /api/v1/data/biz_employee/:id` を 3 回、いずれも `200` で応答）。
+
+以下のエージェント呼び出しはすべて、`Authorization: Bearer` とその人のキーを付けた、`/api/v1/mcp` への JSON-RPC `tools/call` です。ハンドシェイクは `"serverInfo":{"name":"objectstack","version":"19.0.0"}` を返し、ツール一覧には `describe_object`、`query_records`、`aggregate_records`、`get_record` を含む 20 のツールがあります。
+
+### 1. レコード型の中身について、エージェントが伝えられること
+
+```text
+# describe_object {"objectName":"biz_employee"} — field names only
+MAYA   … owner_id, name, department, job_title
+HANA   … owner_id, name, department, job_title, salary
+ADMIN  … owner_id, name, department, job_title, salary
+```
+
+### 2. 同じ質問を、各人として
+
+```text
+# query_records {"objectName":"biz_employee","fields":["name","department","job_title","salary"],"limit":50}
+
+# as MAYA
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund",  "department": "sales", …, "job_title": "Sales Development Rep" },
+             { "name": "Bram Okafor",  "department": "sales", …, "job_title": "Account Executive" },
+             { "name": "Alice Moreno", "department": "sales", …, "job_title": "Account Executive" } ],
+"total": 3, "hasMore": false,
+"source": { "scope": "visible_to_you", "records": 3,
+  "line": "Source: Employees (biz_employee); 3 records; only records visible to you." }
+
+# as HANA
+"records": [ { "name": "Chiara Lund",  …, "salary": 64000 },
+             { "name": "Elif Sato",    …, "salary": 121000 },
+             { "name": "Farah Quist",  …, "salary": 155000 },
+             { "name": "Dev Raman",    …, "salary": 128000 },
+             { "name": "Bram Okafor",  …, "salary": 88000 },
+             { "name": "Alice Moreno", …, "salary": 92000 } ],
+"total": 6, …
+
+# as the ADMINISTRATOR
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund", "department": "sales", …, "job_title": "Sales Development Rep" }, … 6 records, no salary ],
+"total": 6, "hasMore": false,
+"withheldFields": [ "salary" ],
+"withheldFieldsNote": "The fields in withheldFields exist on this object, but field-level security does not let you
+  read them, so they are left out of these records. Say they are not visible to you; never say they are empty or blank.",
+"source": { "records": 6, … }
+```
+
+`fields` を付けない同じ呼び出しも、各人に同じ形を返しました。Maya の 3 件のレコードには `salary` キーも注記もありません。
+
+### 3. 裏口
+
+```text
+# aggregate_records {"objectName":"biz_employee",
+#   "aggregations":[{"function":"sum","field":"salary","alias":"payroll"},{"function":"count","alias":"people"}],
+#   "groupBy":["department"]}
+
+# as MAYA
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Field read denied: not permitted to aggregate [salary] on 'biz_employee'", "status": 403 },
+  "notRecorded": { "object": "biz_employee", "fields": [ "salary" ] },
+  "ifNotRecorded": "What notRecorded names is not recorded here, so nothing was read: tell the user this data is not
+    recorded, never report 0 or an empty result for it, and do not answer with another object or field in its place." }
+
+# as HANA
+"rows": [ { "department": "sales",       "payroll": 244000, "people": 3 },
+          { "department": "engineering", "payroll": 404000, "people": 3 } ],
+"source": { "line": "Source: Employees (biz_employee); sum of Salary, count; grouped by Department; 6 records; only records visible to you." }
+
+# as the ADMINISTRATOR
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Field read denied: not permitted to aggregate [salary] on 'biz_employee'", "status": 403 } }
+```
+
+給与を使わない部署別の件数は全員に返りました。Maya は営業 3、Hana と管理者は営業 3・エンジニアリング 3 です。
+
+```text
+# query_records {"objectName":"biz_employee","fields":["name"],"where":{"salary":{"$gt":90000}},"limit":50}
+# query_records {"objectName":"biz_employee","fields":["name"],"orderBy":[{"field":"salary","order":"desc"}],"limit":50}
+
+# as MAYA and as the ADMINISTRATOR, both calls
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Access denied: query on 'biz_employee' references field(s) not readable by the caller: salary.
+      Filtering, sorting, grouping, or aggregating by a hidden field would leak its values (filter oracle) — remove these
+      predicates or grant field read access.",
+    "status": 403,
+    "userMessage": "This request filters, sorts or groups by a field you do not have access to. Remove that condition
+      and try again, or contact your administrator if you need access." },
+  "notRecorded": …, "ifNotRecorded": …  (Maya only; see below) }
+
+# as HANA
+filter  → "records": [ { "name": "Elif Sato" }, { "name": "Farah Quist" }, { "name": "Dev Raman" }, { "name": "Alice Moreno" } ], "total": 4
+sort    → Farah Quist, Dev Raman, Elif Sato, Alice Moreno, Bram Okafor, Chiara Lund
+```
+
+Maya の 2 つの拒否には、拒否された合計と同じ `notRecorded` ブロックが付いています。管理者の拒否には付いていません。
+
+### 4. 1 件のレコードを、エージェント経由と直接で
+
+```text
+# get_record {"objectName":"biz_employee","recordId":"rhyj9Q-31RAXScEO"}  (Alice Moreno, on Maya's team)
+MAYA   { "id": "rhyj9Q-31RAXScEO", …, "owner_id": "JlUMk2bsSAfyyfqs68kOBrG1wMuK2dAA",
+         "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive" }
+HANA   { …, "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive", "salary": 92000 }
+ADMIN  { …, "job_title": "Account Executive", "withheldFields": [ "salary" ], "withheldFieldsNote": "…" }
+
+# get_record {"objectName":"biz_employee","recordId":"r_XDqtrWDzNS4afj"}  (Dev Raman, engineering)
+MAYA   isError: true  { "error": { "code": "RECORD_NOT_FOUND", "status": 404,
+         "userMessage": "This record does not exist, or you do not have access to it." } }
+HANA   { …, "name": "Dev Raman", "department": "engineering", "job_title": "Software Engineer", "salary": 128000 }
+```
+
+アプリのデータインターフェースを、同じキーで、間にエージェントを挟まずに使った場合です。
+
+```text
+$ curl -H "Authorization: Bearer $KEY" $B/api/v1/data/biz_employee/rhyj9Q-31RAXScEO
+MAYA   {"object":"biz_employee","id":"rhyj9Q-31RAXScEO","record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive"}}
+HANA   {…,"record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive","salary":92000}}
+ADMIN  {…,"record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive"}}
+
+$ curl -H "Authorization: Bearer $KEY" $B/api/v1/data/biz_employee/r_XDqtrWDzNS4afj
+MAYA   {"error":"Record r_XDqtrWDzNS4afj not found in biz_employee","code":"RECORD_NOT_FOUND",
+        "userMessage":"This record does not exist, or you do not have access to it."}
+HANA   {…,"record":{…,"name":"Dev Raman",…,"salary":128000}}
+
+$ curl -H "Authorization: Bearer $KEY" "$B/api/v1/data/biz_employee?limit=50"
+MAYA   "total":3, no "salary" key in any record
+HANA   "total":6, "salary" in every record
+ADMIN  "total":6, no "salary" key in any record
+```
+
+`withheldFields` の注記を付けるのはエージェント接続だけです。データインターフェースは注記なしでフィールドを省きます。
+
+### 出典（19.0.0 タグ）
+
+- `permissions/field-level-security.mdx`：[31–60 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60)（機密度による選択：給与には `requiredPermissions`）と [317–331 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L317-L331)（フィールドの権限はセット間で和集合になる）。
+- `ai/connect-mcp.mdx`：[732–737 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737)（すべての呼び出しは呼び出し元として実行され、フィールドレベルセキュリティも含まれる）。
+- Palantir Foundry の [Object permissioning overview](https://www.palantir.com/docs/foundry/object-permissioning/overview/)（オントロジーのリソースとデータの区別）と [Managing object security](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)（オブジェクトとプロパティのセキュリティポリシー）、および Microsoft Power Platform の [Column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security)（システム管理者には適用されない）。いずれも 2026-12-19 に閲覧。

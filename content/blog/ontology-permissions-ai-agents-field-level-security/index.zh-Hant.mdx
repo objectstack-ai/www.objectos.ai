@@ -1,0 +1,352 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: AI Agent 的本體權限：同一個問題，不同的答案
+description: 本體權限實測：同一個請求，經理拿到 3 名員工且沒有工資，人事拿到全部 6 名員工和工資。欄位級權限控制還拒絕了經理對工資的合計、篩選和排序。
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: governance
+audience: business
+solutions:
+  - hr
+industries: []
+cover: ./cover.svg
+tags:
+  - AI Agent
+  - Agent 權限
+  - 欄位級權限控制
+  - 本體
+---
+
+**簡短的回答**。 可以，前提是權限寫在本體裡，而不是寫在給 AI 的指令裡。本體就是你的業務記錄的共享定義。我們以兩個人的身份，各發了一次 AI Agent 會發的請求：列出員工和他們的工資。團隊經理拿到了她的三名下屬，沒有工資。人事夥伴拿到了全部六人，帶工資。經理對工資的合計、按工資篩選、按工資排序，三個請求都被拒絕。連管理員也沒拿到工資：工資需要單獨授權，而沒有人給過。兩個不同的答案，都對。
+
+*基於 ObjectStack 19.0.0 實測，即 2026 年 12 月 19 日新安裝得到的版本；用的是開源 Starter 示例應用，加了一種員工記錄型別。呼叫不是 AI 模型選的：每一次呼叫都由腳本按 Agent 傳送的格式發出。所有請求和響應見[證據](#證據)。*
+
+## 我們問了什麼，得到了什麼
+
+我們在 Starter 應用里加了一種「員工」記錄型別，欄位有姓名、部門、職位和工資，並放入六名員工：銷售三人，工程三人。兩位測試使用者 Maya 和 Hana 各自在自己的賬號上建立了一把訪問金鑰。訪問金鑰是給軟體用的長密碼，Agent 用它連線，就以這個人的身份行事。我們的腳本代替了 Agent：本文說「Maya 的 Agent」，指的是用 Maya 的金鑰傳送 Agent 呼叫的那個腳本。連線走的是應用內建的 MCP 端點。MCP 即 Model Context Protocol（模型上下文協議），是 AI Agent 呼叫一個系統的工具的標準方式。
+
+- **Maya** 是團隊經理。行級權限決定一個人能碰到哪些記錄，它只讓她讀自己名下的員工記錄：銷售的三人，在本測試裡代表她的團隊。
+- **Hana** 是人事夥伴（HR）。她能讀每一條員工記錄，並且持有唯一一項能開啟工資的授權。
+- 應用內建的**管理員**用同樣的呼叫做對照。這是全新開發環境安裝時自動建立的賬號。它管理應用、能開啟每一條記錄，但不持有應用自己宣告的任何授權，而工資授權正是其中之一。
+
+| 我們做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| 以 Maya 的身份，要每名員工的姓名、部門、職位和工資 | 三名員工，都是她的。有姓名、部門和職位。**沒有工資，這個回答裡也沒有任何內容表明存在工資欄位**。 | 經理的回答對她能看的範圍是完整的，其中沒有任何關於工資的暗示。 |
+| 同樣的問題，以 Hana 的身份 | 全部六名員工，每人都有工資，從 64,000 到 155,000。 | 同一個問題，不同的答案。兩個都對。 |
+| 同樣的問題，以管理員的身份 | 全部六名員工，沒有工資，另附一段說明，告訴 Agent 工資欄位存在但此人看不到，且不得說它是空的。 | 管理員不等於「什麼都能看」。工資由它自己的授權開啟。 |
+| 以每個人的身份，要按部門的工資合計 | Maya：**被拒絕**。Hana：銷售 244,000，工程 404,000。管理員：**被拒絕**。 | 隱藏的欄位不能以合計的形式被讀回來。 |
+| 問誰的工資高於 90,000，以及所有人按工資排序 | Maya 和管理員：**被拒絕**，因為在隱藏欄位上篩選或排序會把它洩露出去。Hana：四個名字，以及排好的名單。 | 隱藏的欄位也不能以「是或否」或者先後順序的形式被讀回來。 |
+| 要某一名員工的記錄，經 Agent 讀一次，再直接經應用的資料介面讀一次 | Maya：她下屬的記錄，沒有工資；一名工程師的記錄回答「不存在，或你無權訪問」。Hana：兩條記錄都有，帶工資。 | 在這些讀取上，Agent 拿到的欄位和直接讀取一樣。哪條路徑都沒有多給。 |
+
+## 行與列：行級權限與欄位級權限控制是兩個問題
+
+業務資料上的一項權限要回答兩個問題，這次測試把它們分得很清楚。
+
+**哪些記錄？** 這是行級權限。Maya 的三名員工對 Hana 的六名，就是行的答案。我們[之前對銷售管道的測試](/zh-Hant/blog/can-you-trust-the-ai-pipeline-number/)只測了這一半：兩位銷售按階段問銷售管道，各自拿到自己商機的合計。那篇文章明確說過，隱藏欄位沒有測。
+
+**這些記錄的哪些欄位？** 這是欄位級權限控制：對某一個欄位（比如工資）的規則，決定誰能讀它，哪怕這個人能開啟記錄本身。微軟的 Power Platform（Dataverse 所在的平台）把同一個思路叫作列級安全。本文測的是這一半。Maya 能開啟 Alice Moreno 的記錄，因為 Alice 在她的團隊裡，但仍然讀不到 Alice 的工資。
+
+在 ObjectStack 裡，這兩半都只在本體裡宣告一次。下面就是完整的欄位級規則，寫在工資欄位本身上：
+
+```typescript
+salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
+```
+
+用白話說：讀這個欄位需要「檢視薪酬」這項授權。權限集是一組有名字的授權，按職位分發給人，由它來攜帶這項授權。在我們的應用裡，只有人事夥伴的權限集帶著它。執行環境，也就是執行應用、回答每一個請求的伺服器，在我們測過的每條路徑上都執行了這條規則：Agent 的列表、合計和單條記錄工具，應用的資料介面，以及 Agent 提問之前會讀的那份記錄型別說明。
+
+## 側門測試
+
+把一個欄位從列表裡藏起來是容易的部分。難的是側門。一個讀不到工資的 Agent，仍然可以問一個只有一個人的部門的工資合計，問誰的工資高於 90,000，或者要團隊按工資排序。這些回答每一個都能在不顯示數字的情況下洩露它。我們把這稱為**側門測試**：一個隱藏欄位，只有在不能通過合計、篩選或排序被讀回來時，才算真的隱藏了。
+
+Maya 的 Agent 嘗試了五種途徑去碰工資：列表、單條記錄、按部門合計、高於 90,000 的篩選、按工資排名。**沒有一個返回工資，或者由工資推出的任何東西**。三個側門都被拒絕。篩選和排序的拒絕說明了原因：在隱藏欄位上篩選、排序、分組或聚合 `would leak its values`（會洩露它的值）。合計的拒絕只說不允許對工資做合計。管理員得到了同樣的拒絕。持有授權的 Hana 五個回答都拿到了。
+
+[ObjectStack 文件](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60)對工資這類高敏感欄位推薦的正是這種寫法：把所需授權寫在欄位本身上，任何更寬的權限都不能重新開啟它。還有一種較弱的寫法：權限集可以把一個欄位標為「不可讀」，但此人持有的任何另一個權限集只要把它標為可讀，就會勝出，因為授權是相加的。對工資，請把要求寫在欄位上。我們只測了欄位上的授權要求，沒有測那種較弱的寫法。
+
+## 兩種說「不」的方式
+
+經理和管理員都被拒絕讀工資，但他們得到的說法不同，而這種不同是有意的。
+
+管理員的 Agent 在員工記錄的說明裡能看到工資欄位，所以這個欄位對他們不是秘密。當它要工資時，回答說這個欄位存在，但欄位級權限控制不允許此人讀取，然後是：`Say they are not visible to you; never say they are empty or blank.`（說你看不到它們；永遠不要說它們是空的。）這擋住了最壞的失敗：Agent 報告說某位員工沒有工資。
+
+經理的 Agent 根本看不到這個欄位。它拿到的員工記錄說明裡列著姓名、部門和職位，沒有工資。當它在列表裡點名要工資時，記錄返回時沒有工資，也沒有任何說明。一個從不問工資的經理，永遠不會被告知存在這個欄位。
+
+這有代價，一旦她真的去問就會顯現。Maya 被拒絕的三個請求，也就是合計、篩選和排序，都附帶了一條給 Agent 的額外指令：`tell the user this data is not recorded`（告訴使用者這項資料沒有記錄）。工資是有記錄的；只是 Maya 不能讀。同一批迴答裡也有相反的說法。篩選和排序的拒絕把工資稱為 `hidden field`（隱藏欄位），並附帶一條正確的、給使用者看的訊息：`a field you do not have access to`（一個你無權訪問的欄位）。合計的拒絕沒有這樣的訊息。所以，一個點名要工資的 Agent 會知道這個欄位存在，並且在正確的理由旁邊，還會拿到一個錯誤的理由。三個回答裡都沒有洩露任何數字。我們的測試裡沒有模型，所以說不出模型會轉述哪一個理由。一個嚴格按指令辦事的模型，會告訴經理公司沒有記錄工資。我們把這段措辭算作一個缺陷。
+
+## 在我們測過的兩條路徑上，是同一條規則
+
+文件裡的[安全模型](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737)說，每一次 Agent 呼叫都以連線它的那個人的身份執行，行級和欄位級權限 `exactly as they do to a person`（與對一個人完全一樣）地生效。我們在能觸及的路徑上核對了這個說法。以 Maya 的身份，Agent 的單條記錄讀取和經應用資料介面的直接讀取，對 Alice Moreno 返回了相同的欄位，對她團隊外的一名工程師返回了相同的「不存在，或你無權訪問」。以 Hana 的身份，兩條路徑對 Alice 都返回 92,000，對那名工程師都返回 128,000。對三個人來說，經資料介面拿到的完整列表與 Agent 的列表包含相同的記錄，只有 Hana 的列表裡有工資。
+
+這就是把權限宣告在本體上的收穫。規則只寫一次，緊挨著它保護的欄位，Agent 沒有第二份副本可以偏離。權限在哪裡執行、為什麼檢查必須在資料到達模型之前執行，見[AI Agent 的權限在哪裡執行](/zh-Hant/blog/objectos-agent-permission-boundaries/)。這次測試測的是：對工資，欄位檢查守住了，包括我們發出的那一次合計、一次篩選和一次排序。
+
+## 在別處做這件事的理由
+
+在共享的業務資料模型裡隱藏一列，並非 ObjectStack 獨有，有幾種替代方案都很強。
+
+- **Palantir Foundry 的 Ontology**。Foundry 的文件描述了設在物件型別上的[物件與屬性安全策略](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)，在一個功能裡提供行級、列級和單元格級（一條記錄的一個欄位）權限。如果你的資料已經在 Foundry 裡，那裡就是寫工資規則的自然位置。Foundry 的頁面也寫明瞭它自己的侷限：這些控制在讀取資料時生效，不延伸到下游輸出或匯出。給搜尋「Palantir 本體權限」（Palantir ontology permissions）的讀者一條術語說明：Foundry 的[文件](https://www.palantir.com/docs/foundry/object-permissioning/overview/)把對本體定義（如物件型別和操作型別）的權限，與對資料本身的權限分開。本文問的兩個問題都在資料這一側，Foundry 稱之為物件安全。
+- **微軟 Power Platform 與 Dataverse**。微軟的[列級安全](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security)限制讀取或設定某一列，並且可以掩碼一個值，只顯示其中一部分。它在整個組織範圍內配置一次，適用於每一個數據請求。與我們實測的一點不同：微軟的頁面說，列級安全不適用於系統管理員，資料永遠不會對他們隱藏。在我們的測試裡，管理員沒有看到工資。我們沒有進一步給它授權。
+- **資料庫本身**。資料庫裡的按列訪問權限和受限檢視（表的裁剪版本），對每一個連線上來的工具都有效，而不只對一個平台。如果許多系統讀同一批表，它們就是該有的底線。
+
+本體路徑額外帶來的東西更窄。規則住在應用的定義裡，是審閱者能在一次變更裡讀到的一行，同一條規則管著資料介面和 Agent；按文件說，也管著應用的介面，不過我們沒有開啟介面。資料庫往往只看到整個應用共用的一個登入，所以分不清 Maya 和 Hana，除非有人在那裡把人員和職位也重建一遍。
+
+## 它解決不了的事
+
+- **它不控制模型**。拒絕和關於隱藏欄位的說明是交給 Agent 的。模型能否準確轉述，是模型自身的性質。我們用腳本發出呼叫，沒有測任何模型。
+- **它不替你定規則**。總得有人決定工資需要單獨授權、由誰持有。執行環境執行的是已宣告的內容；沒有人宣告為敏感的欄位，任何能開啟記錄的人都能讀。
+- **它攔不住人**。Hana 能讀工資，也能把它們貼到任何地方。欄位級權限控制決定系統交出什麼，而不是一個人拿到之後做什麼。
+- **它沒有把管理員鎖在外面**。管理員沒拿到工資，是因為沒人授權過，這是預設值，不是一堵牆。正是這位管理員給 Maya 和 Hana 分配了職位，而安裝自帶的啟動訊息也說，這個賬號可以被授予權限集。我們沒有測管理員給自己分配人事職位。誰可以分發工資授權，是你要決定、也要審計的事。
+- **經理的 Agent 被告知「沒有記錄」**。如上所述，對工資的每一次拒絕都會讓經理的 Agent 說這項資料沒有記錄。它沒有洩露任何數字，但理由是錯的。
+- **我們只測了一種配置**。一種記錄型別、一個隱藏欄位、只讀，在 19.0.0 上，在本地開發伺服器上。我們試過的側門是一次按部門求和、一次大於篩選和一次降序排序。我們沒有測平均值、最小值或最大值、按工資分組，也沒有測 Agent 20 個工具裡的另外 15 個。我們沒有測掩碼（只顯示值的一部分）、寫入工資、基於工資的已儲存指標、按權限集的較弱規則，也沒有測託管（雲）版本。
+
+## 把你的 Agent 指向它
+
+如果你公司裡會有人向 Agent 問工資、健康資料或利潤率，請讓 Agent 以每個人自己的金鑰、以本人身份連線，並把要求寫在欄位上。[把你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)，讓它把這條規則寫成一次有人審閱的變更。至於 Agent 為什麼應該以使用者的身份行事，見[AI Agent 如何守在企業權限邊界之內](/zh-Hant/blog/ai-agent-business-data-security-boundaries/)；至於為什麼每個人看到同樣的工具卻得到不同的答案，見[可被 Agent 操作的應用](/zh-Hant/blog/agent-operable-apps-mcp-tools-user-permissions/)；至於管理員如何向用戶解釋為什麼某條記錄看不到，見[銷售看不到客戶](/zh-Hant/blog/sales-cant-see-the-customer-how-does-an-admin-answer/)；要在權限變更上線之前發現它，見[訪問矩陣快照門禁](/zh-Hant/blog/catch-ai-silent-permission-change-access-matrix-gate/)。相關詞彙見術語表裡的[本體](/zh-Hant/glossary/ontology/)、[行級權限](/zh-Hant/glossary/row-level-security/)和[MCP](/zh-Hant/glossary/mcp/)。
+
+{/* the-proof */}
+## 證據
+
+上文所有內容都於 2026-12-19 在 ObjectStack **19.0.0** 上實測。響應只保留關鍵欄位；`…` 表示刪節，`$B` 是 `http://localhost:3489`。每次呼叫都由腳本用 `fetch` 發出，下面以等價的 `curl` 命令展示。整個過程中沒有模型參與。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 準備
+
+Starter 示例取自標籤 `@objectstack/cli@19.0.0`（提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)），安裝已釋出的 19.0.0 軟體包：`workspace:*` 依賴改為 `19.0.0`，測試和只用於測試的開發依賴不裝。
+
+```text
+$ git -C ~/objectstack archive '@objectstack/cli@19.0.0' examples/app-starter | tar -x --strip-components=2
+$ npm install
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+一種記錄型別，`src/objects/employee.object.ts`（有刪節：省略了 `icon` 和 `description`），從 `src/objects/index.ts` 匯出。它是私有的，所以除非某個權限集放寬，一個人只能讀自己名下的員工記錄：
+
+```typescript
+export const Employee = ObjectSchema.create({
+  name: 'biz_employee',
+  sharingModel: 'private',
+  label: 'Employee',
+  pluralLabel: 'Employees',
+  fields: {
+    name: Field.text({ label: 'Name', required: true, searchable: true, maxLength: 200 }),
+    department: Field.select({ label: 'Department', options: [
+      { label: 'Sales', value: 'sales' }, { label: 'Engineering', value: 'engineering' } ] }),
+    job_title: Field.text({ label: 'Job Title', maxLength: 200 }),
+    salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
+  },
+});
+```
+
+授權、兩個權限集和兩個職位，在 `src/security/people.ts`；權限集從 `src/security/index.ts` 匯出，職位和授權能力以 `positions` 和 `capabilities` 加進 `objectstack.config.ts`：
+
+```typescript
+export const ViewCompensation = defineCapability({
+  name: 'biz.view_compensation', label: 'View Compensation', description: 'Read salary fields.', scope: 'org',
+});
+export const TeamLeadPermissionSet = definePermissionSet({
+  name: 'biz_team_lead', label: 'Team Lead',
+  objects: { biz_employee: { allowRead: true } },
+});
+export const HrPermissionSet = definePermissionSet({
+  name: 'biz_hr', label: 'HR Partner',
+  systemPermissions: ['biz.view_compensation'],
+  objects: { biz_employee: { allowRead: true, viewAllRecords: true } },
+});
+export const TeamManagerPosition = definePosition({ name: 'biz_team_manager', label: 'Team Manager', permissionSets: ['biz_team_lead'] });
+export const HrPartnerPosition = definePosition({ name: 'biz_hr_partner', label: 'HR Partner', permissionSets: ['biz_hr'] });
+```
+
+`src/data/index.ts` 裡預置六名員工，以姓名為鍵：Alice Moreno（銷售，92,000）、Bram Okafor（銷售，88,000）、Chiara Lund（銷售，64,000）、Dev Raman（工程，128,000）、Elif Sato（工程，121,000）、Farah Quist（工程，155,000）。
+
+編譯以警告的形式指出了團隊主管權限集在行級上的後果：
+
+```text
+$ npx os compile
+  …
+  ⚠ permission set "biz_team_lead": "biz_employee" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares).
+    fix: If that is intended (personal data), ignore this. Otherwise add readScope: 'org', or widen the object's sharingModel. …
+    rule: security-private-no-readscope  at permissions[3].objects.biz_employee.readScope
+  …
+  ✓ Build complete (172ms)
+  ⚠ 5 author-time warning(s) — see above
+  …
+  Security: 2 Positions  4 Permissions
+  …
+```
+
+然後是一個全新的、用完即棄的資料庫。啟動橫幅說明了內建管理員持有什麼：
+
+```text
+$ npx os dev --fresh -p 3489
+  …
+  ✓ Server is ready
+  …
+  ➜  MCP:       http://localhost:3489/api/v1/mcp
+  …
+  🔑  Dev admin: admin@objectos.ai / admin123
+      seeded on empty DB · dev only — do not use in production
+      platform admin — Setup, Studio and every record, but NO app-declared capability, so
+      an app that gates navigation on requiredPermissions may show it an empty menu; grant
+      it a permission set under Setup → Users, or sign in as an account your app seeds
+  …
+  Seeds:   com.example.starter 21 rows
+  …
+```
+
+### 兩個人，兩把金鑰
+
+管理員登入，用 `POST /api/v1/auth/admin/create-user` 建立 `maya@example.com` 和 `hana@example.com`，並以一行資料給每人分配一個職位。兩人各自登入，修改臨時密碼（`POST /api/v1/auth/change-password`），再次登入，並在自己的賬號上生成一把訪問金鑰。管理員也生成了一把。
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"JlUMk2bsSAfyyfqs68kOBrG1wMuK2dAA","position":"biz_team_manager"}'
+HTTP 201
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"IzoSdbaSWeFUwDxoPyCRHhwykOVyH1dq","position":"biz_hr_partner"}'
+HTTP 201
+$ curl -b maya.jar -X POST $B/api/v1/keys -d '{"name":"maya-agent"}'
+HTTP 201
+{"success":true,"data":{…,"name":"maya-agent","prefix":"osk_…","key":"osk_…",…}}
+```
+
+每一行預置資料都歸管理員所有。管理員把三名銷售員工交給 Maya（`PATCH /api/v1/data/biz_employee/:id`，帶 `owner_id`，三次，每次都回答 `200`）。
+
+下面每一次 Agent 呼叫都是發往 `/api/v1/mcp` 的 JSON-RPC `tools/call`，帶 `Authorization: Bearer` 和此人的金鑰。握手回答 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`，工具列表有 20 個工具，其中包括 `describe_object`、`query_records`、`aggregate_records` 和 `get_record`。
+
+### 1. Agent 被告知記錄型別包含什麼
+
+```text
+# describe_object {"objectName":"biz_employee"} — field names only
+MAYA   … owner_id, name, department, job_title
+HANA   … owner_id, name, department, job_title, salary
+ADMIN  … owner_id, name, department, job_title, salary
+```
+
+### 2. 同一個問題，以每個人的身份
+
+```text
+# query_records {"objectName":"biz_employee","fields":["name","department","job_title","salary"],"limit":50}
+
+# as MAYA
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund",  "department": "sales", …, "job_title": "Sales Development Rep" },
+             { "name": "Bram Okafor",  "department": "sales", …, "job_title": "Account Executive" },
+             { "name": "Alice Moreno", "department": "sales", …, "job_title": "Account Executive" } ],
+"total": 3, "hasMore": false,
+"source": { "scope": "visible_to_you", "records": 3,
+  "line": "Source: Employees (biz_employee); 3 records; only records visible to you." }
+
+# as HANA
+"records": [ { "name": "Chiara Lund",  …, "salary": 64000 },
+             { "name": "Elif Sato",    …, "salary": 121000 },
+             { "name": "Farah Quist",  …, "salary": 155000 },
+             { "name": "Dev Raman",    …, "salary": 128000 },
+             { "name": "Bram Okafor",  …, "salary": 88000 },
+             { "name": "Alice Moreno", …, "salary": 92000 } ],
+"total": 6, …
+
+# as the ADMINISTRATOR
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund", "department": "sales", …, "job_title": "Sales Development Rep" }, … 6 records, no salary ],
+"total": 6, "hasMore": false,
+"withheldFields": [ "salary" ],
+"withheldFieldsNote": "The fields in withheldFields exist on this object, but field-level security does not let you
+  read them, so they are left out of these records. Say they are not visible to you; never say they are empty or blank.",
+"source": { "records": 6, … }
+```
+
+不帶 `fields` 的同一個呼叫，對每個人返回的形狀相同：Maya 的三條記錄沒有 `salary` 鍵，也沒有說明。
+
+### 3. 側門
+
+```text
+# aggregate_records {"objectName":"biz_employee",
+#   "aggregations":[{"function":"sum","field":"salary","alias":"payroll"},{"function":"count","alias":"people"}],
+#   "groupBy":["department"]}
+
+# as MAYA
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Field read denied: not permitted to aggregate [salary] on 'biz_employee'", "status": 403 },
+  "notRecorded": { "object": "biz_employee", "fields": [ "salary" ] },
+  "ifNotRecorded": "What notRecorded names is not recorded here, so nothing was read: tell the user this data is not
+    recorded, never report 0 or an empty result for it, and do not answer with another object or field in its place." }
+
+# as HANA
+"rows": [ { "department": "sales",       "payroll": 244000, "people": 3 },
+          { "department": "engineering", "payroll": 404000, "people": 3 } ],
+"source": { "line": "Source: Employees (biz_employee); sum of Salary, count; grouped by Department; 6 records; only records visible to you." }
+
+# as the ADMINISTRATOR
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Field read denied: not permitted to aggregate [salary] on 'biz_employee'", "status": 403 } }
+```
+
+不涉及工資的按部門計數，對每個人都有回答：Maya，銷售 3；Hana 和管理員，銷售 3、工程 3。
+
+```text
+# query_records {"objectName":"biz_employee","fields":["name"],"where":{"salary":{"$gt":90000}},"limit":50}
+# query_records {"objectName":"biz_employee","fields":["name"],"orderBy":[{"field":"salary","order":"desc"}],"limit":50}
+
+# as MAYA and as the ADMINISTRATOR, both calls
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Access denied: query on 'biz_employee' references field(s) not readable by the caller: salary.
+      Filtering, sorting, grouping, or aggregating by a hidden field would leak its values (filter oracle) — remove these
+      predicates or grant field read access.",
+    "status": 403,
+    "userMessage": "This request filters, sorts or groups by a field you do not have access to. Remove that condition
+      and try again, or contact your administrator if you need access." },
+  "notRecorded": …, "ifNotRecorded": …  (Maya only; see below) }
+
+# as HANA
+filter  → "records": [ { "name": "Elif Sato" }, { "name": "Farah Quist" }, { "name": "Dev Raman" }, { "name": "Alice Moreno" } ], "total": 4
+sort    → Farah Quist, Dev Raman, Elif Sato, Alice Moreno, Bram Okafor, Chiara Lund
+```
+
+Maya 的這兩次拒絕帶有與她被拒絕的合計相同的 `notRecorded` 塊；管理員的沒有。
+
+### 4. 一條記錄，經 Agent 和直接讀取
+
+```text
+# get_record {"objectName":"biz_employee","recordId":"rhyj9Q-31RAXScEO"}  (Alice Moreno, on Maya's team)
+MAYA   { "id": "rhyj9Q-31RAXScEO", …, "owner_id": "JlUMk2bsSAfyyfqs68kOBrG1wMuK2dAA",
+         "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive" }
+HANA   { …, "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive", "salary": 92000 }
+ADMIN  { …, "job_title": "Account Executive", "withheldFields": [ "salary" ], "withheldFieldsNote": "…" }
+
+# get_record {"objectName":"biz_employee","recordId":"r_XDqtrWDzNS4afj"}  (Dev Raman, engineering)
+MAYA   isError: true  { "error": { "code": "RECORD_NOT_FOUND", "status": 404,
+         "userMessage": "This record does not exist, or you do not have access to it." } }
+HANA   { …, "name": "Dev Raman", "department": "engineering", "job_title": "Software Engineer", "salary": 128000 }
+```
+
+應用的資料介面，用同樣的金鑰，中間沒有 Agent：
+
+```text
+$ curl -H "Authorization: Bearer $KEY" $B/api/v1/data/biz_employee/rhyj9Q-31RAXScEO
+MAYA   {"object":"biz_employee","id":"rhyj9Q-31RAXScEO","record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive"}}
+HANA   {…,"record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive","salary":92000}}
+ADMIN  {…,"record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive"}}
+
+$ curl -H "Authorization: Bearer $KEY" $B/api/v1/data/biz_employee/r_XDqtrWDzNS4afj
+MAYA   {"error":"Record r_XDqtrWDzNS4afj not found in biz_employee","code":"RECORD_NOT_FOUND",
+        "userMessage":"This record does not exist, or you do not have access to it."}
+HANA   {…,"record":{…,"name":"Dev Raman",…,"salary":128000}}
+
+$ curl -H "Authorization: Bearer $KEY" "$B/api/v1/data/biz_employee?limit=50"
+MAYA   "total":3, no "salary" key in any record
+HANA   "total":6, "salary" in every record
+ADMIN  "total":6, no "salary" key in any record
+```
+
+`withheldFields` 說明只由 Agent 連線附加；資料介面直接省略該欄位，不附說明。
+
+### 來源（19.0.0 標籤）
+
+- `permissions/field-level-security.mdx`：[第 31–60 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60)（按敏感度選擇：工資用 `requiredPermissions`）和[第 317–331 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L317-L331)（欄位授權在多個權限集之間取並集）。
+- `ai/connect-mcp.mdx`：[第 732–737 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737)（每次呼叫都以呼叫者身份執行，包括欄位級權限）。
+- Palantir Foundry 的 [Object permissioning overview](https://www.palantir.com/docs/foundry/object-permissioning/overview/)（本體資源與資料之分）和 [Managing object security](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)（物件與屬性安全策略），以及微軟 Power Platform 的 [Column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security)（不適用於系統管理員），均於 2026-12-19 閱讀。

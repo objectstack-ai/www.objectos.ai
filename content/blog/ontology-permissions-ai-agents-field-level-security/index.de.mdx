@@ -1,0 +1,351 @@
+---
+title: "Ontologie-Berechtigungen für KI-Agents: dieselbe Frage, verschiedene Antworten"
+description: "Ontologie-Berechtigungen, gemessen: Dieselbe Anfrage lieferte einer Managerin 3 Mitarbeitende ohne Gehalt und HR alle 6 mit Gehalt. Feldebenen-Sicherheit lehnte ihre Gehaltssummen, Filter und Sortierungen ab."
+author: ObjectStack Team
+date: 2026-12-28
+status: published
+topic: governance
+audience: business
+solutions:
+  - hr
+industries: []
+cover: ./cover.svg
+tags:
+  - AI-Agents
+  - Agent-Berechtigungen
+  - Feldebenen-Sicherheit
+  - Ontologie
+---
+
+**Die kurze Antwort.** Ja, wenn die Berechtigungen in der Ontologie stehen, der gemeinsamen Definition Ihrer Geschäftsdatensätze, und nicht in den Anweisungen an die KI. Wir haben die Anfrage, die ein KI-Agent senden würde, für zwei Personen gesendet: Liste die Mitarbeitenden und ihre Gehälter. Eine Teamleiterin bekam ihre drei Leute und kein Gehalt. Eine HR-Partnerin bekam alle sechs, mit Gehalt. Die Anfragen der Teamleiterin nach einer Gehaltssumme, einem Gehaltsfilter und einer Gehaltsrangfolge wurden abgelehnt. Selbst der Administrator bekam kein Gehalt: Dafür braucht es eine eigene Berechtigung, und niemand hatte sie erteilt. Zwei verschiedene Antworten, beide richtig.
+
+*Gemessen auf ObjectStack 19.0.0, der Version, die eine Neuinstallation am 19. Dezember 2026 erhielt, an der Open-Source-Starter-App mit einem zusätzlichen Datensatztyp für Mitarbeitende. Kein KI-Modell hat die Aufrufe gewählt: Ein Skript hat jeden Aufruf gesendet, in der Form, in der ein Agent sie sendet. Jede Anfrage und jede Antwort steht in [Der Beweis](#der-beweis).*
+
+## Was wir gefragt haben und was zurückkam
+
+Wir haben der Starter-App einen Datensatztyp „Mitarbeitende“ hinzugefügt, mit Name, Abteilung, Stellenbezeichnung und Gehalt, und sechs Mitarbeitende angelegt: drei im Vertrieb, drei in der Entwicklung. Zwei Testnutzerinnen, Maya und Hana, haben jeweils in ihrem eigenen Konto einen Zugriffsschlüssel erstellt. Ein Zugriffsschlüssel ist ein langes Passwort für Software; ein Agent, der sich damit verbindet, handelt als diese Person. Unser Skript hat den Agent ersetzt: Wo dieser Beitrag „Mayas Agent“ sagt, ist das Skript gemeint, das die Aufrufe eines Agents mit Mayas Schlüssel sendet. Die Verbindung ist der eingebaute MCP-Endpunkt der App. MCP, das Model Context Protocol, ist der Standardweg, auf dem ein KI-Agent die Werkzeuge eines Systems aufruft.
+
+- **Maya** ist Teamleiterin. Die Sicherheit auf Zeilenebene, die Regel, welche Datensätze eine Person erreicht, lässt sie nur die Mitarbeiterdatensätze lesen, die ihr gehören: die drei im Vertrieb, in unserem Test ihr Team.
+- **Hana** ist HR-Partnerin. Sie liest jeden Mitarbeiterdatensatz und hält die eine Berechtigung, die das Gehalt öffnet.
+- Der eingebaute **Administrator** der App hat dieselben Aufrufe zum Vergleich gesendet. Das ist das Konto, das eine frische Entwicklungsinstallation anlegt. Es verwaltet die App und kann jeden Datensatz öffnen, hält aber keine der Berechtigungen, die die App selbst deklariert, und die Gehaltsberechtigung ist eine davon.
+
+| Was wir getan haben | Was das System geantwortet hat | Was es für Sie bedeutet |
+|:--|:--|:--|
+| Als Maya alle Mitarbeitenden mit Name, Abteilung, Stellenbezeichnung und Gehalt angefragt | Drei Mitarbeitende, ihre eigenen. Name, Abteilung und Stellenbezeichnung. **Kein Gehalt, und nichts in dieser Antwort sagt, dass es ein Gehalt gibt.** | Die Antwort der Teamleiterin ist vollständig für das, was sie sehen darf, und nichts darin deutet auf Gehälter hin. |
+| Dieselbe Frage als Hana | Alle sechs Mitarbeitenden, jeweils mit Gehalt, von 64.000 bis 155.000. | Dieselbe Frage, eine andere Antwort. Beide sind richtig. |
+| Dieselbe Frage als Administrator | Alle sechs Mitarbeitenden, kein Gehalt, dazu ein Hinweis an den Agent, dass das Gehalt existiert, für diese Person aber nicht sichtbar ist, und dass er es nie als leer bezeichnen soll. | Administrator heißt nicht „sieht alles“. Gehälter öffnet eine eigene Berechtigung. |
+| Als jede Person die Gehaltssumme je Abteilung angefragt | Maya: **abgelehnt**. Hana: Vertrieb 244.000, Entwicklung 404.000. Administrator: **abgelehnt**. | Ein verborgenes Feld lässt sich nicht als Summe zurücklesen. |
+| Gefragt, wer mehr als 90.000 verdient, und alle nach Gehalt sortiert | Maya und der Administrator: **abgelehnt**, weil ein Filter oder eine Sortierung auf einem verborgenen Feld es verraten würde. Hana: vier Namen und die sortierte Liste. | Ein verborgenes Feld lässt sich auch nicht als Ja-oder-Nein-Antwort oder als Reihenfolge zurücklesen. |
+| Den Datensatz einer bestimmten Person angefragt, über den Agent und direkt über die Datenschnittstelle der App | Maya: den Datensatz ihres Teammitglieds ohne Gehalt; der Datensatz eines Entwicklers ergab „existiert nicht, oder Sie haben keinen Zugriff“. Hana: beide Datensätze, mit Gehalt. | Bei diesen Lesezugriffen bekam der Agent dieselben Felder wie ein direkter Zugriff. Keiner der beiden Wege zeigte mehr. |
+
+## Zeilen und Spalten: zwei getrennte Fragen
+
+Eine Berechtigung auf Geschäftsdaten beantwortet zwei Fragen, und der Test trennt sie sauber.
+
+**Welche Datensätze?** Das ist Sicherheit auf Zeilenebene. Mayas drei Mitarbeitende gegenüber Hanas sechs sind die Antwort auf Zeilenebene. Unser [früherer Test an einer Vertriebspipeline](/de/blog/can-you-trust-the-ai-pipeline-number/) hat nur diese Hälfte gemessen: Zwei Vertriebler fragten nach der Pipeline je Phase, und jeder bekam die Summe seiner eigenen Verkaufschancen. Er sagte offen, dass das Verbergen eines Feldes nicht getestet wurde.
+
+**Welche Felder dieser Datensätze?** Das ist Feldebenen-Sicherheit: eine Regel auf einem Feld, etwa dem Gehalt, die entscheidet, wer es lesen darf, selbst bei Datensätzen, die diese Person sonst öffnen kann. Microsofts Power Platform, die Heimat von Dataverse, nennt dieselbe Idee Sicherheit auf Spaltenebene. Dieser Beitrag misst diese Hälfte. Maya kann den Datensatz von Alice Moreno öffnen, weil Alice in ihrem Team ist, und kann Alices Gehalt trotzdem nicht lesen.
+
+In ObjectStack werden beide Hälften einmal deklariert, in der Ontologie. Hier ist die gesamte Regel auf Feldebene, direkt am Gehaltsfeld geschrieben:
+
+```typescript
+salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
+```
+
+Einfach gesagt: Wer dieses Feld lesen will, braucht die Berechtigung „Vergütung ansehen“. Ein Berechtigungssatz, ein benanntes Bündel von Berechtigungen, das Personen über ihre Position erhalten, trägt diese Berechtigung. In unserer App tut das nur der Satz der HR-Partnerin. Die Laufzeit, also der Server, der die App ausführt und jede Anfrage beantwortet, hat die Regel auf jedem getesteten Weg angewandt: bei den Listen-, Summen- und Einzeldatensatz-Werkzeugen des Agents, bei der Datenschnittstelle der App und bei der Beschreibung des Datensatztyps, die der Agent liest, bevor er überhaupt fragt.
+
+## Der Seitentür-Test
+
+Ein Feld in einer Liste zu verbergen, ist der leichte Teil. Schwer sind die Seitentüren. Ein Agent, der das Gehalt nicht lesen kann, kann trotzdem nach der Gehaltssumme einer Abteilung mit nur einer Person fragen, nach allen, die mehr als 90.000 verdienen, oder nach dem Team sortiert nach Gehalt. Jede dieser Antworten verrät die Zahl, ohne sie je zu zeigen. Wir nennen das **den Seitentür-Test**: Ein verborgenes Feld ist nur dann verborgen, wenn es sich weder über eine Summe noch über einen Filter oder eine Sortierung zurücklesen lässt.
+
+Mayas Agent hat fünf Wege zum Gehalt versucht: die Liste, den Einzeldatensatz, die Summe je Abteilung, den Filter über 90.000 und die Rangfolge nach Gehalt. **Keiner lieferte ein Gehalt oder etwas daraus Abgeleitetes.** Alle drei Seitentüren wurden abgelehnt. Die Ablehnungen von Filter und Sortierung nennen den Grund: Filtern, Sortieren, Gruppieren oder Aggregieren nach einem verborgenen Feld `would leak its values` (würde seine Werte verraten). Die Ablehnung der Summe sagt nur, dass das Summieren des Gehalts nicht erlaubt ist. Der Administrator bekam dieselben Ablehnungen. Hana, die die Berechtigung hält, bekam alle fünf Antworten.
+
+Die [ObjectStack-Dokumentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60) empfiehlt genau diese Form für hochsensible Felder wie das Gehalt: eine am Feld selbst geforderte Berechtigung, die keine breitere Berechtigung wieder öffnen kann. Es gibt auch eine schwächere Form. Ein Berechtigungssatz kann ein Feld als „nicht lesbar“ markieren, doch dann gewinnt jeder andere Satz der Person, der es als lesbar markiert, weil sich Berechtigungen addieren. Für Gehälter gehört die Anforderung ans Feld. Wir haben nur die Anforderung am Feld getestet, nicht die schwächere Form.
+
+## Zwei Arten, Nein zu sagen
+
+Der Teamleiterin und dem Administrator wurde beiden das Gehalt verweigert, aber ihnen wurde Unterschiedliches gesagt, und der Unterschied ist gewollt.
+
+Dem Agent des Administrators wird das Gehalt in der Beschreibung des Mitarbeiterdatensatzes angezeigt, das Feld ist für ihn also kein Geheimnis. Als er nach dem Gehalt fragte, sagte die Antwort, dass das Feld existiert, die Feldebenen-Sicherheit dieser Person das Lesen aber nicht erlaubt, und dann: `Say they are not visible to you; never say they are empty or blank.` (Sag, dass sie für dich nicht sichtbar sind; sag nie, dass sie leer sind.) Das verhindert den schlimmsten Fehler: einen Agent, der meldet, eine Mitarbeiterin habe kein Gehalt.
+
+Dem Agent der Teamleiterin wird das Feld gar nicht angezeigt. Seine Beschreibung des Mitarbeiterdatensatzes nennt Name, Abteilung und Stellenbezeichnung, aber kein Gehalt. Als er in einer Liste ausdrücklich nach dem Gehalt fragte, kamen die Datensätze ohne Gehalt und ohne Hinweis zurück. Eine Teamleiterin, die nie nach Gehältern fragt, erfährt nie, dass das Feld existiert.
+
+Das hat einen Preis, und er zeigt sich, sobald sie doch fragt. Alle drei abgelehnten Anfragen von Maya, die Summe, der Filter und die Sortierung, enthielten eine zusätzliche Anweisung an den Agent: `tell the user this data is not recorded` (sag dem Nutzer, dass diese Daten nicht erfasst sind). Das Gehalt ist erfasst; Maya darf es nur nicht lesen. Dieselben Antworten sagen auch das Gegenteil. Die Ablehnungen von Filter und Sortierung nennen das Gehalt ein `hidden field` (verborgenes Feld) und enthalten eine korrekte Meldung für die Nutzerin: `a field you do not have access to` (ein Feld, auf das Sie keinen Zugriff haben). Die Ablehnung der Summe enthält keine solche Meldung. Ein Agent, der ausdrücklich nach dem Gehalt fragt, erfährt also, dass das Feld existiert, und bekommt neben dem richtigen Grund einen falschen. In keiner der drei Antworten ist eine Zahl durchgesickert. Wir hatten kein Modell im Ablauf und können daher nicht sagen, welchen Grund ein Modell weitergeben würde. Eines, das der Anweisung wörtlich folgt, würde einer Teamleiterin sagen, das Unternehmen erfasse keine Gehälter. Wir werten diese Formulierung als Fehler.
+
+## Dieselbe Regel auf beiden getesteten Wegen
+
+Das [Sicherheitsmodell](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737) der Dokumentation sagt, dass jeder Agent-Aufruf als die Person läuft, die ihn verbunden hat, und dass Sicherheit auf Zeilen- und Feldebene `exactly as they do to a person` (genau wie bei einer Person) gilt. Wir haben diese Aussage auf den Wegen geprüft, die wir erreichen konnten. Als Maya lieferten der Einzeldatensatz-Zugriff des Agents und ein direkter Zugriff über die Datenschnittstelle der App dieselben Felder für Alice Moreno und dasselbe „existiert nicht, oder Sie haben keinen Zugriff“ für einen Entwickler außerhalb ihres Teams. Als Hana lieferten beide Wege 92.000 für Alice und 128.000 für den Entwickler. Die vollständige Liste über die Datenschnittstelle enthielt für alle drei Personen dieselben Datensätze wie die Liste des Agents, mit Gehalt nur bei Hana.
+
+Das ist es, was die Deklaration von Berechtigungen in der Ontologie bringt. Die Regel steht einmal, direkt neben dem Feld, das sie schützt, und es gibt keine zweite Kopie, von der der Agent abweichen könnte. Wo Berechtigungen durchgesetzt werden und warum die Prüfung laufen muss, bevor Daten das Modell erreichen, steht in [wo Berechtigungen von KI-Agents durchgesetzt werden](/en/blog/objectos-agent-permission-boundaries/). Dieser Test misst, dass die Feldprüfung für das Gehalt gehalten hat, auch bei der einen Summe, dem einen Filter und der einen Sortierung, die wir gesendet haben.
+
+## Was dafür spricht, das anderswo zu lösen
+
+Eine Spalte in einem gemeinsamen Geschäftsdatenmodell zu verbergen, ist keine Besonderheit von ObjectStack, und mehrere Alternativen sind stark.
+
+- **Die Ontologie von Palantir Foundry.** Die Foundry-Dokumentation beschreibt [Objekt- und Eigenschafts-Sicherheitsrichtlinien](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/), die am Objekttyp gesetzt werden und Berechtigungen auf Zeilen-, Spalten- und Zellebene (ein Feld eines Datensatzes) in einer Funktion bieten. Liegen Ihre Daten schon in Foundry, ist das der natürliche Ort für eine Gehaltsregel. Die Foundry-Seite nennt auch ihre eigene Grenze: Diese Kontrollen gelten beim Lesen der Daten und erstrecken sich nicht auf nachgelagerte Ausgaben oder Exporte. Ein Hinweis zu den Begriffen für alle, die nach „Palantir ontology permissions“ suchen: Die Foundry-[Dokumentation](https://www.palantir.com/docs/foundry/object-permissioning/overview/) trennt Berechtigungen auf die Definitionen der Ontologie, etwa Objekttypen und Aktionstypen, von Berechtigungen auf die Daten selbst. Die beiden Fragen dieses Beitrags liegen auf der Datenseite, die Foundry Objektsicherheit nennt.
+- **Microsoft Power Platform und Dataverse.** Microsofts [Sicherheit auf Spaltenebene](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security) beschränkt das Lesen oder Setzen einer Spalte und kann einen Wert maskieren, also nur einen Teil davon zeigen. Sie wird einmal für die ganze Organisation konfiguriert und gilt für jede Datenanfrage. Ein Unterschied zu dem, was wir gemessen haben: Microsofts Seite sagt, dass die Sicherheit auf Spaltenebene nicht für Systemadministratoren gilt und Daten vor ihnen nie verborgen werden. In unserem Test wurde dem Administrator das Gehalt nicht angezeigt. Wir haben es ihm danach nicht gewährt.
+- **Die Datenbank selbst.** Zugriffsrechte pro Spalte und eingeschränkte Sichten (gekürzte Fassungen einer Tabelle) in der Datenbank gelten für jedes Werkzeug, das sich verbindet, nicht nur für eine Plattform. Sie sind die richtige Untergrenze, wenn viele Systeme dieselben Tabellen lesen.
+
+Was der Weg über die Ontologie hinzufügt, ist schmaler. Die Regel steht in der Definition der App, als Zeile, die ein Reviewer in einer Änderung lesen kann, und dieselbe Regel gilt für die Datenschnittstelle und den Agent; laut Dokumentation auch für die Oberflächen der App, die wir nicht geöffnet haben. Eine Datenbank sieht oft nur eine gemeinsame Anmeldung für die ganze App und kann Maya daher nicht von Hana unterscheiden, es sei denn, jemand bildet dort auch die Personen und Positionen nach.
+
+## Was das nicht löst
+
+- **Es steuert nicht das Modell.** Die Ablehnungen und der Hinweis auf verborgene Felder gehen an den Agent. Ob ein Modell sie korrekt weitergibt, ist eine Eigenschaft des Modells. Wir haben die Aufrufe per Skript gesendet und kein Modell gemessen.
+- **Es wählt nicht Ihre Regeln.** Jemand muss entscheiden, dass das Gehalt eine eigene Berechtigung braucht und wer sie hält. Die Laufzeit setzt durch, was deklariert wurde, und ein Feld, das niemand als sensibel deklariert hat, kann jeder lesen, der den Datensatz öffnen kann.
+- **Es hält keine Menschen auf.** Hana kann Gehälter lesen und überall einfügen. Feldebenen-Sicherheit entscheidet, was das System herausgibt, nicht, was eine Person damit macht.
+- **Es sperrt den Administrator nicht aus.** Der Administrator bekam kein Gehalt, weil niemand es ihm gewährt hatte, und das ist eine Voreinstellung, keine Mauer. Derselbe Administrator hat Maya und Hana ihre Positionen zugewiesen, und die eigene Startmeldung der Installation sagt, dass dem Konto ein Berechtigungssatz gewährt werden kann. Wir haben nicht getestet, ob sich der Administrator selbst die HR-Position gibt. Wer die Gehaltsberechtigung vergeben darf, müssen Sie entscheiden und prüfen.
+- **Der Agent der Teamleiterin hört „nicht erfasst“.** Wie oben beschrieben, weist jede Ablehnung einer Anfrage auf das Gehalt den Agent der Teamleiterin an, zu sagen, die Daten seien nicht erfasst. Das verrät keine Zahl, aber der Grund ist falsch.
+- **Wir haben eine Konfiguration gemessen.** Ein Datensatztyp, ein verborgenes Feld, nur Lesezugriff, auf 19.0.0, auf einem lokalen Entwicklungsserver. Die getesteten Seitentüren waren eine Summe je Abteilung, ein Größer-als-Filter und eine absteigende Sortierung. Nicht getestet haben wir Durchschnitte, Minima oder Maxima, das Gruppieren nach Gehalt und die anderen 15 der 20 Werkzeuge des Agents. Ebenfalls nicht getestet: Maskierung (nur ein Teil eines Werts wird gezeigt), Schreibzugriffe auf das Gehalt, gespeicherte Kennzahlen auf Basis des Gehalts, die schwächere Regel pro Berechtigungssatz und die gehostete (Cloud-)Edition.
+
+## Richten Sie Ihren Agent darauf aus
+
+Wenn in Ihrem Unternehmen jemand einen Agent nach Gehältern, Gesundheitsdaten oder Margen fragen wird, verbinden Sie den Agent als die jeweilige Person mit ihrem eigenen Schlüssel und setzen Sie die Anforderung ans Feld. [Richten Sie Ihren Agent auf ObjectStack aus](/en/blog/how-to-point-your-agent-at-objectstack/), damit er diese Regel als Änderung schreibt, die jemand prüft. Warum Agents überhaupt als ihr Nutzer handeln sollten, steht in [wie KI-Agents innerhalb der Berechtigungsgrenzen des Unternehmens bleiben](/de/blog/ai-agent-business-data-security-boundaries/); warum alle dieselben Werkzeuge sehen, aber verschiedene Antworten bekommen, in [von Agents bedienbare Apps](/de/blog/agent-operable-apps-mcp-tools-user-permissions/); wie ein Administrator einem Nutzer erklärt, warum ein Datensatz außer Reichweite ist, in [der Vertrieb sieht den Kunden nicht](/de/blog/sales-cant-see-the-customer-how-does-an-admin-answer/); und wie man eine Berechtigungsänderung abfängt, bevor sie live geht, in [dem Gate für den Zugriffsmatrix-Snapshot](/de/blog/catch-ai-silent-permission-change-access-matrix-gate/). Die Begriffe stehen im Glossar unter [Ontologie](/de/glossary/ontology/), [Sicherheit auf Zeilenebene](/de/glossary/row-level-security/) und [MCP](/en/glossary/mcp/).
+
+{/* the-proof */}
+## Der Beweis
+
+Alles oben wurde am 2026-12-19 auf ObjectStack **19.0.0** gemessen. Antworten sind auf die wichtigen Felder gekürzt; `…` markiert eine Kürzung, und `$B` ist `http://localhost:3489`. Jeder Aufruf wurde von einem Skript mit `fetch` gesendet; gezeigt werden die gleichwertigen `curl`-Befehle. Kein Modell war beteiligt.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### Aufbau
+
+Das Starter-Beispiel aus dem Tag `@objectstack/cli@19.0.0` (Commit [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)), installiert gegen die veröffentlichten 19.0.0-Pakete: seine `workspace:*`-Abhängigkeiten auf `19.0.0` gesetzt, Tests und reine Test-Entwicklungsabhängigkeiten weggelassen.
+
+```text
+$ git -C ~/objectstack archive '@objectstack/cli@19.0.0' examples/app-starter | tar -x --strip-components=2
+$ npm install
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+Ein Datensatztyp, `src/objects/employee.object.ts` (gekürzt: `icon` und `description` fehlen), exportiert aus `src/objects/index.ts`. Er ist privat, sodass eine Person nur die Mitarbeiterdatensätze liest, die ihr gehören, sofern kein Berechtigungssatz das erweitert:
+
+```typescript
+export const Employee = ObjectSchema.create({
+  name: 'biz_employee',
+  sharingModel: 'private',
+  label: 'Employee',
+  pluralLabel: 'Employees',
+  fields: {
+    name: Field.text({ label: 'Name', required: true, searchable: true, maxLength: 200 }),
+    department: Field.select({ label: 'Department', options: [
+      { label: 'Sales', value: 'sales' }, { label: 'Engineering', value: 'engineering' } ] }),
+    job_title: Field.text({ label: 'Job Title', maxLength: 200 }),
+    salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
+  },
+});
+```
+
+Die Berechtigung, zwei Berechtigungssätze und zwei Positionen in `src/security/people.ts`; die Sätze werden aus `src/security/index.ts` exportiert, die Positionen und die Capability als `positions` und `capabilities` in `objectstack.config.ts` ergänzt:
+
+```typescript
+export const ViewCompensation = defineCapability({
+  name: 'biz.view_compensation', label: 'View Compensation', description: 'Read salary fields.', scope: 'org',
+});
+export const TeamLeadPermissionSet = definePermissionSet({
+  name: 'biz_team_lead', label: 'Team Lead',
+  objects: { biz_employee: { allowRead: true } },
+});
+export const HrPermissionSet = definePermissionSet({
+  name: 'biz_hr', label: 'HR Partner',
+  systemPermissions: ['biz.view_compensation'],
+  objects: { biz_employee: { allowRead: true, viewAllRecords: true } },
+});
+export const TeamManagerPosition = definePosition({ name: 'biz_team_manager', label: 'Team Manager', permissionSets: ['biz_team_lead'] });
+export const HrPartnerPosition = definePosition({ name: 'biz_hr_partner', label: 'HR Partner', permissionSets: ['biz_hr'] });
+```
+
+Sechs vorbefüllte Mitarbeitende in `src/data/index.ts`, nach Namen verschlüsselt: Alice Moreno (Vertrieb, 92.000), Bram Okafor (Vertrieb, 88.000), Chiara Lund (Vertrieb, 64.000), Dev Raman (Entwicklung, 128.000), Elif Sato (Entwicklung, 121.000), Farah Quist (Entwicklung, 155.000).
+
+Der Compile nennt die Folge des Teamleiter-Satzes auf Zeilenebene als Warnung:
+
+```text
+$ npx os compile
+  …
+  ⚠ permission set "biz_team_lead": "biz_employee" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares).
+    fix: If that is intended (personal data), ignore this. Otherwise add readScope: 'org', or widen the object's sharingModel. …
+    rule: security-private-no-readscope  at permissions[3].objects.biz_employee.readScope
+  …
+  ✓ Build complete (172ms)
+  ⚠ 5 author-time warning(s) — see above
+  …
+  Security: 2 Positions  4 Permissions
+  …
+```
+
+Dann eine frische Wegwerf-Datenbank. Das Startbanner sagt, was der eingebaute Administrator hält:
+
+```text
+$ npx os dev --fresh -p 3489
+  …
+  ✓ Server is ready
+  …
+  ➜  MCP:       http://localhost:3489/api/v1/mcp
+  …
+  🔑  Dev admin: admin@objectos.ai / admin123
+      seeded on empty DB · dev only — do not use in production
+      platform admin — Setup, Studio and every record, but NO app-declared capability, so
+      an app that gates navigation on requiredPermissions may show it an empty menu; grant
+      it a permission set under Setup → Users, or sign in as an account your app seeds
+  …
+  Seeds:   com.example.starter 21 rows
+  …
+```
+
+### Zwei Personen, zwei Schlüssel
+
+Der Administrator meldet sich an, legt `maya@example.com` und `hana@example.com` mit `POST /api/v1/auth/admin/create-user` an und gibt jeder eine Position als Datenzeile. Jede meldet sich an, ändert das temporäre Passwort (`POST /api/v1/auth/change-password`), meldet sich erneut an und erzeugt in ihrem eigenen Konto einen Zugriffsschlüssel. Der Administrator erzeugt ebenfalls einen.
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"JlUMk2bsSAfyyfqs68kOBrG1wMuK2dAA","position":"biz_team_manager"}'
+HTTP 201
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_position -d '{"user_id":"IzoSdbaSWeFUwDxoPyCRHhwykOVyH1dq","position":"biz_hr_partner"}'
+HTTP 201
+$ curl -b maya.jar -X POST $B/api/v1/keys -d '{"name":"maya-agent"}'
+HTTP 201
+{"success":true,"data":{…,"name":"maya-agent","prefix":"osk_…","key":"osk_…",…}}
+```
+
+Jede vorbefüllte Zeile gehört dem Administrator. Der Administrator übergibt die drei Vertriebsmitarbeitenden an Maya (`PATCH /api/v1/data/biz_employee/:id` mit `owner_id`, dreimal, jeweils mit `200` beantwortet).
+
+Jeder Agent-Aufruf unten ist ein JSON-RPC-`tools/call` an `/api/v1/mcp` mit `Authorization: Bearer` und dem Schlüssel der jeweiligen Person. Der Handshake antwortet `"serverInfo":{"name":"objectstack","version":"19.0.0"}`, und die Werkzeugliste enthält 20 Werkzeuge, darunter `describe_object`, `query_records`, `aggregate_records` und `get_record`.
+
+### 1. Was dem Agent über den Datensatztyp gesagt wird
+
+```text
+# describe_object {"objectName":"biz_employee"} — field names only
+MAYA   … owner_id, name, department, job_title
+HANA   … owner_id, name, department, job_title, salary
+ADMIN  … owner_id, name, department, job_title, salary
+```
+
+### 2. Dieselbe Frage, als jede Person
+
+```text
+# query_records {"objectName":"biz_employee","fields":["name","department","job_title","salary"],"limit":50}
+
+# as MAYA
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund",  "department": "sales", …, "job_title": "Sales Development Rep" },
+             { "name": "Bram Okafor",  "department": "sales", …, "job_title": "Account Executive" },
+             { "name": "Alice Moreno", "department": "sales", …, "job_title": "Account Executive" } ],
+"total": 3, "hasMore": false,
+"source": { "scope": "visible_to_you", "records": 3,
+  "line": "Source: Employees (biz_employee); 3 records; only records visible to you." }
+
+# as HANA
+"records": [ { "name": "Chiara Lund",  …, "salary": 64000 },
+             { "name": "Elif Sato",    …, "salary": 121000 },
+             { "name": "Farah Quist",  …, "salary": 155000 },
+             { "name": "Dev Raman",    …, "salary": 128000 },
+             { "name": "Bram Okafor",  …, "salary": 88000 },
+             { "name": "Alice Moreno", …, "salary": 92000 } ],
+"total": 6, …
+
+# as the ADMINISTRATOR
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund", "department": "sales", …, "job_title": "Sales Development Rep" }, … 6 records, no salary ],
+"total": 6, "hasMore": false,
+"withheldFields": [ "salary" ],
+"withheldFieldsNote": "The fields in withheldFields exist on this object, but field-level security does not let you
+  read them, so they are left out of these records. Say they are not visible to you; never say they are empty or blank.",
+"source": { "records": 6, … }
+```
+
+Derselbe Aufruf ohne `fields` lieferte für jede Person dieselbe Form: Mayas drei Datensätze tragen keinen `salary`-Schlüssel und keinen Hinweis.
+
+### 3. Die Seitentüren
+
+```text
+# aggregate_records {"objectName":"biz_employee",
+#   "aggregations":[{"function":"sum","field":"salary","alias":"payroll"},{"function":"count","alias":"people"}],
+#   "groupBy":["department"]}
+
+# as MAYA
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Field read denied: not permitted to aggregate [salary] on 'biz_employee'", "status": 403 },
+  "notRecorded": { "object": "biz_employee", "fields": [ "salary" ] },
+  "ifNotRecorded": "What notRecorded names is not recorded here, so nothing was read: tell the user this data is not
+    recorded, never report 0 or an empty result for it, and do not answer with another object or field in its place." }
+
+# as HANA
+"rows": [ { "department": "sales",       "payroll": 244000, "people": 3 },
+          { "department": "engineering", "payroll": 404000, "people": 3 } ],
+"source": { "line": "Source: Employees (biz_employee); sum of Salary, count; grouped by Department; 6 records; only records visible to you." }
+
+# as the ADMINISTRATOR
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Field read denied: not permitted to aggregate [salary] on 'biz_employee'", "status": 403 } }
+```
+
+Eine Zählung je Abteilung ohne Gehalt wurde für alle beantwortet: Maya, Vertrieb 3; Hana und der Administrator, Vertrieb 3 und Entwicklung 3.
+
+```text
+# query_records {"objectName":"biz_employee","fields":["name"],"where":{"salary":{"$gt":90000}},"limit":50}
+# query_records {"objectName":"biz_employee","fields":["name"],"orderBy":[{"field":"salary","order":"desc"}],"limit":50}
+
+# as MAYA and as the ADMINISTRATOR, both calls
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+    "message": "[Security] Access denied: query on 'biz_employee' references field(s) not readable by the caller: salary.
+      Filtering, sorting, grouping, or aggregating by a hidden field would leak its values (filter oracle) — remove these
+      predicates or grant field read access.",
+    "status": 403,
+    "userMessage": "This request filters, sorts or groups by a field you do not have access to. Remove that condition
+      and try again, or contact your administrator if you need access." },
+  "notRecorded": …, "ifNotRecorded": …  (Maya only; see below) }
+
+# as HANA
+filter  → "records": [ { "name": "Elif Sato" }, { "name": "Farah Quist" }, { "name": "Dev Raman" }, { "name": "Alice Moreno" } ], "total": 4
+sort    → Farah Quist, Dev Raman, Elif Sato, Alice Moreno, Bram Okafor, Chiara Lund
+```
+
+Mayas zwei Ablehnungen tragen denselben `notRecorded`-Block wie ihre abgelehnte Summe; die des Administrators nicht.
+
+### 4. Ein Datensatz, über den Agent und direkt
+
+```text
+# get_record {"objectName":"biz_employee","recordId":"rhyj9Q-31RAXScEO"}  (Alice Moreno, on Maya's team)
+MAYA   { "id": "rhyj9Q-31RAXScEO", …, "owner_id": "JlUMk2bsSAfyyfqs68kOBrG1wMuK2dAA",
+         "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive" }
+HANA   { …, "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive", "salary": 92000 }
+ADMIN  { …, "job_title": "Account Executive", "withheldFields": [ "salary" ], "withheldFieldsNote": "…" }
+
+# get_record {"objectName":"biz_employee","recordId":"r_XDqtrWDzNS4afj"}  (Dev Raman, engineering)
+MAYA   isError: true  { "error": { "code": "RECORD_NOT_FOUND", "status": 404,
+         "userMessage": "This record does not exist, or you do not have access to it." } }
+HANA   { …, "name": "Dev Raman", "department": "engineering", "job_title": "Software Engineer", "salary": 128000 }
+```
+
+Die Datenschnittstelle der App, mit denselben Schlüsseln und ohne Agent dazwischen:
+
+```text
+$ curl -H "Authorization: Bearer $KEY" $B/api/v1/data/biz_employee/rhyj9Q-31RAXScEO
+MAYA   {"object":"biz_employee","id":"rhyj9Q-31RAXScEO","record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive"}}
+HANA   {…,"record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive","salary":92000}}
+ADMIN  {…,"record":{…,"name":"Alice Moreno","department":"sales","job_title":"Account Executive"}}
+
+$ curl -H "Authorization: Bearer $KEY" $B/api/v1/data/biz_employee/r_XDqtrWDzNS4afj
+MAYA   {"error":"Record r_XDqtrWDzNS4afj not found in biz_employee","code":"RECORD_NOT_FOUND",
+        "userMessage":"This record does not exist, or you do not have access to it."}
+HANA   {…,"record":{…,"name":"Dev Raman",…,"salary":128000}}
+
+$ curl -H "Authorization: Bearer $KEY" "$B/api/v1/data/biz_employee?limit=50"
+MAYA   "total":3, no "salary" key in any record
+HANA   "total":6, "salary" in every record
+ADMIN  "total":6, no "salary" key in any record
+```
+
+Den `withheldFields`-Hinweis fügt nur die Agent-Verbindung hinzu; die Datenschnittstelle lässt das Feld ohne Hinweis weg.
+
+### Quellen, am 19.0.0-Tag
+
+- `permissions/field-level-security.mdx`: [Zeilen 31–60](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60) (Auswahl nach Sensibilität: `requiredPermissions` für das Gehalt) und [Zeilen 317–331](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L317-L331) (Feldberechtigungen werden über Sätze hinweg vereinigt).
+- `ai/connect-mcp.mdx`: [Zeilen 732–737](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737) (jeder Aufruf läuft als der Aufrufer, Feldebenen-Sicherheit eingeschlossen).
+- Palantir Foundry, [Object permissioning overview](https://www.palantir.com/docs/foundry/object-permissioning/overview/) (Ontologie-Ressourcen gegenüber Daten) und [Managing object security](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/) (Objekt- und Eigenschafts-Sicherheitsrichtlinien), sowie Microsoft Power Platform, [Column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security) (gilt nicht für Systemadministratoren), alle gelesen am 2026-12-19.

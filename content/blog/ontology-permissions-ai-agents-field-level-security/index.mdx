@@ -1,6 +1,6 @@
 ---
-title: "Ontology Permissions for AI Agents: Can the Same Question Return Different Answers, Correctly?"
-description: "Ontology permissions, measured: asked the same question, a manager's AI agent got 3 employees and no salary, HR's got all 6 with pay; pay totals were refused."
+title: "Ontology Permissions for AI Agents: Same Question, Different Answers"
+description: "Ontology permissions, measured: the same request returned 3 employees and no salary for a manager, and all 6 with pay for HR. Field-level security also refused the manager's pay totals, filters and sorts."
 author: ObjectStack Team
 date: 2026-12-28
 status: published
@@ -17,26 +17,26 @@ tags:
   - Ontology
 ---
 
-**The short answer.** Yes, when the permissions are written into the ontology, the shared definition of your business records, and not into the AI's instructions. We asked an AI agent the same question for two people: list the employees and their salaries. A team manager got her three people and no salary at all. An HR partner got all six, with pay. When the manager's agent asked for a salary total, filtered on pay or ranked by pay, each request was refused. Even the administrator could not read salary, because nobody had granted it. Two different answers, both correct.
+**The short answer.** Yes, when the permissions are written into the ontology, the shared definition of your business records, and not into the AI's instructions. We sent the request an AI agent would send, as each of two people: list the employees and their salaries. A team manager got her three people and no salary. An HR partner got all six, with pay. The manager's requests for a pay total, a pay filter and a pay ranking were refused. Even the administrator got no salary: pay needs its own grant, and nobody had given it. Two different answers, both correct.
 
-*Measured on ObjectStack 19.0.0, the version a new install gets today, on the open-source starter app with one employee record type added. No AI model chose the calls: we scripted every agent call ourselves, exactly as an agent would send it. Every request and response is in [The proof](#the-proof).*
+*Measured on ObjectStack 19.0.0, the version a new install got on 19 December 2026, on the open-source starter app with one employee record type added. No AI model chose the calls: a script sent every call, in the form an agent sends them. Every request and response is in [The proof](#the-proof).*
 
 ## What we asked, and what came back
 
-We added an Employee record type to the starter app, with a name, a department, a job title and a salary, and six employees: three in sales, three in engineering. Two people then connected an agent to the app, each with an access key, a long password for software that the person creates on their own account, so that the agent acts as that person. The connection is the app's built-in MCP endpoint. MCP, the Model Context Protocol, is the standard way an AI agent calls a system's tools.
+We added an Employee record type to the starter app, with a name, a department, a job title and a salary, and six employees: three in sales, three in engineering. Two test users, Maya and Hana, each created an access key on their own account. An access key is a long password for software, and an agent that connects with it acts as that person. Our script stood in for the agent: where this post says "Maya's agent", it means the script sending an agent's calls with Maya's key. The connection is the app's built-in MCP endpoint. MCP, the Model Context Protocol, is the standard way an AI agent calls a system's tools.
 
 - **Maya** is a team manager. Row-level security, the rule that decides which records a person reaches, lets her read only the employee records she owns: the three in sales, our stand-in for her team.
 - **Hana** is an HR partner. She reads every employee record, and she holds the one grant that opens salary.
-- The app's built-in **administrator** ran the same calls for comparison.
+- The app's built-in **administrator** ran the same calls for comparison. This is the account a fresh development install creates. It manages the app and can open every record, but it holds none of the grants the app itself declares, and the salary grant is one of those.
 
 | What we did | What the system answered | What it means for you |
 |:--|:--|:--|
-| Asked for every employee with name, department, job title and salary, as Maya | Three employees, her own. Name, department and job title. **No salary, and no mention that a salary exists.** | The manager's answer is complete for what she may see, and nothing in it hints at pay. |
+| Asked for every employee with name, department, job title and salary, as Maya | Three employees, her own. Name, department and job title. **No salary, and nothing in this answer says a salary exists.** | The manager's answer is complete for what she may see, and nothing in it hints at pay. |
 | The same question, as Hana | All six employees, each with a salary, from 64,000 to 155,000. | Same question, different answer. Both are correct. |
 | The same question, as the administrator | All six employees, no salary, and a note telling the agent that salary exists but is not visible to this person, and never to call it empty. | Administrator is not the same as "sees everything". Pay is opened by its own grant. |
 | Asked for total salary by department, as each person | Maya: **refused**. Hana: sales 244,000, engineering 404,000. Administrator: **refused**. | A hidden field cannot be read back as a total. |
 | Asked who earns more than 90,000, and for everyone ranked by pay | Maya and the administrator: **refused**, because a filter or a sort on a hidden field would leak it. Hana: four names, and the ranked list. | A hidden field cannot be read back as a yes-or-no answer or as an order either. |
-| Asked for one named employee's record, through the agent and directly through the app's data interface | Maya: her team member's record without salary; an engineer's record answered "does not exist, or you do not have access". Hana: both records, with salary. | The agent gets exactly what a direct read gets. No path is wider than the other. |
+| Asked for one named employee's record, through the agent and directly through the app's data interface | Maya: her team member's record without salary; an engineer's record answered "does not exist, or you do not have access". Hana: both records, with salary. | On these reads the agent got the same fields as a direct read. Neither path showed more than the other. |
 
 ## Rows and columns: two separate questions
 
@@ -44,7 +44,7 @@ A permission on business data answers two questions, and the run separates them 
 
 **Which records?** That is row-level security. Maya's three employees against Hana's six is the row answer. Our [earlier test on a sales pipeline](/en/blog/can-you-trust-the-ai-pipeline-number/) measured only this half: two sales reps asked for pipeline by stage and each got the total of their own deals. It said plainly that hiding a field had not been tested.
 
-**Which fields of those records?** That is field-level security: a rule on one field, such as salary, that decides who may read it even on records they can otherwise open. Microsoft's Dataverse calls the same idea column-level security. This post measures that half. Maya can open Alice Moreno's record, because Alice is on her team, and still cannot read Alice's salary.
+**Which fields of those records?** That is field-level security: a rule on one field, such as salary, that decides who may read it even on records they can otherwise open. Microsoft's Power Platform, the home of Dataverse, calls the same idea column-level security. This post measures that half. Maya can open Alice Moreno's record, because Alice is on her team, and still cannot read Alice's salary.
 
 In ObjectStack both halves are declared once, in the ontology. Here is the whole field-level rule, written on the salary field itself:
 
@@ -52,13 +52,13 @@ In ObjectStack both halves are declared once, in the ontology. Here is the whole
 salary: Field.currency({ label: 'Salary', requiredPermissions: ['biz.view_compensation'] }),
 ```
 
-In plain words: reading this field requires the "view compensation" grant. A permission set, a named bundle of grants that is handed to people by their position, carries that grant. In our app only the HR partner's set does. The runtime, the server that runs the app and answers every request, applies the rule wherever the field is read: the agent's tools, the app's data interface, and the description of the record type the agent reads before it asks anything.
+In plain words: reading this field requires the "view compensation" grant. A permission set, a named bundle of grants that is handed to people by their position, carries that grant. In our app only the HR partner's set does. The runtime, the server that runs the app and answers every request, applied the rule on every path we tested: the agent's list, total and single-record tools, the app's data interface, and the description of the record type the agent reads before it asks anything.
 
 ## The side-door test
 
 Hiding a field from a list is the easy part. The hard part is the side doors. An agent that cannot read salary can still ask for the total salary of a department of one, for everyone who earns more than 90,000, or for the team sorted by pay. Each of those answers leaks the number without ever showing it. We call this **the side-door test**: a hidden field is hidden only if it cannot be read back through a total, a filter or a sort.
 
-Maya's agent tried five ways to reach salary: the list, the single record, the total by department, the filter above 90,000 and the ranking by pay. **None returned a salary or anything derived from one.** The three side doors were refused before anything was read, with a message that names the reason: filtering, sorting, grouping or totalling on a hidden field "would leak its values". The administrator got the same refusals. Hana, who holds the grant, got all five answers.
+Maya's agent tried five ways to reach salary: the list, the single record, the total by department, the filter above 90,000 and the ranking by pay. **None returned a salary or anything derived from one.** All three side doors were refused. The filter and the sort refusals name the reason: filtering, sorting, grouping or aggregating by a hidden field "would leak its values". The refusal of the total says only that totalling salary is not permitted. The administrator got the same refusals. Hana, who holds the grant, got all five answers.
 
 The [ObjectStack documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60) recommends exactly this shape for high-sensitivity fields such as salary: a grant required on the field itself, which no broader permission can re-open. A weaker shape exists too. A permission set can mark a field "not readable", but then any other set the person holds that marks it readable wins, because grants add up. For pay, put the requirement on the field. We tested only the field-level requirement; we did not test the weaker shape.
 
@@ -66,35 +66,36 @@ The [ObjectStack documentation](https://github.com/objectstack-ai/objectstack/bl
 
 The manager and the administrator were both refused salary, but they were told different things, and the difference is deliberate.
 
-The administrator can read the app's own definition, so the field is not a secret to them. Their agent was told plainly: "The fields in withheldFields exist on this object, but field-level security does not let you read them … Say they are not visible to you; never say they are empty or blank." That stops the worst failure, an agent reporting that an employee has no salary.
+The administrator's agent is shown salary in the description of the Employee record, so the field is not a secret to them. When it asked for salary, the answer said that the field exists but that field-level security does not let this person read it, and then: "Say they are not visible to you; never say they are empty or blank." That stops the worst failure, an agent reporting that an employee has no salary.
 
-The manager cannot see the field in the definition at all. Her agent's description of the Employee record lists name, department and job title, and no salary. When it asked for salary by name anyway, the records came back without it and with no note. This hides even the existence of the field from someone who should not know it is there.
+The manager's agent is not shown the field at all. Its description of the Employee record lists name, department and job title, and no salary. When it asked for salary by name in a list, the records came back without it and with no note. A manager who never asks about pay is never told the field is there.
 
-It has a cost. When Maya's agent asked for a salary total, the refusal named salary as "not readable by the caller", and then told the agent to "tell the user this data is not recorded". Salary is recorded; Maya may not read it. An agent that follows that instruction to the letter gives the manager a wrong reason, even though it gives her no number. It is worth knowing before a manager asks your agent about pay and hears that the company does not record it.
+It has a cost, and it shows when she does ask. All three of Maya's refused requests, the total, the filter and the sort, carried an extra instruction to the agent: "tell the user this data is not recorded". Salary is recorded; Maya may not read it. The same responses also say the opposite. The filter and sort refusals call salary a "hidden field" and carry a correct message for the user: "a field you do not have access to". The refusal of the total carries no such message. So an agent that asks for pay by name learns that the field exists, and is handed a wrong reason beside the right one. No number leaked in any of the three. We had no model in the loop, so we cannot say which reason a model would repeat. One that follows the instruction to the letter would tell a manager that the company does not record pay. We count that wording as a defect.
 
-## The same rule on every path
+## The same rule on both paths we tested
 
 The documentation's [security model](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737) says every agent call runs as the person who connected it, with row-level and field-level security applied "exactly as they do to a person". We checked that claim on the paths we could reach. As Maya, the agent's single-record read and a direct read through the app's data interface returned the same fields for Alice Moreno, and the same "does not exist, or you do not have access" for an engineer outside her team. As Hana, both paths returned 92,000 for Alice and 128,000 for the engineer. The full list through the data interface held the same records as the agent's list for all three people, with salary in Hana's and in no one else's.
 
-That is what declaring permissions on the ontology buys. The rule is written once, beside the field it protects, and there is no second copy for the agent to drift from. Where permissions are enforced and why the check must run before data reaches the model is covered in [where AI agent permissions are enforced](/en/blog/objectos-agent-permission-boundaries/). This run measures that the field check holds for salary, including through totals, filters and sorts.
+That is what declaring permissions on the ontology buys. The rule is written once, beside the field it protects, and there is no second copy for the agent to drift from. Where permissions are enforced and why the check must run before data reaches the model is covered in [where AI agent permissions are enforced](/en/blog/objectos-agent-permission-boundaries/). This run measures that the field check held for salary, including through the one total, one filter and one sort we sent.
 
 ## The case for doing this somewhere else
 
-Column security on a governed model is not unique to ObjectStack, and several alternatives are strong.
+Hiding a column in a shared business data model is not unique to ObjectStack, and several alternatives are strong.
 
-- **Palantir Foundry's Ontology.** Foundry's documentation describes [object and property security policies](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/) set on the object type, which give row-level, column-level and cell-level permissions in one feature. If your data already lives in Foundry, that is the natural place for a salary rule, and Palantir ontology permissions cover the same two questions this post asks.
-- **Dataverse and Dynamics 365.** Microsoft's [column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security) restricts reading or setting a column, with masking. It is mature and familiar to Dynamics 365 administrators. One difference from what we measured: Microsoft's page says column-level security does not apply to system administrators, and that data is never hidden from them. In our run the administrator was refused salary until granted it.
-- **The database itself.** Column privileges and restricted views in the database work for every tool that connects, not only one platform. They are the right floor if many systems read the same tables.
+- **Palantir Foundry's Ontology.** Foundry's documentation describes [object and property security policies](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/) set on the object type, which give row-level, column-level and cell-level (one field of one record) permissions in one feature. If your data already lives in Foundry, that is the natural place for a salary rule. Foundry's page also states its own limit: these controls apply when data is read, and do not extend to downstream outputs or exports. A note on terms for anyone searching "Palantir ontology permissions": Foundry's [documentation](https://www.palantir.com/docs/foundry/object-permissioning/overview/) separates permissions on the ontology's definitions, such as object types and action types, from permissions on the data itself. The two questions this post asks are on the data side, which Foundry calls object security.
+- **Microsoft Power Platform and Dataverse.** Microsoft's [column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security) restricts reading or setting a column, and can mask a value, showing only part of it. It is configured once for the whole organization and applies to every data request. One difference from what we measured: Microsoft's page says column-level security does not apply to system administrators, and that data is never hidden from them. In our run the administrator was not shown salary. We did not go on to grant it.
+- **The database itself.** Per-column access rights and restricted views (cut-down versions of a table) in the database work for every tool that connects, not only one platform. They are the right floor if many systems read the same tables.
 
-What the ontology path adds is narrower. The rule lives in the app's definition, as a line a reviewer can read in a change, and the same rule governs the data interface and the agent; by the documentation, the app's screens too, which we did not open. A database grant often sees one service account for the whole app, so it cannot tell Maya from Hana unless someone rebuilt the people and positions there as well.
+What the ontology path adds is narrower. The rule lives in the app's definition, as a line a reviewer can read in a change, and the same rule governs the data interface and the agent; by the documentation, the app's screens too, which we did not open. A database often sees one shared login for the whole app, so it cannot tell Maya from Hana unless someone rebuilt the people and positions there as well.
 
 ## What this does not solve
 
 - **It does not control the model.** The refusals and the note about hidden fields are handed to the agent. Whether a model passes them on accurately is a property of the model. We scripted the calls and measured no model.
 - **It does not choose your rules.** Someone has to decide that salary needs its own grant, and who holds it. The runtime enforces what was declared, and a field nobody declared sensitive is readable by everyone who can open the record.
 - **It does not stop people.** Hana can read salaries and paste them anywhere. Field-level security decides what the system hands out, not what a person does with it.
-- **The manager is told "not recorded".** As above, the refusal of a salary total tells the manager's agent to say the data is not recorded. It leaks nothing, but the reason is wrong.
-- **We measured one setup.** One record type, one hidden field, read access only, on 19.0.0. We did not test masking (showing part of a value), writes to salary, saved metrics built on salary, the weaker per-set rule, or the hosted product.
+- **It does not lock the administrator out.** The administrator got no salary because nobody had granted it, and that is a default, not a wall. The same administrator handed Maya and Hana their positions, and the install's own start-up message says the account can be granted a permission set. We did not test the administrator granting itself the HR position. Who may hand out the salary grant is your decision to make and to audit.
+- **The manager's agent is told "not recorded".** As above, each refusal of a request on salary tells the manager's agent to say the data is not recorded. It leaks no number, but the reason is wrong.
+- **We measured one setup.** One record type, one hidden field, read access only, on 19.0.0, on a local development server. The side doors we tried were one sum by department, one greater-than filter and one descending sort. We did not test averages, minimums or maximums, grouping by salary, or the other 15 of the agent's 20 tools. We did not test masking (showing part of a value), writes to salary, saved metrics built on salary, the weaker per-set rule, or the hosted (cloud) edition.
 
 ## Point your agent at it
 
@@ -103,7 +104,7 @@ If people in your company will ask an agent about pay, health data or margins, c
 {/* the-proof */}
 ## The proof
 
-Everything above was measured on 2026-12-19 against ObjectStack **19.0.0**. Responses are trimmed to the fields that matter; `…` marks a cut, and `$B` is `http://localhost:3489`. Every call was sent by a script; no model was in the loop.
+Everything above was measured on 2026-12-19 against ObjectStack **19.0.0**. Responses are trimmed to the fields that matter; `…` marks a cut, and `$B` is `http://localhost:3489`. Every call was sent by a script, using `fetch`; the calls are shown as the equivalent `curl` commands. No model was in the loop.
 
 ```text
 $ npm view @objectstack/cli dist-tags
@@ -121,7 +122,7 @@ $ npx os --version
 @objectstack/cli/19.0.0 linux-x64 node-v22.23.5
 ```
 
-One record type, `src/objects/employee.object.ts`, exported from `src/objects/index.ts`. It is private, so a person reads only the employee records they own unless a permission set widens that:
+One record type, `src/objects/employee.object.ts` (trimmed: its `icon` and `description` are left out), exported from `src/objects/index.ts`. It is private, so a person reads only the employee records they own unless a permission set widens that:
 
 ```typescript
 export const Employee = ObjectSchema.create({
@@ -164,20 +165,35 @@ The compile names the row-level consequence of the team lead's set, as a warning
 
 ```text
 $ npx os compile
+  …
   ⚠ permission set "biz_team_lead": "biz_employee" is private (OWD) and this set grants allowRead without a readScope — holders see ONLY records they own (plus explicit shares).
+    fix: If that is intended (personal data), ignore this. Otherwise add readScope: 'org', or widen the object's sharingModel. …
+    rule: security-private-no-readscope  at permissions[3].objects.biz_employee.readScope
+  …
   ✓ Build complete (172ms)
+  ⚠ 5 author-time warning(s) — see above
+  …
   Security: 2 Positions  4 Permissions
+  …
 ```
 
 Then a fresh, throwaway database. The start-up banner says what the built-in administrator holds:
 
 ```text
 $ npx os dev --fresh -p 3489
+  …
   ✓ Server is ready
+  …
   ➜  MCP:       http://localhost:3489/api/v1/mcp
+  …
   🔑  Dev admin: admin@objectos.ai / admin123
-      platform admin — Setup, Studio and every record, but NO app-declared capability, …
+      seeded on empty DB · dev only — do not use in production
+      platform admin — Setup, Studio and every record, but NO app-declared capability, so
+      an app that gates navigation on requiredPermissions may show it an empty menu; grant
+      it a permission set under Setup → Users, or sign in as an account your app seeds
+  …
   Seeds:   com.example.starter 21 rows
+  …
 ```
 
 ### Two people, two keys
@@ -213,10 +229,11 @@ ADMIN  … owner_id, name, department, job_title, salary
 # query_records {"objectName":"biz_employee","fields":["name","department","job_title","salary"],"limit":50}
 
 # as MAYA
-"records": [ { "name": "Chiara Lund",  "department": "sales", "job_title": "Sales Development Rep" },
-             { "name": "Bram Okafor",  "department": "sales", "job_title": "Account Executive" },
-             { "name": "Alice Moreno", "department": "sales", "job_title": "Account Executive" } ],
-"total": 3,
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund",  "department": "sales", …, "job_title": "Sales Development Rep" },
+             { "name": "Bram Okafor",  "department": "sales", …, "job_title": "Account Executive" },
+             { "name": "Alice Moreno", "department": "sales", …, "job_title": "Account Executive" } ],
+"total": 3, "hasMore": false,
 "source": { "scope": "visible_to_you", "records": 3,
   "line": "Source: Employees (biz_employee); 3 records; only records visible to you." }
 
@@ -230,7 +247,9 @@ ADMIN  … owner_id, name, department, job_title, salary
 "total": 6, …
 
 # as the ADMINISTRATOR
-"records": [ { "name": "Chiara Lund", "department": "sales", "job_title": "Sales Development Rep" }, … 6 records, no salary ],
+"object": "biz_employee",
+"records": [ { "name": "Chiara Lund", "department": "sales", …, "job_title": "Sales Development Rep" }, … 6 records, no salary ],
+"total": 6, "hasMore": false,
 "withheldFields": [ "salary" ],
 "withheldFieldsNote": "The fields in withheldFields exist on this object, but field-level security does not let you
   read them, so they are left out of these records. Say they are not visible to you; never say they are empty or blank.",
@@ -268,8 +287,8 @@ isError: true
 A count by department without salary was answered for everyone: Maya, sales 3; Hana and the administrator, sales 3 and engineering 3.
 
 ```text
-# query_records {"objectName":"biz_employee","fields":["name"],"where":{"salary":{"$gt":90000}}}
-# query_records {"objectName":"biz_employee","fields":["name"],"orderBy":[{"field":"salary","order":"desc"}]}
+# query_records {"objectName":"biz_employee","fields":["name"],"where":{"salary":{"$gt":90000}},"limit":50}
+# query_records {"objectName":"biz_employee","fields":["name"],"orderBy":[{"field":"salary","order":"desc"}],"limit":50}
 
 # as MAYA and as the ADMINISTRATOR, both calls
 isError: true
@@ -277,7 +296,10 @@ isError: true
     "message": "[Security] Access denied: query on 'biz_employee' references field(s) not readable by the caller: salary.
       Filtering, sorting, grouping, or aggregating by a hidden field would leak its values (filter oracle) — remove these
       predicates or grant field read access.",
-    "status": 403, … } }
+    "status": 403,
+    "userMessage": "This request filters, sorts or groups by a field you do not have access to. Remove that condition
+      and try again, or contact your administrator if you need access." },
+  "notRecorded": …, "ifNotRecorded": …  (Maya only; see below) }
 
 # as HANA
 filter  → "records": [ { "name": "Elif Sato" }, { "name": "Farah Quist" }, { "name": "Dev Raman" }, { "name": "Alice Moreno" } ], "total": 4
@@ -326,4 +348,4 @@ The `withheldFields` note is added by the agent connection only; the data interf
 
 - `permissions/field-level-security.mdx`: [lines 31–60](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L31-L60) (choosing by sensitivity: `requiredPermissions` for salary) and [lines 317–331](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/field-level-security.mdx#L317-L331) (field grants union across sets).
 - `ai/connect-mcp.mdx`: [lines 732–737](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L732-L737) (every call runs as the caller, field-level security included).
-- Palantir Foundry, [Managing object security](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/) (object and property security policies), and Microsoft Power Platform, [Column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security) (not applied to system administrators), both read on 2026-12-19.
+- Palantir Foundry, [Object permissioning overview](https://www.palantir.com/docs/foundry/object-permissioning/overview/) (ontology resources versus data) and [Managing object security](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/) (object and property security policies), and Microsoft Power Platform, [Column-level security](https://learn.microsoft.com/en-us/power-platform/admin/field-level-security) (not applied to system administrators), all read on 2026-12-19.
