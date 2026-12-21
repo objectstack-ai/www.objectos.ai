@@ -1,0 +1,265 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "Snowflake、Databricks 本體語義層建設：什麼時候就夠了？"
+description: "資料平台上的本體語義層說明資料是什麼意思，運營本體還能動手改記錄。實測中，一次暫停把未結訂單總額從 134,000 降到 92,000。"
+author: ObjectStack Team
+date: 2027-01-08
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 本體
+  - 語義層
+  - Snowflake
+  - Databricks
+---
+
+**簡短的回答。** 如果要做的事是「回答」，Snowflake 或 Databricks 裡的本體語義層就夠了：每個業務用語和數字只有一個公認的含義，資料就用已經在那裡的資料。如果要做的事是「動手」，就再加一個運營本體：暫停一張訂單、批准一筆退款，每次改動都有具名的人負責，也有規則把關。需要後者，不等於要丟掉前者。在我們的測試裡，同一份小小的應用定義先回答了未結訂單有多少錢，又讓採購員暫停了一張訂單，拒絕了分析師，再問一次時給出了更低的合計。
+
+*基於 ObjectStack 19.0.0 實測，即 2026 年 12 月 21 日新安裝得到的版本。所有呼叫都由腳本發出，沒有語言模型參與。Snowflake 和 Databricks 都沒有實測：本文關於它們的說法來自各自的公開頁面，閱讀日期為 2026 年 12 月 21 日。ObjectStack 是我們做的產品。*
+
+## 同叫「本體」，做的是兩件事
+
+這裡說的**本體**，是對你的業務的一份書面定義：有哪些東西（訂單、供應商、客戶），描述它們的詞是什麼意思，它們之間有什麼關係。現在有兩類產品都用這個詞，做的卻是不同的事。
+
+- **資料平台上的本體層**架在資料倉儲的表之上。資料倉儲是公司彙集資料做分析的大型儲存。它告訴人和 AI Agent（替人辦事的 AI 程式）「淨收入」或「活躍客戶」是什麼意思，該信哪張表、哪個指標。
+- **運營本體**是一個在用的應用所依據的定義。它儲存正在使用的記錄，還定義**動作**（有名字的改動，例如「把這張訂單暫停」）、誰可以執行這些動作，以及改動必須滿足的規則。
+
+一個迴圈就能把兩者分開，我們叫它「**問、做、再問**」測試：提一個問題，根據答案採取行動，再問同一個問題。如果同一份定義能帶你走完三步，它就是運營本體。如果中間那一步發生在別的系統裡，它就是用來回答問題的一層。這是描述，不是打分。很多公司只需要答案。
+
+## Snowflake 和 Databricks 自己怎麼說
+
+**Snowflake：Business Ontology。** [官方文件](https://docs.snowflake.com/en/user-guide/snowflake-horizon/business-ontology)稱它是 Horizon Catalog 中受治理的含義層（原文：`the governed meaning layer in Horizon Catalog`）。它目前是公開預覽版（開放給客戶試用，尚未定型），正在分階段推出。資料管家，也就是負責維護定義的人，為每個概念批准一份定義，建立概念之間的關係，再把每個概念關聯到實現它的表、檢視、列和 Semantic Views。[Semantic Views](https://docs.snowflake.com/en/user-guide/views-semantic/overview) 是定義和計算指標的地方，文件說它們仍是可執行的指標層（`remain the executable metric layer`）。這一頁也寫明瞭該功能不是什麼：它不是運營動作層（`an operational action layer`），當前預覽版也不提供帶動作的運營本體（`an operational ontology with actions`）。本文劃的線與此相近。
+
+**Databricks：Unity Ontology。** 它[於 2026 年 12 月 16 日推出](https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every)，由 Genie Ontology 演進而來，文件稱它是為你所有 AI Agent 打造的統一上下文層（[`the unified context layer built for all of your AI agents`](https://docs.databricks.com/aws/en/unity-ontology)），受 Unity Catalog 權限管理。公告說，它現在已可在所有 Databricks 工作區使用。它把人定義的知識（指標檢視、域、頁面）與從儀表板和查詢中自動學到的知識合在一起。AI Agent 通過[五個工具](https://docs.databricks.com/aws/en/agents/mcp-tools/unity-ontology)使用它：搜尋本體、讀取一項內容、列出域、儲存一份由人來發布的草稿頁面，以及傳送反饋。所以 Agent 可以改進本體裡的知識。按那裡的描述，這五個工具都不會改動訂單之類的業務記錄。Databricks 確實把本體說成是為「答案和行動」提供上下文（[`answers and actions`](https://www.databricks.com/product/unity-ontology)）；在我們讀過的頁面裡，行動本身要通過其他工具完成。至於在其他應用中執行操作，Databricks [指向](https://www.databricks.com/blog/introducing-unity-ontology-open-governed-context-layer-enterprise-ai) Unity Gateway，由它管理 Agent 與這些應用的即時連線。
+
+| | 資料平台上的本體層 | 運營本體（這裡指 ObjectStack） |
+|:--|:--|:--|
+| 主要工作 | 統一含義，找到可信的數字 | 執行流程，並記錄每次改動 |
+| 定義什麼 | 術語、指標、實體、關係、寫成文字的政策和業務規則、到資料的關聯 | 記錄、關係、動作、權限、每次改動時都會檢查的規則 |
+| 最擅長的資料 | 來自多個系統的大量歷史資料 | 它所執行流程的當前記錄 |
+| AI Agent 從中得到什麼 | 用於回答、也用於在別處行動的定義、來源和上下文 | 可讀取的記錄，以及可呼叫的具名動作。每次呼叫都按其使用者的權限檢查 |
+| 通常由誰負責 | 資料管家和分析師 | 負責該流程的團隊，與 IT 一起 |
+
+更完整的定義見[本體、語義層與知識圖譜的比較](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)，以及[可執行本體與知識本體的比較](/zh-Hant/blog/executable-ontology-vs-knowledge-ontology/)。
+
+## 我們運行了什麼
+
+我們做了一個小型採購應用，有六張訂單和三家供應商。訂單存在應用裡。供應商各有一個風險評分，存在另一個獨立的資料庫中，用來代替資料倉儲：它只是一個小小的本地檔案，不是 Snowflake，也不是 Databricks。應用讀取這個檔案，但不可以寫入。有兩個人使用這個應用：分析師 Ana，可以讀訂單和供應商；採購員 Bea，還可以修改訂單。每個問題和每個動作都走 AI Agent 會用的那條連線，使用本人自己的訪問金鑰。準備資料和讀取審計日誌（應用對誰做了什麼的記錄），則由腳本通過應用的普通程式介面完成。
+
+| 我們做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| 以 Ana 的身份，按狀態詢問訂單金額 | 未結：134,000，5 張訂單。已收貨：9,000，1 張訂單。 | 分析類問題能回答。到這裡為止，倉庫裡的本體層同樣勝任。 |
+| 以 Ana 的身份，詢問哪些供應商的風險評分在 70 以上 | 一家，Birch Fasteners，82 分。它有兩張未結訂單。 | 評分即時來自外部資料庫，訂單來自應用。 |
+| 以 Ana 的身份，試著暫停其中金額較大的那張 | 被拒絕：沒有權限。 | 能看到數字，不等於有權據此行動。 |
+| 以 Bea 的身份做同樣的事，並給出理由 | 完成。訂單已暫停，理由存在訂單上。 | 回答問題的那份定義，也承載了這次改動。 |
+| 以 Ana 的身份，把第一個問題再問一次 | 未結：**92,000**，4 張訂單。暫停：42,000，1 張訂單。 | 下一個答案已經包含這次動作。中間不需要複製或重新整理任何東西。 |
+| 以 Bea 的身份，試著暫停一張已收貨的訂單 | 被拒絕：`A received order cannot change status.`（已收貨的訂單不能改變狀態） | 有權限的人也要遵守規則。 |
+| 開啟被暫停訂單的審計日誌 | Bea 的改動（含新舊值）和 Ana 被拒絕的嘗試，各帶使用者 ID 和時間 | 你可以說明誰改了什麼，以及誰試過。 |
+| 先以 Bea、再以管理員的身份，試著修改供應商的風險評分 | 都被拒絕：應用把外部來源當作只讀。 | 無論誰提出，應用都不能覆蓋評分。拒絕來自應用中對該來源的只讀設定。 |
+
+重點在第四行和第五行。總額減少 42,000，是因為一個有權行動的人，在規則之下，在回答問題的同一個系統裡動了手。
+
+有一個限制必須和這個結果放在一起說。暫停動作並不是修改訂單的唯一途徑。Bea 可以編輯訂單，所以她的 Agent 也有一個通用的「更新記錄」工具，我們用它把一張訂單的金額從 15,500 改成了 1，系統沒有要求給理由。要堵住這條路，得由你在權限或規則裡寫明，它不會自動發生。
+
+## 倉庫一側的本體層要做到後半段，還需要什麼
+
+兩個平台都不只能做分析，也都提供構建應用的部件。以下是我們對其文件的解讀，不是測試。
+
+- **存放當前記錄的地方。** Snowflake 提供 [hybrid tables](https://docs.snowflake.com/en/user-guide/tables-hybrid)，列出的用途包括輕量的事務型應用（`Lightweight transactional applications`），還有 [Snowflake Postgres](https://docs.snowflake.com/en/user-guide/snowflake-postgres/about)。Databricks 提供 [Lakebase](https://docs.databricks.com/aws/en/oltp/projects)，這是一個託管的 Postgres 資料庫，面向即時事務型應用（`real-time transactional applications`）。
+- **動作本身。** 在 Snowflake 中，[自定義工具](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-manage)讓 Agent 呼叫你編寫的儲存過程（儲存在資料庫裡的程式）。在 Databricks 中，你可以[構建自定義工具](https://docs.databricks.com/aws/en/agents/mcp-tools)，或用 [Databricks Apps](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/) 做一個完整的介面。
+- **按誰的權限算。** Snowflake 的儲存過程[預設以所有者的權限執行，也可以選擇呼叫者的權限](https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-rights)。Databricks 的應用可以[以自身的身份，或以使用者的身份行動](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)。兩種都可行，但每個動作都得有人有意識地做出選擇。
+- **規則。** 「已收貨的訂單不能暫停」要寫進動作的程式碼，或寫成表上的檢查。
+- **誰做了什麼的記錄。** Snowflake 的 [Access History](https://docs.snowflake.com/en/user-guide/access-history)（需 Enterprise Edition 或更高版本）可以查出是哪個使用者對某張表執行了寫入。Databricks 的[審計日誌](https://docs.databricks.com/aws/en/admin/account-settings/audit-logs)記錄賬戶和工作區事件；對於在 Lakebase 資料庫內部執行的 SQL，該頁面描述的日誌適用於使用其合規安全配置檔案並選用 HIPAA 標準的工作區。Lakebase 還可以儲存完整的變更歷史（公開預覽功能）。我們沒有核對其中哪些覆蓋哪種表，而暫停的理由要由你自己存。
+
+有能力的團隊可以把這些全做出來，結果應該能通過「問、做、再問」測試。我們沒有做過。到了那一步，團隊是在設計並維護一個應用。在我們讀過的文件裡，本體層提供含義，也包括作為上下文寫下來的業務規則：Snowflake 有「政策」這種概念，Databricks 則把業務規則列為其本體會學習的內容之一。動作、執行規則的檢查以及身份的選擇，由你的程式碼提供。
+
+## 你需要哪一個？
+
+**留在倉庫裡的本體層，如果**人們主要是提問，問題跨越多個系統和多年曆史，後續處理也已經在你滿意的系統裡進行。如果你的問題是兩張儀表板的收入對不上，運營本體解決不了它。
+
+**加一個運營本體，如果**答案本該觸發工作，而這些工作現在靠電子表格、郵件或舊工具完成，並且你需要說明是誰做的。如果 AI Agent 不只要回答、還要行動，也是同樣的道理。
+
+**兩個都用，如果**倉庫計算出的東西正是流程所需要的。這就是我們測試的模式，只是用一個本地檔案代替了倉庫：評分在一處產生，在另一處只讀取、不編輯。我們沒有連線 Snowflake 或 Databricks。我們把外部資料庫裡的評分從 82 改成 55 之後，Ana 下一次讀取看到的就是 55。讓每個事實只有一個家：評分和歷史在倉庫，訂單及其狀態在應用。來源資料是即時讀取還是按計劃複製，是[另一個決定](/zh-Hant/blog/should-you-federate-external-data-or-copy-it-in/)；[在現有資料庫上加一層業務層的文章](/zh-Hant/blog/ai-business-layer-over-an-existing-database/)詳細講了即時讀取這個選項。
+
+## 全部放在倉庫裡做的理由
+
+什麼都不加，也有很充分的理由。
+
+- **資料已經在那裡**，連同它的訪問規則、負責人和懂它的人。多一個系統，就多一套要維護正確的權限。
+- **改動可以直接落在分析旁邊。** Snowflake 說 hybrid tables 可以與它的其他表做連線，而且不需要聯邦查詢（[`No federation is required`](https://docs.snowflake.com/en/user-guide/tables-hybrid)）。Databricks 說 Lakebase 可以[把變更存成 Delta 表](https://docs.databricks.com/aws/en/oltp/projects)，也就是其湖倉使用的表，供之後分析（公開預覽）。在那裡構建的動作，可以讓你沒有任何東西需要從另一個系統同步回來。我們的則需要一條回傳通道。
+- **分析師對它很熟。** 一份他們能讀、能改的定義，勝過一份更好卻看不懂的。
+- **它看得到整個公司。** 應用只瞭解自己的流程。倉庫可以把這個流程與財務、客服和十年的歷史連在一起。
+- **兩家廠商都已提供 Agent。** Snowflake 和 Databricks 的 Agent 可以呼叫你構建的工具，所以對喜歡自己編寫工具的團隊來說，這個差距可能沒那麼重要。
+
+如果你只有一兩個簡單的動作，又有很強的資料工程團隊，在現有平台上構建是合理的選擇。動作、角色和規則越多，單獨設一個運營本體的理由就越充分，因為在 ObjectStack 裡，每一項都是一段可供審閱的簡短定義。我們沒有在這兩個平台上構建同樣的動作，所以無法比較工作量。
+
+## 這不解決什麼
+
+- **具名動作不是唯一的入口。** Bea 可以編輯訂單，所以她的 Agent 也有一個通用的「更新記錄」工具，我們用它把一張訂單的金額從 15,500 改成了 1。如果只應由該動作修改訂單，就必須做出這個決定，並寫進權限或規則。
+- **它不能取代資料倉儲。** ObjectStack 不是為掃描幾十個系統、多年的資料而設計的。我們只測了六張訂單，沒有測資料量和速度。
+- **它不能開箱即連 Snowflake 或 Databricks。** 19.0.0 文件中的資料庫驅動不包括這兩家。我們的外部來源是一個小小的本地檔案，所以真實連線仍未測試。兩家廠商也都提供 Postgres 資料庫，ObjectStack 的文件裡有 Postgres 驅動，但這條路我們同樣沒有試過。
+- **倉庫不會自己知道訂單被暫停了。** 改動在應用裡。如果董事會報表來自倉庫，你仍需要一條回傳通道。
+- **Agent 可能會看到它無權執行的動作。** Ana 的 Agent 在列表裡看到了 `Put on Hold`，直到嘗試時才被拒絕。我們已[報告此問題](https://github.com/objectstack-ai/objectstack/issues/42678)。
+- **它不替你決定用語的含義。** 什麼算未結訂單，仍得有人來定。
+
+## 讓你的 Agent 動手試
+
+挑一個流程：倉庫給出的答案本該觸發工作的那種。讓程式設計 Agent 定義它的記錄、一個動作、一條規則和兩個角色，並把倉庫裡的表作為只讀來源。在別人使用之前，先自己跑一遍「問、做、再問」測試。[如何讓你的 Agent 使用 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) 講了配置方法，[什麼時候不該使用可執行業務本體](/zh-Hant/blog/when-not-to-use-an-executable-business-ontology/)列出了應當止步的情形。
+
+*Snowflake、Databricks 及其產品名稱是其各自所有者的商標，本文提到的其他名稱亦然。ObjectStack 與這兩家公司均無關聯。*
+
+{/* the-proof */}
+## 證據
+
+2026-12-21 在一個新應用上執行，應用由 `npm create objectstack@latest` 建立，用 `objectstack dev` 啟動。一個 shell 腳本把每個問題和動作發給應用的 Agent 端點（MCP，AI Agent 呼叫工具所用的協議）。建立訂單和使用者、讀取審計日誌則通過 REST API 完成。響應有刪減，`…` 表示刪節。`npm view @objectstack/cli dist-tags` 的回答是 `{ next: '19.0.0', latest: '19.0.0' }`。
+
+### 定義
+
+外部來源，以及從中讀取的供應商物件：
+
+```ts
+export const Warehouse = defineDatasource({
+  name: 'warehouse',
+  label: 'Warehouse (stand-in)',
+  driver: 'sqlite',
+  schemaMode: 'external',
+  config: { filename: './warehouse.db' },
+  external: { allowWrites: false, validation: { onMismatch: 'fail', checkOnBoot: true } },
+  active: true,
+});
+
+export const supplier = ObjectSchema.create({
+  name: 'procurement_supplier',
+  …
+  sharingModel: 'public_read',
+  datasource: 'warehouse',
+  external: {
+    remoteName: 'supplier_scores',
+    columnMap: { supplier_id: 'id', supplier_name: 'name' },
+  },
+  …
+});
+```
+
+訂單的狀態規則、動作，以及回答問題的指標：
+
+```ts
+validations: [
+  {
+    name: 'received_is_final',
+    type: 'state_machine',
+    field: 'status',
+    initialStates: ['open'],
+    transitions: { open: ['on_hold', 'received'], on_hold: ['open'], received: [] },
+    message: 'A received order cannot change status.',
+  },
+],
+```
+
+```ts
+const holdOrder: UI.Action = {
+  name: 'procurement_hold_order',
+  label: 'Put on Hold',
+  objectName: 'procurement_order',
+  operation: 'update',
+  patch: { status: 'on_hold' },
+  params: [{ field: 'hold_reason', required: true }],
+  visible: P`record.status == 'open'`,
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Put an open purchase order on hold, with the reason, …' },
+};
+```
+
+```ts
+measures: [
+  { name: 'order_value', label: 'Order value', aggregate: 'sum', field: 'amount', … },
+  { name: 'order_count', label: 'Orders', aggregate: 'count', … },
+],
+```
+
+Ana 的權限集允許讀取兩個物件。Bea 的權限集在訂單上另加 `allowEdit: true` 和 `writeScope: 'org'`。`objectstack validate` 通過了 92 條規則，有五條警告：三個沒有任何介面顯示的供應商欄位，以及兩個沒有列表檢視的物件。
+
+### 問、做、再問
+
+```text
+# ANA  query_dataset procurement_order_metrics, order_value + order_count by status
+{"status":"Open","order_value":134000,"order_count":5}
+{"status":"Received","order_value":9000,"order_count":1}
+"sourceLine": "Metrics: Order value, Orders (dataset: Purchase Order Metrics); grouped by: Status"
+
+# ANA  query_records procurement_supplier where {"risk_score":{"$gte":70}}
+{"region":"NA","late_rate":0.31,"risk_score":82,"id":"S-02","name":"Birch Fasteners"}
+
+# ANA  query_records procurement_order where {"supplier":"S-02","status":"open"}
+(summary) 2 records: PO-1004 (15500), PO-1002 (42000)
+
+# ANA  run_action procurement_hold_order on PO-1002, hold_reason "Supplier risk score 82"
+{"error":{"code":"PERMISSION_DENIED","message":"You do not have permission to perform this action. …","status":403}}
+
+# BEA  the same call
+{"ok":true,"action":"procurement_hold_order", … "name":"PO-1002","supplier":"S-02","amount":42000,"status":"on_hold","hold_reason":"Supplier risk score 82"}
+
+# ANA  the first question again
+{"status":"On hold","order_value":42000,"order_count":1}
+{"status":"Open","order_value":92000,"order_count":4}
+{"status":"Received","order_value":9000,"order_count":1}
+```
+
+另外兩次拒絕，都是以 Bea 的身份：
+
+```text
+# hold PO-1005, already received
+{"error":{"code":"VALIDATION_FAILED","message":"A received order cannot change status.","status":400}}
+
+# hold PO-1004 without a reason
+{"error":{"code":"VALIDATION_ERROR","message":"Invalid action params: Action param \"hold_reason\" is required","status":400}}
+```
+
+### PO-1002 的審計日誌
+
+由管理員從 `sys_audit_log` 讀取。日誌存的是使用者 ID，這裡換成了姓名。時間為 UTC。Ana 自己讀取日誌的請求被拒絕了。
+
+```text
+22:55:06.692  create             admin
+22:55:11.522  action_invocation  Ana  {"action_name":"procurement_hold_order", … "outcome":"failed","status":403,"error_code":"PERMISSION_DENIED"}
+22:55:11.618  update             Bea  {"status":"open","hold_reason":null} -> {"status":"on_hold","hold_reason":"Supplier risk score 82"}
+22:55:11.622  action_invocation  Bea  {"action_name":"procurement_hold_order", … "outcome":"succeeded"}
+```
+
+### 外部來源保持只讀，並且是即時的
+
+```text
+# BEA, then ADMIN  update_record procurement_supplier S-02 {"risk_score":10}   (same answer)
+{"error":{"code":"EXTERNAL_WRITE_FORBIDDEN","message":"Write 'update' blocked on object 'procurement_supplier': datasource 'warehouse' is external (schemaMode=external). Requires datasource.external.allowWrites=true (got false) AND object.external.writable=true (got false).","status":403}}
+
+# in the source file itself
+before: ('S-02', 'Birch Fasteners', 'NA', 0.31, 82)
+after:  ('S-02', 'Birch Fasteners', 'NA', 0.31, 55)
+
+# ANA  get_record procurement_supplier S-02
+{"region":"NA","late_rate":0.31,"risk_score":55,"id":"S-02","name":"Birch Fasteners"}
+```
+
+### 同樣可行的通用更新
+
+```text
+# BEA  update_record procurement_order PO-1004 {"amount":1}
+{ … "name":"PO-1004","supplier":"S-02","amount":1,"status":"open", … }
+```
+
+### 沒有測量的內容
+
+- Snowflake 和 Databricks：沒有賬戶，沒有查詢，沒有 Agent。
+- ObjectStack 到任何資料平台的連線。
+- 由語言模型來選擇或組織這些呼叫。
+- 應用的介面；所有呼叫都走程式介面。
+- 通用更新工具能否在不給理由的情況下暫停訂單，以及審計日誌如何記錄一次通用更新。
+- 資料量、速度，或多人同時使用。
+
+### 來源
+
+廠商頁面於 2026 年 12 月 21 日閱讀並儲存，連結放在引用處。兩款本體產品都很新，仍在變化，做決定前請檢視最新頁面。ObjectStack 部分取自 19.0.0 標籤：[外部資料來源](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/external-datasources.mdx)（即時讀取，以及需要開啟兩個開關的寫入）、[作為工具的動作](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx)和[資料庫驅動](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/drivers.mdx)。
