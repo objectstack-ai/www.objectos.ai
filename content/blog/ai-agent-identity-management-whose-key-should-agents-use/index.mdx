@@ -1,0 +1,242 @@
+---
+title: "AI Agent Identity Management: Whose Key Should Agents Use?"
+description: "AI agent identity management, tested: we disabled a leaver's account. Her key and her agent's account stopped at once; a shared key still read every order."
+author: ObjectStack Team
+date: 2027-01-18
+status: published
+topic: governance
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - AI agents
+  - Identity management
+  - Permissions
+  - Offboarding
+  - Audit trail
+---
+
+**The short answer.** Give an AI agent that works alone its own account, with a named owner. Use a person's key only for that person's own work. Do not run agents on one powerful shared key. We tested all three by letting an employee leave. Her key stopped on its next call, and so did the agent account she owned. The shared key kept working: it still read every order and every pay record. And when her account came back, her old key worked again. So when someone leaves, revoke their keys as well.
+
+*Measured on ObjectStack 19.0.0 on 21 December 2026, with a small orders app built for this post. Our own script made every call, for the agents and for the test users; no language model and no person took part. All output shown is in [The proof](#the-proof).*
+
+## Three ways to give an agent an identity
+
+An **AI agent** is software that uses a language model to take actions, not only to answer. To act in your business system it must prove who it is. It usually does that with a **key**, a long secret text it sends with every call. The system does not see an agent. It sees whoever the key belongs to.
+
+**AI agent identity management** means deciding who that is, and keeping the decision right from the day the key is issued to the day it is withdrawn. There are three common choices:
+
+- **A person's key.** Mara, a sales rep, creates a key and puts it in her agent. The agent can do what Mara can do.
+- **An agent account with an owner.** The agent is registered as a user of its own, usually called a **service account**. It has its own permissions, and a named person answers for it.
+- **One shared key.** Somebody creates a key on a powerful account, often an administrator's, and every agent gets a copy.
+
+All three take minutes to set up, and all three look the same on the first day. They differ when something changes.
+
+## The leaver test
+
+So we did not compare setups. We used the **leaver test**: *disable one person, then try every key that person ever held.*
+
+Mara owns three orders and her colleague Theo owns four. Pay records are closed to both. We gave the same follow-up job to each identity: Mara's own key, an agent account that Mara owns, and a shared key from the administrator's account. The rows follow a key's life.
+
+| What we did | What the system answered | What it means for you |
+|:--|:--|:--|
+| **Issue.** Asked for a key valid for two years | Refused. One year is the most; 90 days is the default | A forgotten key ends by itself. Plan its replacement. |
+| **Read.** Listed orders and pay with each key | Mara's key: her 3 orders. Agent account: all 7, as we had allowed. Shared key: all 7, and both pay records | A key opens what its account can open, whatever the job needs. |
+| **Change.** Tried to change an order's amount | Agent account: refused, because it may edit only the follow-up note. The other two: done | Only the agent account was cut down to the job. |
+| **Record.** Mara wrote a note by hand, then every key wrote one | Mara's hand and Mara's key: the same name. Agent account: its own name. Two scripts on the shared key: both "Dev Admin", the administrator | Only the agent account shows that an agent did it, and which one. |
+| **Change of role.** Took away Mara's sales role | Her key read nothing on the next call. The other two did not change | A person's key follows the person. |
+| **Revoke.** Withdrew each key while it was in use | Every call sent after the confirmation was refused: 1,548 of 1,548 | Revoking works at once. On the shared key it stopped both scripts. |
+| **Leave.** Disabled Mara's account | Her key and the agent account: refused. Shared key: still read all orders and pay, and changed an amount | This is the row to try on your own systems. |
+| **Hand over.** Named Theo as the agent account's new owner and resumed it | It worked again, with the same key | The job survives the person, after somebody decides who owns it. |
+| **Return.** Enabled Mara's account again, without a new owner for the agent | Her old key worked again. The agent account stayed off | A disabled account blocks a key. It does not end it. |
+
+## Blocked is not revoked
+
+The last row surprised us most. After we disabled Mara, her key was refused. But the list of keys still showed it as *not revoked*. When we enabled her account, the old key worked on the next call. The same happened when we removed her from the organization and added her back.
+
+There is a good reason for this: a person who returns from leave should find their work as they left it. The documentation [says so too](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1994). But think of the account that is enabled "for one hour" to fetch a file. Every copy of its keys wakes up with it.
+
+So we tried again. We disabled Mara, had an administrator revoke her key, and enabled her. This time the key stayed dead, and Mara could not restore it herself. An administrator could. A key that Mara had revoked *herself* she could also restore herself.
+
+The shared key is the opposite problem. Nothing was wrong with it: it belongs to the administrator, and the administrator had not left. No system can know that Mara had a copy. The Open Worldwide Application Security Project (OWASP) puts [improper offboarding](https://owasp.org/www-project-non-human-identities-top-10/2025/1-improper-offboarding/) first in its 2025 list of risks for non-human identities, and describes this case: a person who knew the credentials "leaves the organization without revoking them".
+
+## The case for each one
+
+None of the three is simply wrong.
+
+**A person's key is the honest choice for personal work.** If Mara asks an agent to tidy her own orders, it should reach her orders and no others. There is nothing to configure, and her permissions stay the limit. We have argued before that an agent [should act within the rights of the person it works for](/en/blog/ai-agent-business-data-security-boundaries/), and for work done on a person's behalf we still do. The cost: the key can do *everything* Mara can do, the change history cannot tell her from her agent, and the job stops when she goes.
+
+**An agent account is the honest choice for work that belongs to nobody in particular**, such as a check that runs every night. It gets only the rights the job needs, and it can be stopped alone. The cost is administration: an administrator registers it, sets its rights and names its owner. One warning: *the owner is not a limit.* Our agent account read seven orders, while its owner could read three. The owner answers for the agent; the permissions hold it back.
+
+**A shared key is the simplest.** There is one secret to replace, and nothing stops when a person leaves. For one scheduled job with narrow rights, that can be reasonable. OWASP says of [reused identities](https://owasp.org/www-project-non-human-identities-top-10/2025/9-nhi-reuse/): "If least-privilege is adopted, this impact is Low." **Least privilege** means giving only the access the job needs. We agree, with two limits. Narrow rights fix what a shared key can reach. They do not tell you which agent used it, or let you stop one agent and leave the rest running.
+
+## Which one to choose
+
+Ask these questions in order:
+
+1. **Would the job stop making sense if this person left?** Then use that person's identity.
+2. **Does it run without anybody asking?** Then give it an agent account. Name an owner who would notice if it went wrong.
+3. **Do two agents do different jobs?** Then give them two accounts, even if one person owns both.
+4. **Is there a shared key already?** Find out whose account it belongs to and who has seen it. Replace it one agent at a time, then revoke it.
+
+There is a fourth way that we did not compare here: a person signs in and allows an assistant to act for them, with no key to copy. ObjectStack [supports it](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L760), and the person can withdraw it. If your assistant can sign in this way, prefer it to a copied key.
+
+## A checklist for the day someone leaves
+
+1. **Disable the account.** This stops the person's own keys and the agent accounts they own.
+2. **Have an administrator revoke their keys**, so that enabling the account later does not bring them back.
+3. **Name a new owner** for each agent account they owned, then resume it. If nobody wants to own it, retire it.
+4. **Replace every shared key they could have seen.** Your system cannot list these for you. If you cannot either, that is the reason to stop sharing keys.
+5. **Run the leaver test.** Call with the old keys and look for a refusal.
+
+## What this does not show
+
+- **No model took part.** We know what the system does with a key, not what a real agent would do with it.
+- **It is one server on a developer machine.** We did not test several servers behind one address, where a refusal could take longer to reach them all.
+- **We used the keys at one door only**, the interface for AI assistants. We did not repeat the test on the web API.
+- **A refusal is not an undo.** Work that a key finished before it was revoked stays done.
+- **We did not test an identity provider**, the central sign-in service many companies use to switch people off. We disabled the account in the app itself. The documentation describes [stricter behavior](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1820) when a directory does it: the person's keys are revoked and do not come back.
+- **Our shared key was an administrator's.** A narrower one would have read less. It would still have outlived Mara.
+- **The system cannot protect a copied key.** Until it is revoked or runs out, whoever holds it has the access it gives.
+- **It covers one system.** Keys to your mail, files and cloud services need the same test there.
+
+Related posts: [what happens when two people's agents make the same call](/en/blog/agent-operable-apps-mcp-tools-user-permissions/), [where an agent's permissions are checked](/en/blog/objectos-agent-permission-boundaries/), and [how to record who opened a record](/en/blog/prove-who-opened-a-customer-record-view-auditing/), which is off by default.
+
+## Point your agent at one job
+
+Pick one job that runs on a borrowed or shared key today. Write down the records it needs and the one field it changes. If you want to try it on ObjectStack, [point your coding agent at it](/en/blog/how-to-point-your-agent-at-objectstack/), meaning an AI tool that writes software for you. Ask for those permissions as one short definition and review it. Then register the agent account, and run the leaver test before anyone leaves.
+
+ObjectOS Community is free and self-hosted, from the ObjectStack repository. ObjectOS Cloud is the hosted edition, and ObjectOS Enterprise the self-managed, licensed one.
+
+{/* the-proof */}
+## The proof
+
+**Version.** Measured on 2026-12-21.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**The app.** Scaffolded from the starter template, then two private objects, two permission sets and two positions added:
+
+```bash
+npm create -y objectstack@19.0.0 -- orders --template starter --locale en --skip-skills
+```
+
+What a sales rep may do, and the agent account's whole grant:
+
+```ts
+// src/security/orders.permission.ts
+name: 'orders_rep_set',
+objects: { orders_order: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true } },
+
+name: 'orders_follow_up_agent_set',
+objects: { orders_order: { allowRead: true, allowEdit: true, readScope: 'org', writeScope: 'org' } },
+fields: {
+  'orders_order.name': { readable: true, editable: false },
+  'orders_order.amount': { readable: true, editable: false },
+},
+```
+
+The agent account is an [AI service account](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L94), a user of kind `agent`. The agents call the app over MCP, an open standard for connecting assistants to systems. In the transcripts, names in capitals replace ids, and an ellipsis marks a cut.
+
+**Issue.** The [key policy](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L176) is a setting.
+
+```text
+# MARA, signed in
+POST /api/v1/keys {"name":"too-long","expires_at":"2028-12-20…"}
+  400 API_KEY_EXPIRY_TOO_LONG "… the Maximum key lifetime is 365 days …"
+POST /api/v1/keys {"name":"mara follow-up job"}
+  201 "expires_at":"2027-03-21…"
+
+# with MARA'S KEY instead of a signed-in session
+POST /api/v1/keys {"name":"child"}
+  403 PERMISSION_DENIED "… a request authenticated with an API key cannot create keys."
+
+# ADMIN gives the agent account the full administrator set
+  400 "Permission Set: 'admin_full_access' cannot be assigned to 'AGENT', an AI service account. …"
+
+# a key that Mara created to live for four seconds, after that time
+  403 API_KEY_EXPIRED "… Keys do not renew. …"
+```
+
+**Read and change.** The same calls, with each key:
+
+```text
+                                   MARA'S KEY          AGENT ACCOUNT        SHARED KEY
+query_records orders_order         3 records           7 records            7 records
+query_records orders_salary        PERMISSION_DENIED   PERMISSION_DENIED    2 records
+update_record {"amount":…}         changed             PERMISSION_DENIED    changed
+get_record    (one of Theo's)      RECORD_NOT_FOUND    returned             returned
+delete_record (one of Theo's)      RECORD_NOT_FOUND    PERMISSION_DENIED    deleted
+```
+
+The shared key deleted one of Theo's orders, so the later runs count six.
+
+**Record.** The audit lines for one order, read by the administrator. The `metadata` field is empty on all five:
+
+```text
+time      action  user    new value
+23:48:49  update  MARA    {"follow_up":"by hand"}
+23:48:49  update  MARA    {"follow_up":"by script on Mara key"}
+23:48:49  update  AGENT   {"follow_up":"by the service account"}
+23:48:50  update  ADMIN   {"follow_up":"by first agent on shared key"}
+23:48:50  update  ADMIN   {"follow_up":"by second agent on shared key"}
+```
+
+`AGENT` is the user "Order Follow-up Agent". The trail also has a separate `credential_use` line for each key we used, with the time of use. It shows that Mara's key was in use around then, not that it made this change. For the shared key there was one such line for both scripts.
+
+**How soon.** Four callers sent one call after another with the key while a fifth request withdrew it. We counted the calls that started after the server had confirmed.
+
+| Action | Server confirmed in | Calls started after that | Answered |
+|:--|--:|--:|--:|
+| Mara revokes her key | 263 ms | 477 | 0 |
+| Mara, as owner, revokes the agent account's key | 225 ms | 513 | 0 |
+| Administrator revokes the shared key | 356 ms | 558 | 0 |
+| Administrator disables Mara (her key) | 219 ms | 259 | 0 |
+| Administrator retires the agent account | 130 ms | 643 | 0 |
+
+The first three rows are the 1,548 calls in the results table. In every run, the last call that was answered had started before the confirmation, by at least 126 ms.
+
+**Leave, return, hand over.** "Disable" is the [`admin/ban-user`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1993) call. After each step we listed the orders with all three keys:
+
+```text
+                                        MARA'S KEY       AGENT ACCOUNT    SHARED KEY
+ADMIN  removes Mara's sales position    denied           6 orders         6 orders
+ADMIN  gives it back                    3 orders         6 orders         6 orders
+ADMIN  admin/ban-user MARA              401              401              6 orders
+ADMIN  admin/unban-user MARA            3 orders         401              6 orders
+ADMIN  bans, revokes her key, unbans    403 REVOKED      401              6 orders
+ADMIN  restores the key; new owner
+       THEO, then resume                3 orders         6 orders         6 orders
+ADMIN  names MARA owner again, then
+       organization/remove-member MARA  401              401              6 orders
+ADMIN  organization/add-member MARA     3 orders         401              6 orders
+```
+
+While Mara was disabled:
+
+```text
+# SHARED KEY
+query_records orders_salary             "Theo Brandt" 61000, "Mara Lind" 58000
+update_record {"amount":1}              "amount": 1
+
+# ADMIN
+GET  /api/v1/data/sys_api_key …         "mara follow-up job"  "revoked": false
+POST service-account/resume AGENT       409 "The accountable owner … is disabled … Name a new owner (set-owner) …"
+```
+
+While she was removed from the organization, her key also read `"revoked": false`, and her sales position was still assigned. After an administrator had revoked her key, Mara tried to restore it:
+
+```text
+# MARA, signed in again
+PATCH /api/v1/data/sys_api_key/… {"revoked":false}
+  403 PERMISSION_DENIED "… suspended by a platform administrator, so only a platform administrator can restore it. …"
+```
+
+**Retire.** An administrator ended the agent account: `"retired":true,"keysRevoked":1`. Restoring that key was refused. The account's record is still there under its name, so the changes it made still point to it. The owner, Theo, was refused when he tried to retire it himself.
