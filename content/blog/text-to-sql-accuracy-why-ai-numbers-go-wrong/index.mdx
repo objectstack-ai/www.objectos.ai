@@ -1,0 +1,306 @@
+---
+title: "Text-to-SQL Accuracy: Why AI Numbers Go Wrong, and the Fix"
+description: "Text-to-SQL accuracy fails on business rules, not syntax. In our test, six valid queries for one revenue question gave six wrong answers and no error."
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - AI agents
+  - Semantic layer
+  - Permissions
+  - Data accuracy
+---
+
+**The short answer.** Text-to-SQL accuracy breaks when a query is valid but a business rule is missing: deleted and void invoices don't count, dollars and euros don't add, and not everyone may see every row. In our test, six valid queries for one revenue question gave six wrong answers and no error. The fix is not only a better model. Have people define each key number once, let the AI call that definition with the asker's own access, and keep free-form SQL for exploration by people who know the data.
+
+*Measured on ObjectStack 19.0.0, the latest release on 21 December 2026, with a small billing app built for this post. We wrote every query and scripted every call; no language model was involved. All raw output is in [The proof](#the-proof).*
+
+## What text-to-SQL is, and what "accuracy" measures
+
+**Text-to-SQL** means an AI model turns a question in plain language into SQL, the language databases are queried in, and runs it. "What was our revenue last quarter?" becomes a query, and the query returns a number.
+
+A common way to score it is **execution accuracy**: run the AI's query, and check whether the result matches the result of a query known to be right. The public [BIRD benchmark](https://bird-bench.github.io/) ranks systems this way.
+
+That is a fair way to compare models. It says less about your company, because it assumes that someone already knows the right answer to every question. The [paper introducing Spider 2.0](https://arxiv.org/abs/2411.07763), a benchmark built from enterprise databases, reports that an AI system that did well on earlier tests solved far fewer of its tasks. BIRD itself names outside knowledge, facts that are not in the database, as one of its challenges.
+
+So the question for a buyer is not only "how accurate is the model?" It is **"where, in what the AI reads, does it say what counts as revenue?"** Often the honest answer is: nowhere.
+
+## The test: one question, eight invoices
+
+The question is one any company asks: **what was our revenue from July to September 2026?**
+
+The app holds eight invoices copied in from an old billing system. They are ordinary, and that is the point:
+
+- **Five count.** Three in dollars, two in euros.
+- **One is void.** It was issued, then cancelled.
+- **One was deleted** in the old system. That system did not remove the row; it stamped a deletion date on it. This is called a **soft delete**.
+- **One is from May**, outside the period.
+
+Each invoice also has two amounts that could be called revenue: the net amount, and the total including tax. We decided that revenue means net. Your finance team might decide otherwise; what matters is that someone does.
+
+Two people ask. **Fay** runs finance and may see every invoice. **Mia** is an account manager and may see only her own customers' invoices.
+
+We then wrote the SQL by hand. Each statement is one **we judge a model could reasonably write** from the table's column names. None was written by a model, so this test shows how such queries go wrong, not how often.
+
+## Six valid queries, six wrong answers
+
+The first query applies the dates and no other rule. The next five each get everything right except one thing. All six ran without an error.
+
+| What we did | What the system answered | What it means for you |
+|:--|:--|:--|
+| **The right answer.** Every rule applied, asked for Fay | $100,000 and €50,000, from 5 invoices | Two numbers, because there are two currencies. |
+| **1. A short first draft.** Added up the invoice totals in the period | 206,300, from 7 invoices | One tidy number with no currency, and mistakes 2 to 5 all inside it. |
+| **2. Soft-deleted invoice counted** | $118,000 instead of $100,000 | The row is still in the table, so the query counts it. |
+| **3. Void invoice counted** | $115,000 instead of $100,000 | "Void" is only a word in a column until someone says it doesn't count. |
+| **4. Currencies added together** | 150,000 | Neither dollars nor euros. The database added the bare numbers. |
+| **5. Wrong column for "revenue"** | $110,000 and €60,000 | Both amounts look like revenue. This one includes tax. |
+| **6. Asked for Mia, answered for everyone** | $100,000 and €50,000; Mia's own figures are $65,000 and €20,000 | The rules are all there, and she still sees company totals she may not see. |
+
+Look at rows 2, 3 and 5. The dollar figures are 10 to 18 percent too high: too small to look absurd, too big to put in front of a board. No row came with a warning.
+
+## The unwritten WHERE clause
+
+In SQL, the part of a query that says which rows count is called the **WHERE clause**. Everyone in your finance team carries one in their head: *not void, not deleted, net of tax, one currency at a time, only what you may see.* Nobody wrote it down, because everybody knows it.
+
+The AI doesn't. We call this the **unwritten WHERE clause**: the business rules that decide which rows and which amounts count, and that are missing from everything the AI can read.
+
+A better model helps, and it is fair to say how. A column named "deleted at" is a strong hint, and a good model may well take it. But a hint is not a rule. Nothing in the table says that a void invoice is not revenue, or that "revenue" is the net column. And if the model guesses right today, nothing in the table makes it guess the same way tomorrow.
+
+This is not only our view. Snowflake, which sells a text-to-SQL product, says in its [Cortex Analyst documentation](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst) that generic AI tools often struggle when they are given only a database schema, because "schemas lack critical knowledge like business process definitions and metrics handling". Its answer is also a layer of written definitions, which it calls semantic views.
+
+## The same question through the governed route
+
+We then asked again without SQL. The app offers AI assistants a fixed set of tools over MCP, an open standard for connecting an assistant to a system. Two of them matter here: one answers from a **defined metric**, a number that people have named, described and approved once, and the other is a general counting tool. Each call runs as the person asking. Below, "Fay asked" means our script made the call with Fay's key.
+
+Our metric is called Net Revenue. It leaves out void and deleted invoices, uses the net amount, and lists "revenue" as a word people use for it.
+
+- **Fay asked for revenue** and got $100,000 and €50,000. A hand-written query with every rule in it gives the same figures.
+- **Mia asked the same thing** and got $65,000 and €20,000, from her own three invoices. Nobody had to add a filter for her.
+- **Asked for one total across currencies**, the system refused and said why: the sum "would combine amounts in different currencies into one number".
+
+## Which mistakes does the system stop, and which need a person?
+
+This is the part to take to a vendor meeting. The six mistakes are of two kinds.
+
+**The system can stop these by itself**, once the app declares its fields and permissions:
+
+- **Rows the asker may not see.** Every tool call we made for Mia covered only her invoices.
+- **Currencies added together.** Both tools refused, with the reason.
+
+**A person has to write these down:**
+
+- Deleted and void invoices don't count.
+- Revenue is the net amount, not the total.
+
+We checked this by skipping the metric. We asked the general counting tool for the sum of the net amounts by currency, with no other rule. For Fay it answered **$133,000**, with the void and the deleted invoice both included. That is the same mistake the SQL made. A governed tool without a definition is safer about access and currency, and no wiser about revenue.
+
+The word matters too. We asked for "sales" instead of "revenue". Nobody had listed "sales" as a name for the metric, so the system found nothing and told the assistant to use the general tools and to "say in the answer that no governed metric was used". That label is useful. It is also your cue to go and define "sales".
+
+## How to improve text-to-SQL accuracy
+
+In order of what it buys you:
+
+1. **List the ten numbers people act on.** Revenue, open orders, overdue amounts. Accuracy matters there first.
+2. **Give each one an owner and one written definition.** Which rows count, which column, which currency, which date. If two departments disagree, you have found the real cause of your AI's wrong numbers.
+3. **Let the AI call the definition, not read about it.** A rule pasted into a prompt holds only when the model applies it. A rule inside the metric is applied every time the metric is used.
+4. **Run each question with the asker's own access.** Not through one shared database login that sees everything.
+5. **Make senseless sums fail.** A refusal costs one more question. A wrong total can cost a decision.
+6. **Keep a signed-off test set.** Take real questions whose answers finance has confirmed, and run them again whenever the model, the prompt or the data changes. That is your own execution accuracy, and the only one that is about your company.
+
+For the wider picture of defined metrics, see [what a semantic layer is](/en/glossary/semantic-layer/) and [how it differs from an ontology and a knowledge graph](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/). For how to check one AI number before you use it, see [can you trust the AI's number for pipeline by stage](/en/blog/can-you-trust-the-ai-pipeline-number/).
+
+## When text-to-SQL is the right tool
+
+Text-to-SQL has real strengths, and a fixed list of metrics does not replace them.
+
+- **It answers questions nobody planned.** Metrics cover what someone defined. A new question on a Friday afternoon is what free-form SQL is for.
+- **It is quick to start.** A database connection and a model are enough.
+- **For an analyst who knows the tables, it is a draft, not an answer.** They see the missing "not void" at a glance, fix it, and save the typing.
+- **A database can carry the rules as well.** A prepared view can leave out void and deleted rows, and [row-level security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), a database feature that limits which rows each login sees, can cover access. Text-to-SQL on top of those is a sound design. Someone still has to write the rules down; that is the work, whichever tool holds them. We did not test that setup.
+
+The rule of thumb: **if the person reading the number can also read the query, text-to-SQL is fine. If they can't, give them a defined number.**
+
+## What this does not solve
+
+- **It does not choose the metric for the model.** We made the calls ourselves. A real assistant could skip the metric and use the general tool, and get the $133,000.
+- **It does not check your definition.** If finance writes "net" and means "total", every answer will be consistently wrong.
+- **The metric's source note is thin.** The general counting tool ends each answer with a line saying how many records it covered and that only records visible to the asker were counted. The metric's line names the metric and the grouping only: Fay's and Mia's lines were identical, although their numbers differ. A reader needs to know who asked.
+- **It does not convert currencies.** You get one figure per currency until someone decides which exchange rate to use.
+- **It is a small test.** One table, eight invoices, two people, one question. We did not test queries that join several tables, where double counting is another known risk, nor time zones, fiscal calendars or late corrections.
+- **Soft deletes are not universal.** Ours came from the old system. When we deleted an invoice in the app itself, the row left the table and went to a recycle bin, and plain SQL counted correctly. Check which kind your systems use.
+
+## Point your agent at the definition
+
+Before you compare models, take one number that people argue about and write its rule down. If you want to try it on ObjectStack, [point your agent at it](/en/blog/how-to-point-your-agent-at-objectstack/) and ask it to define that metric; you then review one short file. Connect each person's assistant with that person's own key, and test it with a question whose answer you already know.
+
+ObjectOS Community is free and self-hosted, from the ObjectStack repository. ObjectOS Cloud is the hosted edition, and ObjectOS Enterprise the self-managed, licensed one.
+
+{/* the-proof */}
+## The proof
+
+**Version.** Measured on 2026-12-21.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**The app.** Scaffolded from the starter template, then one object, one metric, two permission sets and two positions added:
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+The object, trimmed to the parts that matter. It is private, so a person sees only the invoices they own unless a permission set says otherwise, and each amount takes its currency [from the record](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx):
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+The metric, trimmed the same way. The `filter` line is the unwritten WHERE clause, written down:
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+Fay's permission set grants `{ allowRead: true, viewAllRecords: true }` on the object, Mia's `{ allowRead: true }`. `pnpm run validate` passed.
+
+**The server and the people.** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`. The administrator created Mia and Fay, gave each their position, and made Mia the owner of five invoices. Each changed the first password and minted their own API key. The handshake answered `"serverInfo":{"name":"objectstack","version":"19.0.0"}`.
+
+**The invoices.**
+
+| Number | Owner | Date | Status | Currency | Net | Tax | Total | Deleted in old system |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40,000 | 4,000 | 44,000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25,000 | 2,500 | 27,500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35,000 | 3,500 | 38,500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30,000 | 6,000 | 36,000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20,000 | 4,000 | 24,000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15,000 | 1,500 | 16,500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18,000 | 1,800 | 19,800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12,000 | 1,200 | 13,200 | |
+
+**The SQL.** Written by us, and run read-only through `better-sqlite3` against `billing.sqlite`, the file the server was using. SQLite has no per-user logins, so every query reaches every row. `PERIOD` stands for `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'`, and results are shown as plain rows.
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**The governed route.** MCP `tools/call` with each person's own key, results trimmed. In both tools' arguments, `Q3` stands for `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}`.
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+The general counting tool, with no metric and no rule beyond the period:
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**A delete made in the app.** Afterwards we added a ninth invoice, INV-1009, for $9,000 in September, and deleted it through the app's API. With INV-1009 present, the "every rule applied" query gave USD 109,000; after the delete it gave 100,000 again. The delete answered `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"`, and every query above then returned the same results as before. The [protocol documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806) describes the recycle bin.
+
+**What this run does not show.** No model wrote these queries, so there is no accuracy score here and none should be read into it. A model could do better than our six, for example by noticing the deletion date, or worse, by joining the wrong tables.
