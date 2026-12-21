@@ -1,0 +1,312 @@
+---
+title: "AI问数准确率：AI 算的数为什么会错，怎么提高"
+description: "AI问数会在合法的 SQL 上出错。我们手写了六条查询：五条总数算错，一条把对的总数给了不该看的人。附提高准确率的六个步骤。"
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - AI Agent
+  - 语义层
+  - 权限
+  - 数据准确性
+---
+
+**先给结论。** AI问数（text-to-SQL）不准，往往出在这种情形：查询本身合法，却少了一条业务规则。已删除和已作废的发票不能算，美元和欧元不能相加，也不是每个人都能看到每一行。我们针对同一个收入问题手写了六条合法的查询：五条总数算错，第六条把对的总数给了不该看的人，而且没有一条报错。改法是：每个关键数字由人定义一次，让 AI 以提问者自己的权限去调用这个定义；自由编写的 SQL 留给熟悉数据的人做探索。
+
+*实测环境：ObjectStack 19.0.0（2026 年 12 月 21 日的最新版本），使用一个为本文搭建的小型开票应用。每条查询都由我们编写，每次调用都由脚本发出，没有使用任何语言模型。全部原始输出见[证据](#证据)。*
+
+## 什么是 text-to-SQL，「准确率」量的又是什么
+
+**Text-to-SQL** 是指由 AI 模型把日常语言的问题翻译成 SQL（查询数据库用的语言）并执行。「我们上季度收入是多少？」变成一条查询，查询返回一个数。国内常说的「AI问数」「AI问数工具」，很多就是这么做的。
+
+常见的打分方法叫**执行准确率**（execution accuracy）：运行 AI 写的查询，看结果和一条已知正确的查询是否一致。公开的 [BIRD 基准](https://bird-bench.github.io/)就是这样给各系统排名的。
+
+用它来比较模型是公平的，但它对你的公司说明不了太多，因为它假定每个问题的正确答案都已经有人知道。[Spider 2.0 的论文](https://arxiv.org/abs/2411.07763)介绍了一个取材于企业数据库任务的基准，发表于 2024 年 11 月。论文报告，作者测试的系统只解出了其中 21.3% 的任务，而在两个更早的基准上是 91.2% 和 73.0%。BIRD 自己也把外部知识，也就是不在数据库里的事实，列为难点之一。
+
+所以，选型的人要问的不只是「模型有多准」，还有：**在 AI 能读到的内容中，哪一处写明了什么才算收入？** 很多时候，老实的回答是：哪里都没写。
+
+## 测试：一个问题，八张发票
+
+问题是每家公司都会问的：**2026 年 7 月到 9 月，我们的收入是多少？**
+
+应用里有八张发票，是我们编造的，设定成从旧开票系统迁入的样子。它们都很普通，而这正是重点：
+
+- **五张该算。** 三张美元，两张欧元。
+- **一张已作废。** 开出之后又取消了。
+- **一张带有删除日期**，就像旧系统把某一行标记为已删除、却没有真正移除那样。这叫**软删除**。这个日期是我们自己填的，因为在 ObjectStack 里删除一条记录，会把它移出数据表、放进回收站。
+- **一张是 5 月的**，不在时间范围内。
+
+每张发票还有两个金额都可以叫「收入」：不含税的净额，和含税总额。我们规定收入指净额。你们财务可能有别的规定，要紧的是有人作了规定。
+
+提问的有两个人。**Fay** 负责财务，可以看所有发票。**Mia** 是客户经理，只能看自己客户的发票。
+
+然后我们手写 SQL。每一条都是**我们判断模型有可能写出来的**，依据只是表里的列名。没有一条出自模型，所以这个测试说明的是这类查询会怎样出错，而不是多久错一次。
+
+## 六条合法的查询：五个错的总数，一个错的读者
+
+六条查询全部由我们手写，没有一条由模型生成。第一条只加了日期，没有加其他规则。接下来四条都只错一处，其余全对。第六条就是那条正确的查询，只不过是替 Mia 问的，走的是能读到每一行的数据库连接，和共用账号一样。六条都顺利执行，没有报错。
+
+| 我们做了什么 | 系统的回答 | 对你意味着什么 |
+|:--|:--|:--|
+| **正确答案。** 应用全部规则，替 Fay 提问 | 100,000 美元和 50,000 欧元，来自 5 张发票 | 两个数，因为有两种货币。 |
+| **1. 我们设想的一条简短初稿。** 把期间内的发票总额加起来 | 206,300，来自 7 张发票 | 一个整齐的数，没有货币单位，第 2 到第 5 种错误全在里面。 |
+| **2. 算进了软删除的发票** | 118,000 美元，应为 100,000 美元 | 那一行还在表里，查询就会算上它。删除日期是随数据带来的；在应用里删除，这一行会被移走。 |
+| **3. 算进了作废的发票** | 115,000 美元，应为 100,000 美元 | 在有人说明它不算之前，「作废」只是某一列里的一个词。 |
+| **4. 把两种货币相加** | 150,000 | 既不是美元，也不是欧元。数据库只是把数字加了起来。 |
+| **5. 「收入」选错了列** | 110,000 美元和 60,000 欧元 | 两个金额看着都像收入，而这一个含税。 |
+| **6. 替 Mia 提问，答的却是全公司** | 100,000 美元和 50,000 欧元；Mia 自己的数是 65,000 美元和 20,000 欧元 | 规则一条不少，她还是看到了无权查看的公司总数。我们的连接没有按人限制；如果数据库配置了行级安全，就能拦住她。 |
+| **7. 用 Fay 的密钥调用已定义的指标** | 100,000 美元和 50,000 欧元 | 与正确答案一致。 |
+| **8. 用 Mia 的密钥调用已定义的指标** | 65,000 美元和 20,000 欧元 | 只有她自己的发票，我们没有加任何过滤条件。 |
+| **9. 要求该指标给出跨货币的一个总数** | 拒绝，没有计算 | 它宁可说不，也不把美元加到欧元上。 |
+| **10. 用 Fay 的密钥调用应用的通用统计工具，不用指标** | 133,000 美元和 50,000 欧元 | 作废和已删除的发票都算进去了，第 2、第 3 种错误又出现了。没有定义，这个工具并不比 SQL 更懂业务。 |
+
+看第 2、3、5 行。美元数字偏高 10% 到 18%：没有大到一眼看出荒唐，却已经大到不能拿给董事会。没有一行带着警告。
+
+## 没写下来的 WHERE 条件
+
+在 SQL 里，说明哪些行算数的那部分叫 **WHERE 子句**，也就是过滤条件。你们财务的每个人脑子里都有一条：*没作废、没删除、不含税、一次只算一种货币、只看自己有权看的。* 没人把它写下来，因为大家都知道。
+
+AI 不知道。我们把它叫作**没写下来的 WHERE 条件**：它们是决定哪些行、哪些金额算数的业务规则，而 AI 能读到的任何内容都没有写到它们。
+
+更好的模型有帮助，这一点应该说公道话。一个叫「删除时间」的列是很强的提示，好模型很可能会注意到。但提示不是规则。表里没有任何地方写着作废发票不是收入，也没有写着「收入」是净额那一列。就算模型今天猜对了，表里也没有什么能让它明天照样这么猜。
+
+这不只是我们的看法。Snowflake 自己就卖 text-to-SQL 产品，它在 [Cortex Analyst 文档](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst)里说，通用 AI 工具如果只拿到数据库的 schema（表和列的清单），往往会很吃力，因为 `schemas lack critical knowledge like business process definitions and metrics handling`（schema 缺少业务流程定义、指标处理方式这类关键知识）。它给出的办法同样是一层写下来的定义，叫作语义视图。
+
+## 走受治理的路径，再问同一个问题
+
+然后我们不用 SQL，再问一遍。我们称之为受治理的路径：AI 只能调用系统提供的工具，系统对每次调用都执行自己的规则。应用通过 MCP（把 AI 助手接入系统的一种开放标准）向 AI 助手提供一组固定的工具。这里用到两个：一个从**已定义的指标**作答，也就是由人命名、说明并确认过一次的数字；另一个是通用的统计工具。每次调用都以提问者的身份执行。下文说「Fay 提问」，意思是我们的脚本用在 Fay 账号下创建的访问密钥发出调用。
+
+我们的指标叫 Net Revenue（净收入）。它排除作废和已删除的发票，使用净额，并把「revenue（收入）」登记为人们称呼它的词。
+
+- **Fay 问收入**，得到 100,000 美元和 50,000 欧元。把所有规则都写进去的手写查询，得到同样的数。
+- **Mia 问同一件事**，得到 65,000 美元和 20,000 欧元，来自她自己的三张发票。没有人需要替她加过滤条件。
+- **要求给出跨货币的一个总数**时，系统拒绝并说明了原因：这样求和 `would combine amounts in different currencies into one number`（会把不同货币的金额并成一个数）。
+
+美元数字能算对，靠的是这个指标。不用它，同一个应用的通用统计工具就会算进不该算的发票：给 Fay 的数包含作废和已删除的两张（133,000 美元），给 Mia 的数包含已删除的那张（83,000 美元，应为 65,000 美元）。下一节具体说明。
+
+## 哪些错误系统能拦住，哪些要靠人？
+
+和供应商开会时，值得带上这一节。这六种错误分两类。
+
+**这些系统自己就能拦住**，前提是应用声明了字段和权限：
+
+- **提问者无权查看的行。** 我们替 Mia 发出的每次工具调用，都只涉及她的发票。
+- **不同货币相加。** 两个工具都拒绝了，并说明了原因。
+
+**这些必须由人写下来：**
+
+- 已删除和已作废的发票不算。
+- 收入是净额，不是总额。
+
+我们绕开指标验证了这一点：让通用统计工具按货币汇总净额，不加别的规则。它给 Fay 的答案是 **133,000 美元**，作废和已删除的发票都在里面，和 SQL 犯的错一样。没有定义的受治理工具，在权限和货币上更安全，在「什么是收入」上并没有更明白。
+
+用词也要紧。我们把「revenue（收入）」换成「sales（销售额）」再问。没有人把「sales」登记为这个指标的叫法，所以系统什么都没找到。它的回复是给助手读的，要求改用通用工具，并且 `say in the answer that no governed metric was used`（在答案里说明没有使用受治理的指标）。这个标注很有用，它也在提醒你：该去给「sales」下定义了。
+
+## 如何提高 AI问数准确率：指标口径怎么统一
+
+按收效大小排列：
+
+1. **列出大家据以行动的十个数字。** 收入、未结订单、逾期金额。准确率先在这些数字上见效。
+2. **给每个数字指定负责人，写一份定义。** 哪些行算、用哪一列、什么货币、按哪个日期。如果两个部门说法不一，你很可能就找到了 AI 算错的一个原因。
+3. **让 AI 调用定义，而不是读到定义。** 粘贴在模型指令（提示词）里的规则，只有模型照做时才有效。写在指标里的规则，每次用到指标都会执行。
+4. **每个问题都以提问者自己的权限执行。** 不要共用一个什么都看得到的数据库账号。
+5. **让没有意义的求和直接失败。** 被拒绝，不过是再问一句；总数错了，代价可能是一个决策。
+6. **保留一套确认过的测试题。** 收集真实问题，由财务确认答案；每次换模型、改提示词或数据有变化，就重跑一遍。这才是你自己的执行准确率，也是唯一一个说的是你们公司的准确率。
+
+想全面了解已定义的指标，可以看[什么是语义层](/zh-Hans/glossary/semantic-layer/)，以及[它与本体、知识图谱的区别](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)。想知道使用某个 AI 数字之前该怎么核对，可以看[AI 给出的各阶段商机数字能信吗](/zh-Hans/blog/can-you-trust-the-ai-pipeline-number/)。
+
+## 什么时候该用 text-to-SQL
+
+Text-to-SQL 有实实在在的长处，一份固定的指标清单替代不了。
+
+- **它能回答事先没人想到的问题。** 指标只覆盖有人定义过的内容。周五下午冒出来的新问题，正是自由 SQL 的用武之地。
+- **它上手快。** 有数据库连接和模型就够了。
+- **对熟悉表结构的分析师来说，它是草稿，不是答案。** 他们一眼就能看出少了「没作废」，补上就行，还省了打字。
+- **数据库也能承载这些规则。** 视图（一种保存下来、用起来像表的查询）可以排除作废和已删除的行；[行级安全](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)（限制每个登录账号能看到哪些行的数据库功能）可以管住访问权限。在这之上做 text-to-SQL，是合理的设计。规则仍然要有人写下来；不管放在哪个工具里，这份工作都省不掉。这种搭法我们没有测试。
+
+经验法则：**看数的人如果也看得懂查询，用 text-to-SQL 没问题；看不懂，就给他一个定义好的数字。**
+
+## 它解决不了什么
+
+- **它不会替模型选指标。** 调用是我们自己发的。真实的助手可能跳过指标、直接用通用工具，得到那个 133,000 美元。
+- **它不会检查你的定义。** 如果财务写的是「净额」、想的是「总额」，每个答案都会错得整整齐齐。
+- **指标附带的来源说明太简略。** 通用统计工具在每个答案末尾附一行，说明统计了多少条记录，以及只统计提问者可见的记录。指标的那一行只写了指标名和分组方式：Fay 和 Mia 的数不同，这一行却一模一样，也没有写我们筛选的时间范围。这个问题我们[已经上报](https://github.com/objectstack-ai/objectstack/issues/42678)。
+- **它不换算货币。** 在有人决定用哪个汇率之前，你得到的是每种货币一个数。
+- **这是个小测试。** 一张表、八张发票、两个人、一个问题。我们没有测试要合并多张表的查询，那里还有重复计数这个已知风险；也没有测试时区、财年日历和事后更正。
+- **软删除并非处处都有。** 我们这一例是自己填的日期，用来代表旧系统里的情形。我们在应用里删除一张发票时，这一行离开了数据表、进了回收站，普通 SQL 就算对了。先查清你们的系统用的是哪一种。
+
+## 让你的 Agent 用上这个定义
+
+在比较模型之前，先挑一个大家争论不休的数字，把它的规则写下来。想在 ObjectStack 上试，就[把你的 Agent 指向它](/en/blog/how-to-point-your-agent-at-objectstack/)，让它定义这个指标，你只需审阅一个很短的文件。然后用每个人自己的密钥连接各自的助手，拿一个你已经知道答案的问题来测试。
+
+ObjectOS 社区版免费、可自托管，来自 ObjectStack 仓库。ObjectOS Cloud 是托管版，ObjectOS 企业版是自行管理的授权版本。
+
+{/* the-proof */}
+## 证据
+
+**版本。** 于 2026-12-21 运行。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**应用。** 由 starter 模板生成，然后加入一个对象、一个指标、两个权限集和两个岗位：
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+对象定义如下，只保留关键部分。它是私有的，所以除非权限集另有规定，每个人只能看到自己名下的发票；每个金额的货币[取自记录本身](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx)：
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+指标定义，同样有删节。`filter` 那一行就是「没写下来的 WHERE 条件」，现在写下来了：
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+Fay 的权限集在该对象上授予 `{ allowRead: true, viewAllRecords: true }`，Mia 的是 `{ allowRead: true }`。`pnpm run validate` 通过。
+
+**服务器和人员。** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`。管理员创建了 Mia 和 Fay，分别授予岗位，并把五张发票的负责人设为 Mia。两人各自修改初始密码，并创建了自己的 API 密钥。握手返回 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`。
+
+**发票。** 为本文编写的种子数据，没有涉及任何真实的开票系统；INV-1007 上的删除日期也是种子数据的一部分。
+
+| 编号 | 负责人 | 日期 | 状态 | 货币 | 净额 | 税额 | 总额 | 旧系统删除日期 |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40,000 | 4,000 | 44,000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25,000 | 2,500 | 27,500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35,000 | 3,500 | 38,500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30,000 | 6,000 | 36,000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20,000 | 4,000 | 24,000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15,000 | 1,500 | 16,500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18,000 | 1,800 | 19,800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12,000 | 1,200 | 13,200 | |
+
+**SQL。** 由我们编写，通过 `better-sqlite3` 以只读方式在 `billing.sqlite`（服务器正在使用的文件）上执行。SQLite 没有按用户区分的登录，所以每条查询都能读到每一行。`PERIOD` 代表 `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'`，结果以普通行的形式列出。
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**受治理的路径。** MCP `tools/call`，使用每个人自己的密钥，结果有删节。两个工具的参数里，`Q3` 都代表 `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}`。
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+通用统计工具，不用指标，除时间范围外没有其他规则：
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**在应用里删除。** 之后我们新增了第九张发票 INV-1009，日期在 9 月，金额 9,000 美元，再通过应用的 API 把它删除。INV-1009 还在时，「应用全部规则」的查询给出 109,000 美元；删除后又回到 100,000。删除操作返回 `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"`，之后上面每条 SQL 语句的结果都与之前相同。回收站的说明见[协议文档](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806)。
+
+**这次测试没有说明什么。** 这些查询没有一条出自模型，所以这里没有准确率分数，也不该从中读出一个。模型可能比我们这六条做得好，比如注意到删除日期；也可能更差，比如关联了错误的表。

@@ -1,0 +1,313 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "AI問數準確率：AI 算的數為什麼會錯，怎麼提高"
+description: "AI問數會在合法的 SQL 上出錯。我們手寫了六條查詢：五條總數算錯，一條把對的總數給了不該看的人。附提高準確率的六個步驟。"
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - AI Agent
+  - 語義層
+  - 權限
+  - 資料準確性
+---
+
+**先給結論。** AI問數（text-to-SQL）不準，往往出在這種情形：查詢本身合法，卻少了一條業務規則。已刪除和已作廢的發票不能算，美元和歐元不能相加，也不是每個人都能看到每一行。我們針對同一個收入問題手寫了六條合法的查詢：五條總數算錯，第六條把對的總數給了不該看的人，而且沒有一條報錯。改法是：每個關鍵數字由人定義一次，讓 AI 以提問者自己的權限去呼叫這個定義；自由編寫的 SQL 留給熟悉資料的人做探索。
+
+*實測環境：ObjectStack 19.0.0（2026 年 12 月 21 日的最新版本），使用一個為本文搭建的小型開票應用。每條查詢都由我們編寫，每次呼叫都由腳本發出，沒有使用任何語言模型。全部原始輸出見[證據](#證據)。*
+
+## 什麼是 text-to-SQL，「準確率」量的又是什麼
+
+**Text-to-SQL** 是指由 AI 模型把日常語言的問題翻譯成 SQL（查詢資料庫用的語言）並執行。「我們上季度收入是多少？」變成一條查詢，查詢返回一個數。國內常說的「AI問數」「AI問數工具」，很多就是這麼做的。
+
+常見的打分方法叫**執行準確率**（execution accuracy）：執行 AI 寫的查詢，看結果和一條已知正確的查詢是否一致。公開的 [BIRD 基準](https://bird-bench.github.io/)就是這樣給各系統排名的。
+
+用它來比較模型是公平的，但它對你的公司說明不了太多，因為它假定每個問題的正確答案都已經有人知道。[Spider 2.0 的論文](https://arxiv.org/abs/2411.07763)介紹了一個取材於企業資料庫任務的基準，發表於 2024 年 11 月。論文報告，作者測試的系統只解出了其中 21.3% 的任務，而在兩個更早的基準上是 91.2% 和 73.0%。BIRD 自己也把外部知識，也就是不在資料庫裡的事實，列為難點之一。
+
+所以，選型的人要問的不只是「模型有多準」，還有：**在 AI 能讀到的內容中，哪一處寫明瞭什麼才算收入？** 很多時候，老實的回答是：哪裡都沒寫。
+
+## 測試：一個問題，八張發票
+
+問題是每家公司都會問的：**2026 年 7 月到 9 月，我們的收入是多少？**
+
+應用裡有八張發票，是我們編造的，設定成從舊開票系統遷入的樣子。它們都很普通，而這正是重點：
+
+- **五張該算。** 三張美元，兩張歐元。
+- **一張已作廢。** 開出之後又取消了。
+- **一張帶有刪除日期**，就像舊系統把某一行標記為已刪除、卻沒有真正移除那樣。這叫**軟刪除**。這個日期是我們自己填的，因為在 ObjectStack 裡刪除一條記錄，會把它移出資料表、放進回收站。
+- **一張是 5 月的**，不在時間範圍內。
+
+每張發票還有兩個金額都可以叫「收入」：不含稅的淨額，和含稅總額。我們規定收入指淨額。你們財務可能有別的規定，要緊的是有人作了規定。
+
+提問的有兩個人。**Fay** 負責財務，可以看所有發票。**Mia** 是客戶經理，只能看自己客戶的發票。
+
+然後我們手寫 SQL。每一條都是**我們判斷模型有可能寫出來的**，依據只是表裡的列名。沒有一條出自模型，所以這個測試說明的是這類查詢會怎樣出錯，而不是多久錯一次。
+
+## 六條合法的查詢：五個錯的總數，一個錯的讀者
+
+六條查詢全部由我們手寫，沒有一條由模型生成。第一條只加了日期，沒有加其他規則。接下來四條都只錯一處，其餘全對。第六條就是那條正確的查詢，只不過是替 Mia 問的，走的是能讀到每一行的資料庫連線，和共用賬號一樣。六條都順利執行，沒有報錯。
+
+| 我們做了什麼 | 系統的回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| **正確答案。** 應用全部規則，替 Fay 提問 | 100,000 美元和 50,000 歐元，來自 5 張發票 | 兩個數，因為有兩種貨幣。 |
+| **1. 我們設想的一條簡短初稿。** 把期間內的發票總額加起來 | 206,300，來自 7 張發票 | 一個整齊的數，沒有貨幣單位，第 2 到第 5 種錯誤全在裡面。 |
+| **2. 算進了軟刪除的發票** | 118,000 美元，應為 100,000 美元 | 那一行還在表裡，查詢就會算上它。刪除日期是隨資料帶來的；在應用裡刪除，這一行會被移走。 |
+| **3. 算進了作廢的發票** | 115,000 美元，應為 100,000 美元 | 在有人說明它不算之前，「作廢」只是某一列裡的一個詞。 |
+| **4. 把兩種貨幣相加** | 150,000 | 既不是美元，也不是歐元。資料庫只是把數字加了起來。 |
+| **5. 「收入」選錯了列** | 110,000 美元和 60,000 歐元 | 兩個金額看著都像收入，而這一個含稅。 |
+| **6. 替 Mia 提問，答的卻是全公司** | 100,000 美元和 50,000 歐元；Mia 自己的數是 65,000 美元和 20,000 歐元 | 規則一條不少，她還是看到了無權檢視的公司總數。我們的連線沒有按人限制；如果資料庫配置了行級安全，就能攔住她。 |
+| **7. 用 Fay 的金鑰呼叫已定義的指標** | 100,000 美元和 50,000 歐元 | 與正確答案一致。 |
+| **8. 用 Mia 的金鑰呼叫已定義的指標** | 65,000 美元和 20,000 歐元 | 只有她自己的發票，我們沒有加任何過濾條件。 |
+| **9. 要求該指標給出跨貨幣的一個總數** | 拒絕，沒有計算 | 它寧可說不，也不把美元加到歐元上。 |
+| **10. 用 Fay 的金鑰呼叫應用的通用統計工具，不用指標** | 133,000 美元和 50,000 歐元 | 作廢和已刪除的發票都算進去了，第 2、第 3 種錯誤又出現了。沒有定義，這個工具並不比 SQL 更懂業務。 |
+
+看第 2、3、5 行。美元數字偏高 10% 到 18%：沒有大到一眼看出荒唐，卻已經大到不能拿給董事會。沒有一行帶著警告。
+
+## 沒寫下來的 WHERE 條件
+
+在 SQL 裡，說明哪些行算數的那部分叫 **WHERE 子句**，也就是過濾條件。你們財務的每個人腦子裡都有一條：*沒作廢、沒刪除、不含稅、一次只算一種貨幣、只看自己有權看的。* 沒人把它寫下來，因為大家都知道。
+
+AI 不知道。我們把它叫作**沒寫下來的 WHERE 條件**：它們是決定哪些行、哪些金額算數的業務規則，而 AI 能讀到的任何內容都沒有寫到它們。
+
+更好的模型有幫助，這一點應該說公道話。一個叫「刪除時間」的列是很強的提示，好模型很可能會注意到。但提示不是規則。表裡沒有任何地方寫著作廢發票不是收入，也沒有寫著「收入」是淨額那一列。就算模型今天猜對了，表裡也沒有什麼能讓它明天照樣這麼猜。
+
+這不只是我們的看法。Snowflake 自己就賣 text-to-SQL 產品，它在 [Cortex Analyst 文件](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst)裡說，通用 AI 工具如果只拿到資料庫的 schema（表和列的清單），往往會很吃力，因為 `schemas lack critical knowledge like business process definitions and metrics handling`（schema 缺少業務流程定義、指標處理方式這類關鍵知識）。它給出的辦法同樣是一層寫下來的定義，叫作語義檢視。
+
+## 走受治理的路徑，再問同一個問題
+
+然後我們不用 SQL，再問一遍。我們稱之為受治理的路徑：AI 只能呼叫系統提供的工具，系統對每次呼叫都執行自己的規則。應用通過 MCP（把 AI 助手接入系統的一種開放標準）向 AI 助手提供一組固定的工具。這裡用到兩個：一個從**已定義的指標**作答，也就是由人命名、說明並確認過一次的數字；另一個是通用的統計工具。每次呼叫都以提問者的身份執行。下文說「Fay 提問」，意思是我們的腳本用在 Fay 賬號下建立的訪問金鑰發出呼叫。
+
+我們的指標叫 Net Revenue（淨收入）。它排除作廢和已刪除的發票，使用淨額，並把「revenue（收入）」登記為人們稱呼它的詞。
+
+- **Fay 問收入**，得到 100,000 美元和 50,000 歐元。把所有規則都寫進去的手寫查詢，得到同樣的數。
+- **Mia 問同一件事**，得到 65,000 美元和 20,000 歐元，來自她自己的三張發票。沒有人需要替她加過濾條件。
+- **要求給出跨貨幣的一個總數**時，系統拒絕並說明了原因：這樣求和 `would combine amounts in different currencies into one number`（會把不同貨幣的金額併成一個數）。
+
+美元數字能算對，靠的是這個指標。不用它，同一個應用的通用統計工具就會算進不該算的發票：給 Fay 的數包含作廢和已刪除的兩張（133,000 美元），給 Mia 的數包含已刪除的那張（83,000 美元，應為 65,000 美元）。下一節具體說明。
+
+## 哪些錯誤系統能攔住，哪些要靠人？
+
+和供應商開會時，值得帶上這一節。這六種錯誤分兩類。
+
+**這些系統自己就能攔住**，前提是應用聲明瞭欄位和權限：
+
+- **提問者無權檢視的行。** 我們替 Mia 發出的每次工具呼叫，都只涉及她的發票。
+- **不同貨幣相加。** 兩個工具都拒絕了，並說明了原因。
+
+**這些必須由人寫下來：**
+
+- 已刪除和已作廢的發票不算。
+- 收入是淨額，不是總額。
+
+我們繞開指標驗證了這一點：讓通用統計工具按貨幣彙總淨額，不加別的規則。它給 Fay 的答案是 **133,000 美元**，作廢和已刪除的發票都在裡面，和 SQL 犯的錯一樣。沒有定義的受治理工具，在權限和貨幣上更安全，在「什麼是收入」上並沒有更明白。
+
+用詞也要緊。我們把「revenue（收入）」換成「sales（銷售額）」再問。沒有人把「sales」登記為這個指標的叫法，所以系統什麼都沒找到。它的回覆是給助手讀的，要求改用通用工具，並且 `say in the answer that no governed metric was used`（在答案裡說明沒有使用受治理的指標）。這個標註很有用，它也在提醒你：該去給「sales」下定義了。
+
+## 如何提高 AI問數準確率：指標口徑怎麼統一
+
+按收效大小排列：
+
+1. **列出大家據以行動的十個數字。** 收入、未結訂單、逾期金額。準確率先在這些數字上見效。
+2. **給每個數字指定負責人，寫一份定義。** 哪些行算、用哪一列、什麼貨幣、按哪個日期。如果兩個部門說法不一，你很可能就找到了 AI 算錯的一個原因。
+3. **讓 AI 呼叫定義，而不是讀到定義。** 貼上在模型指令（提示詞）裡的規則，只有模型照做時才有效。寫在指標裡的規則，每次用到指標都會執行。
+4. **每個問題都以提問者自己的權限執行。** 不要共用一個什麼都看得到的資料庫賬號。
+5. **讓沒有意義的求和直接失敗。** 被拒絕，不過是再問一句；總數錯了，代價可能是一個決策。
+6. **保留一套確認過的測試題。** 收集真實問題，由財務確認答案；每次換模型、改提示詞或資料有變化，就重跑一遍。這才是你自己的執行準確率，也是唯一一個說的是你們公司的準確率。
+
+想全面瞭解已定義的指標，可以看[什麼是語義層](/zh-Hant/glossary/semantic-layer/)，以及[它與本體、知識圖譜的區別](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)。想知道使用某個 AI 數字之前該怎麼核對，可以看[AI 給出的各階段商機數字能信嗎](/zh-Hant/blog/can-you-trust-the-ai-pipeline-number/)。
+
+## 什麼時候該用 text-to-SQL
+
+Text-to-SQL 有實實在在的長處，一份固定的指標清單替代不了。
+
+- **它能回答事先沒人想到的問題。** 指標只覆蓋有人定義過的內容。週五下午冒出來的新問題，正是自由 SQL 的用武之地。
+- **它上手快。** 有資料庫連線和模型就夠了。
+- **對熟悉表結構的分析師來說，它是草稿，不是答案。** 他們一眼就能看出少了「沒作廢」，補上就行，還省了打字。
+- **資料庫也能承載這些規則。** 檢視（一種儲存下來、用起來像表的查詢）可以排除作廢和已刪除的行；[行級安全](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)（限制每個登入賬號能看到哪些行的資料庫功能）可以管住訪問權限。在這之上做 text-to-SQL，是合理的設計。規則仍然要有人寫下來；不管放在哪個工具裡，這份工作都省不掉。這種搭法我們沒有測試。
+
+經驗法則：**看數的人如果也看得懂查詢，用 text-to-SQL 沒問題；看不懂，就給他一個定義好的數字。**
+
+## 它解決不了什麼
+
+- **它不會替模型選指標。** 呼叫是我們自己發的。真實的助手可能跳過指標、直接用通用工具，得到那個 133,000 美元。
+- **它不會檢查你的定義。** 如果財務寫的是「淨額」、想的是「總額」，每個答案都會錯得整整齊齊。
+- **指標附帶的來源說明太簡略。** 通用統計工具在每個答案末尾附一行，說明統計了多少條記錄，以及只統計提問者可見的記錄。指標的那一行只寫了指標名和分組方式：Fay 和 Mia 的數不同，這一行卻一模一樣，也沒有寫我們篩選的時間範圍。這個問題我們[已經上報](https://github.com/objectstack-ai/objectstack/issues/42678)。
+- **它不換算貨幣。** 在有人決定用哪個匯率之前，你得到的是每種貨幣一個數。
+- **這是個小測試。** 一張表、八張發票、兩個人、一個問題。我們沒有測試要合併多張表的查詢，那裡還有重複計數這個已知風險；也沒有測試時區、財年日曆和事後更正。
+- **軟刪除並非處處都有。** 我們這一例是自己填的日期，用來代表舊系統裡的情形。我們在應用裡刪除一張發票時，這一行離開了資料表、進了回收站，普通 SQL 就算對了。先查清你們的系統用的是哪一種。
+
+## 讓你的 Agent 用上這個定義
+
+在比較模型之前，先挑一個大家爭論不休的數字，把它的規則寫下來。想在 ObjectStack 上試，就[把你的 Agent 指向它](/en/blog/how-to-point-your-agent-at-objectstack/)，讓它定義這個指標，你只需審閱一個很短的檔案。然後用每個人自己的金鑰連線各自的助手，拿一個你已經知道答案的問題來測試。
+
+ObjectOS 社群版免費、可自託管，來自 ObjectStack 倉庫。ObjectOS Cloud 是託管版，ObjectOS 企業版是自行管理的授權版本。
+
+{/* the-proof */}
+## 證據
+
+**版本。** 於 2026-12-21 執行。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**應用。** 由 starter 模板生成，然後加入一個物件、一個指標、兩個權限集和兩個崗位：
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+物件定義如下，只保留關鍵部分。它是私有的，所以除非權限集另有規定，每個人只能看到自己名下的發票；每個金額的貨幣[取自記錄本身](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx)：
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+指標定義，同樣有刪節。`filter` 那一行就是「沒寫下來的 WHERE 條件」，現在寫下來了：
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+Fay 的權限集在該物件上授予 `{ allowRead: true, viewAllRecords: true }`，Mia 的是 `{ allowRead: true }`。`pnpm run validate` 通過。
+
+**伺服器和人員。** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`。管理員建立了 Mia 和 Fay，分別授予崗位，並把五張發票的負責人設為 Mia。兩人各自修改初始密碼，並建立了自己的 API 金鑰。握手返回 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`。
+
+**發票。** 為本文編寫的種子資料，沒有涉及任何真實的開票系統；INV-1007 上的刪除日期也是種子資料的一部分。
+
+| 編號 | 負責人 | 日期 | 狀態 | 貨幣 | 淨額 | 稅額 | 總額 | 舊系統刪除日期 |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40,000 | 4,000 | 44,000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25,000 | 2,500 | 27,500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35,000 | 3,500 | 38,500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30,000 | 6,000 | 36,000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20,000 | 4,000 | 24,000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15,000 | 1,500 | 16,500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18,000 | 1,800 | 19,800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12,000 | 1,200 | 13,200 | |
+
+**SQL。** 由我們編寫，通過 `better-sqlite3` 以只讀方式在 `billing.sqlite`（伺服器正在使用的檔案）上執行。SQLite 沒有按使用者區分的登入，所以每條查詢都能讀到每一行。`PERIOD` 代表 `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'`，結果以普通行的形式列出。
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**受治理的路徑。** MCP `tools/call`，使用每個人自己的金鑰，結果有刪節。兩個工具的引數裡，`Q3` 都代表 `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}`。
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+通用統計工具，不用指標，除時間範圍外沒有其他規則：
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**在應用裡刪除。** 之後我們新增了第九張發票 INV-1009，日期在 9 月，金額 9,000 美元，再通過應用的 API 把它刪除。INV-1009 還在時，「應用全部規則」的查詢給出 109,000 美元；刪除後又回到 100,000。刪除操作返回 `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"`，之後上面每條 SQL 語句的結果都與之前相同。回收站的說明見[協議文件](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806)。
+
+**這次測試沒有說明什麼。** 這些查詢沒有一條出自模型，所以這裡沒有準確率分數，也不該從中讀出一個。模型可能比我們這六條做得好，比如注意到刪除日期；也可能更差，比如關聯了錯誤的表。
