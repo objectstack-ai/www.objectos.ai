@@ -1,0 +1,260 @@
+---
+title: "Snowflake or Databricks Ontology Layer: When Is It Enough?"
+description: "An ontology layer in Snowflake or Databricks defines what your data means. An operational ontology also changes records: one tested action moved the total."
+author: ObjectStack Team
+date: 2027-01-08
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Ontology
+  - Semantic layer
+  - Snowflake
+  - Databricks
+---
+
+**The short answer.** An ontology layer in Snowflake or Databricks is enough when the job is answering: one agreed meaning for each business term and number, over data already there. Add an operational ontology when the job is doing: holding an order or approving a refund, with a named person and a rule behind each change. Needing the second is no reason to drop the first. In our test, one small app definition answered how much was on open orders, let a buyer hold one, refused an analyst, and gave a lower total when asked again.
+
+*Measured on ObjectStack 19.0.0, the version a new install gets today. We scripted the calls; no language model was involved. Neither Snowflake nor Databricks was measured: what this post says about them comes from their public pages, read on December 21, 2026. We make ObjectStack.*
+
+## Two jobs that share the word "ontology"
+
+An **ontology**, in this sense, is a written definition of your business: which things exist (orders, suppliers, customers), what the words for them mean, and how they relate. Two kinds of product now use the word, and they do different jobs.
+
+- An **ontology layer on a data platform** sits over the tables in your warehouse, the large store where a company collects data for analysis. It tells people and AI what "net revenue" or "active customer" means, and which table or metric to trust.
+- An **operational ontology** is the definition a working application runs on. It holds the live records, and it also defines the **actions** (named changes, such as "put this order on hold"), who may take them, and the rules a change must pass.
+
+One loop separates them. We call it **the ask-act-ask test**: ask a question, act on the answer, then ask the same question again. If the same definition carries you through all three steps, it is operational. If the middle step happens in another system, it is a layer for answers. That is a description, not a grade. Many companies need only the answers.
+
+## What Snowflake and Databricks call it, in their own words
+
+**Snowflake: Business Ontology.** Its [documentation](https://docs.snowflake.com/en/user-guide/snowflake-horizon/business-ontology) calls it "the governed meaning layer in Horizon Catalog", and it is in public preview, rolling out in phases. Data stewards approve one definition for each concept, relate the concepts to each other, and link each one to the tables, views and Semantic Views that implement it. [Semantic Views](https://docs.snowflake.com/en/user-guide/views-semantic/overview), where metrics are defined and computed, "remain the executable metric layer". The page also says what the feature is not. It isn't "an operational action layer", and this preview doesn't provide "an operational ontology with actions". That is the same line this post draws.
+
+**Databricks: Unity Ontology.** [Introduced on December 16, 2026](https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every) as the evolution of Genie Ontology, it is ["the unified context layer built for all of your AI agents"](https://docs.databricks.com/aws/en/unity-ontology), governed by Unity Catalog permissions. It combines knowledge that people define (metric views, domains, pages) with knowledge learned automatically from dashboards and queries. An AI agent reaches it through [five tools](https://docs.databricks.com/aws/en/agents/mcp-tools/unity-ontology): search the ontology, read an item, list domains, save a draft page for a person to publish, and send feedback. So an agent can improve the ontology's knowledge. As described there, none of the five changes a business record such as an order, and the documentation we read does not present that as the ontology's job. For acting in other applications, Databricks [points to](https://www.databricks.com/blog/introducing-unity-ontology-open-governed-context-layer-enterprise-ai) Unity Gateway, which governs an agent's live connections to them.
+
+| | Ontology layer on the data platform | Operational ontology (here, ObjectStack) |
+|:--|:--|:--|
+| Main job | Agree on meaning, find the trusted number | Run the process and record each change |
+| What it defines | Terms, metrics, entities, relationships, links to data | Records, relationships, actions, permissions, rules |
+| Data it covers best | Large history from many systems | The live records of the process it runs |
+| What an AI agent gets from it | Definitions, sources and context for its answers | Records to read, and the actions its user may take |
+| Usual owner | Data stewards and analysts | The team that owns the process, with IT |
+
+For the longer definitions, see [ontology, semantic layer and knowledge graph compared](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/), and [executable against knowledge ontologies](/en/blog/executable-ontology-vs-knowledge-ontology/).
+
+## What we ran
+
+We built a small purchasing app with six orders and three suppliers. The orders live in the app. The suppliers, each with a risk score, live in a separate database that stands in for a warehouse: a small local file, not Snowflake or Databricks. The app reads that file and may not write to it. Two people use the app: Ana, an analyst who may read everything, and Bea, a buyer who may also change orders. Each call went through the connection an AI agent would use, with that person's own access key.
+
+| What we did | What the system answered | What it means for you |
+|:--|:--|:--|
+| As Ana, asked for order value by status | Open: 134,000 across 5 orders. Received: 9,000, 1 order. | The analytics question works. Up to here, a warehouse layer would serve as well. |
+| As Ana, asked which suppliers score 70 or more for risk | One, Birch Fasteners, at 82. It had two open orders. | The score came live from the outside database; the orders came from the app. |
+| As Ana, tried to put the larger of the two on hold | Refused: no permission. | Reading a number does not give anyone the right to act on it. |
+| As Bea, did the same, with a reason | Done. The order is on hold, with the reason stored on it. | The definition that answered the question also carried the change. |
+| As Ana, asked the first question again | Open: **92,000** across 4 orders. On hold: 42,000, 1 order. | The next answer includes the action. No pipeline or refresh ran in between. |
+| As Bea, tried to hold an order already received | Refused: "A received order cannot change status." | The rule applies to people who have permission, too. |
+| Opened the audit log for the held order | Bea's change with old and new values, and Ana's refused attempt, each with a name and a time | You can show who changed what, and who tried. |
+| As Bea, then as the administrator, tried to change the supplier's risk score | Both refused: the outside source is read-only. | The warehouse stays the only place its scores are written. |
+
+Rows four and five are the point. The total fell by 42,000 because someone with the right to act did so, under a rule, in the same system that had answered the question.
+
+## What a warehouse-side layer would need to do the second half
+
+Neither platform is limited to analysis, and both offer the parts for applications. This is a reading of their documentation, not a test.
+
+- **A home for live records.** Snowflake offers [hybrid tables](https://docs.snowflake.com/en/user-guide/tables-hybrid), whose listed uses include "Lightweight transactional applications", and [Snowflake Postgres](https://docs.snowflake.com/en/user-guide/snowflake-postgres/about). Databricks offers [Lakebase](https://docs.databricks.com/aws/en/oltp/projects), a managed Postgres database for "real-time transactional applications".
+- **The action itself.** In Snowflake, a [custom tool](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-manage) lets an agent call a stored procedure (a program saved in the database) that you wrote. In Databricks, you can [build custom tools](https://docs.databricks.com/aws/en/agents/mcp-tools), or a full screen with [Databricks Apps](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/).
+- **Whose permission counts.** A Snowflake procedure runs with [its owner's rights by default, or the caller's](https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-rights) if you choose. A Databricks app can act [as itself or as the person using it](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth). Both work. Someone has to choose on purpose, for each action.
+- **The rule.** "A received order cannot be held" goes into the code of the action, or into a check on the table.
+- **The record of who did it.** Snowflake's [Access History](https://docs.snowflake.com/en/user-guide/access-history) (Enterprise Edition or higher) can identify the user who performed a write. Databricks has [audit logs](https://docs.databricks.com/aws/en/admin/account-settings/audit-logs), and Lakebase can store a full change history (a feature in public preview). The reason for the hold is yours to store.
+
+A capable team can build all of this, and it would pass the ask-act-ask test. At that point the team is designing and maintaining an application. In the documentation we read, the ontology layer supplies the meaning, and your code supplies the action, the rule and the choice of identity.
+
+## Which one do you need?
+
+**Stay with the ontology layer in your warehouse if** people mostly ask questions, the questions span many systems and years of history, and any follow-up already happens in a system you are happy with. If your problem is that two dashboards disagree on revenue, an operational ontology will not fix it.
+
+**Add an operational ontology if** the answer is supposed to trigger work that now happens in spreadsheets, email or an old tool, and you need to show who did it. The same goes for AI agents that should act, not only answer.
+
+**Use both if** the warehouse computes something the process needs. That is the setup we tested: the score is made in one place and read, never edited, in the other. When we changed the score in the outside database from 82 to 55, Ana's next read showed 55. Keep each fact in one home: scores and history in the warehouse, the order and its status in the app. Whether to read a source live or copy it on a schedule is [a separate decision](/en/blog/should-you-federate-external-data-or-copy-it-in/), and [the post on putting a business layer over an existing database](/en/blog/ai-business-layer-over-an-existing-database/) covers the live option in detail.
+
+## The case for doing it all in the warehouse
+
+There is a strong argument for not adding anything.
+
+- **The data is already there**, along with its access rules, its owners and the people who know it. A second system means a second set of permissions to keep right.
+- **Analysts are fluent in it.** A definition they can read and correct is worth more than a better one they cannot.
+- **It sees the whole company.** An app knows its own process. The warehouse can join that process to finance, support and ten years of history.
+- **Both vendors are moving toward agents.** Snowflake's and Databricks' agents can already call tools that you build, so the gap may matter less for a team that likes writing them.
+
+If you have one or two simple actions and a strong data engineering team, building them on the platform you run is a reasonable choice. The case for a separate operational ontology grows with the number of actions, roles and rules, because each one is then a short definition to review and not a program to maintain.
+
+## What this does not solve
+
+- **It does not replace a warehouse.** ObjectStack is not built for scans over years of data from dozens of systems. We tested six orders. We did not test volume or speed.
+- **It does not connect to Snowflake or Databricks out of the box.** The database drivers documented for 19.0.0 cover neither. Our outside source was a small local file, so a real connection remains untested.
+- **The warehouse does not learn about the hold by itself.** The change is in the app. If the board report comes from the warehouse, you still need a feed back.
+- **A named action is not the only way in.** Bea may edit orders, so her agent also has a general "update a record" tool, and with it we changed an order's amount from 15,500 to 1. If only the action should change an order, that has to be decided and written into the permissions or the rules.
+- **An agent can be shown an action it may not take.** Ana's agent saw "Put on Hold" in its list and was refused only when it tried.
+- **It does not settle what your words mean.** Someone still has to decide what counts as an open order.
+
+## Point your agent at it
+
+Pick one process where an answer from your warehouse is supposed to trigger work. Ask a coding agent to define its records, one action, one rule and two roles, with the warehouse table as a read-only source. Then run the ask-act-ask test on it yourself before anyone else uses it. [How to point your agent at ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) covers the setup, and [when not to use an executable business ontology](/en/blog/when-not-to-use-an-executable-business-ontology/) lists the cases where you should stop.
+
+*Snowflake, Databricks and their product names are trademarks of their respective owners. ObjectStack is not affiliated with either company.*
+
+{/* the-proof */}
+## The proof
+
+Measured on 2026-12-21 on a new app from `npm create objectstack@latest`, run with `objectstack dev`. A shell script sent each request to the app's agent endpoint (MCP, the protocol AI agents use to call tools). Responses are trimmed; `…` marks a cut. `npm view @objectstack/cli dist-tags` answered `{ next: '19.0.0', latest: '19.0.0' }`.
+
+### The definition
+
+The outside source and the supplier object read from it:
+
+```ts
+export const Warehouse = defineDatasource({
+  name: 'warehouse',
+  label: 'Warehouse (stand-in)',
+  driver: 'sqlite',
+  schemaMode: 'external',
+  config: { filename: './warehouse.db' },
+  external: { allowWrites: false, validation: { onMismatch: 'fail', checkOnBoot: true } },
+  active: true,
+});
+
+export const supplier = ObjectSchema.create({
+  name: 'procurement_supplier',
+  …
+  sharingModel: 'public_read',
+  datasource: 'warehouse',
+  external: {
+    remoteName: 'supplier_scores',
+    columnMap: { supplier_id: 'id', supplier_name: 'name' },
+  },
+  …
+});
+```
+
+The order's status rule, the action, and the metric that answers the question:
+
+```ts
+validations: [
+  {
+    name: 'received_is_final',
+    type: 'state_machine',
+    field: 'status',
+    initialStates: ['open'],
+    transitions: { open: ['on_hold', 'received'], on_hold: ['open'], received: [] },
+    message: 'A received order cannot change status.',
+  },
+],
+```
+
+```ts
+const holdOrder: UI.Action = {
+  name: 'procurement_hold_order',
+  label: 'Put on Hold',
+  objectName: 'procurement_order',
+  operation: 'update',
+  patch: { status: 'on_hold' },
+  params: [{ field: 'hold_reason', required: true }],
+  visible: P`record.status == 'open'`,
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Put an open purchase order on hold, with the reason, …' },
+};
+```
+
+```ts
+measures: [
+  { name: 'order_value', label: 'Order value', aggregate: 'sum', field: 'amount', … },
+  { name: 'order_count', label: 'Orders', aggregate: 'count', … },
+],
+```
+
+Ana's permission set gives read on both objects. Bea's adds `allowEdit: true` with `writeScope: 'org'` on orders. `objectstack validate` passed 92 rules with five warnings: three supplier fields that no screen shows, and two objects with no list view.
+
+### Ask, act, ask
+
+```text
+# ANA  query_dataset procurement_order_metrics, order_value + order_count by status
+{"status":"Open","order_value":134000,"order_count":5}
+{"status":"Received","order_value":9000,"order_count":1}
+"sourceLine": "Metrics: Order value, Orders (dataset: Purchase Order Metrics); grouped by: Status"
+
+# ANA  query_records procurement_supplier where {"risk_score":{"$gte":70}}
+{"region":"NA","late_rate":0.31,"risk_score":82,"id":"S-02","name":"Birch Fasteners"}
+
+# ANA  query_records procurement_order where {"supplier":"S-02","status":"open"}
+2 records: PO-1004 (15500), PO-1002 (42000)
+
+# ANA  run_action procurement_hold_order on PO-1002, hold_reason "Supplier risk score 82"
+{"error":{"code":"PERMISSION_DENIED","message":"You do not have permission to perform this action. …","status":403}}
+
+# BEA  the same call
+{"ok":true,"action":"procurement_hold_order", … "name":"PO-1002","supplier":"S-02","amount":42000,"status":"on_hold","hold_reason":"Supplier risk score 82"}
+
+# ANA  the first question again
+{"status":"On hold","order_value":42000,"order_count":1}
+{"status":"Open","order_value":92000,"order_count":4}
+{"status":"Received","order_value":9000,"order_count":1}
+```
+
+Two more refusals, both as Bea:
+
+```text
+# hold PO-1005, already received
+{"error":{"code":"VALIDATION_FAILED","message":"A received order cannot change status.","status":400}}
+
+# hold PO-1004 without a reason
+{"error":{"code":"VALIDATION_ERROR","message":"Invalid action params: Action param \"hold_reason\" is required","status":400}}
+```
+
+### The audit log for PO-1002
+
+Read by the administrator from `sys_audit_log`. The log stores user ids; names are put in here. Ana's own request to read the log was refused.
+
+```text
+22:55:06.692  create             admin
+22:55:11.522  action_invocation  Ana  {"action_name":"procurement_hold_order", … "outcome":"failed","status":403,"error_code":"PERMISSION_DENIED"}
+22:55:11.618  update             Bea  {"status":"open","hold_reason":null} -> {"status":"on_hold","hold_reason":"Supplier risk score 82"}
+22:55:11.622  action_invocation  Bea  {"action_name":"procurement_hold_order", … "outcome":"succeeded"}
+```
+
+### The outside source stays read-only, and live
+
+```text
+# BEA, then ADMIN  update_record procurement_supplier S-02 {"risk_score":10}   (same answer)
+{"error":{"code":"EXTERNAL_WRITE_FORBIDDEN","message":"Write 'update' blocked on object 'procurement_supplier': datasource 'warehouse' is external (schemaMode=external). Requires datasource.external.allowWrites=true (got false) AND object.external.writable=true (got false).","status":403}}
+
+# in the source file itself
+before: ('S-02', 'Birch Fasteners', 'NA', 0.31, 82)
+after:  ('S-02', 'Birch Fasteners', 'NA', 0.31, 55)
+
+# ANA  get_record procurement_supplier S-02
+{"region":"NA","late_rate":0.31,"risk_score":55,"id":"S-02","name":"Birch Fasteners"}
+```
+
+### The general update that also works
+
+```text
+# BEA  update_record procurement_order PO-1004 {"amount":1}
+{ … "name":"PO-1004","supplier":"S-02","amount":1,"status":"open", … }
+```
+
+### Not measured
+
+- Snowflake and Databricks: no account, no query, no agent.
+- Any connection from ObjectStack to a data platform.
+- A language model choosing or phrasing the calls.
+- The app's screens; every call went through its interfaces for programs.
+- Volume, speed, or many people working at once.
+
+### Sources
+
+Vendor pages were read and saved on December 21, 2026, and are linked where they are used. Both ontology products are new and changing, so check the current page before you decide. For ObjectStack at the 19.0.0 tag: [external datasources](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/external-datasources.mdx) (live reads, and writes that need two switches), [actions as tools](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx) and [database drivers](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/drivers.mdx).
