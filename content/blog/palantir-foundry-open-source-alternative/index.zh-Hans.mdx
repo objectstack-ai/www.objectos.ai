@@ -1,0 +1,356 @@
+---
+title: "Palantir Foundry 开源替代：到底能覆盖哪些能力？"
+description: "把 ObjectStack 当作 Palantir Foundry 开源替代来检验：从 Palantir 文档中自选 12 项能力，4 项通过实测，4 项部分覆盖，4 项不覆盖。"
+author: ObjectStack Team
+date: 2027-01-11
+status: published
+topic: app-building
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Palantir Foundry
+  - 开源
+  - 本体
+  - AI Agent
+---
+
+**先说结论**。我们的开源项目 ObjectStack 能替代的是 Palantir Foundry 的一层，而不是整个 Foundry。我们从 Palantir 的文档里挑了 12 项能力。有四项不覆盖：数据管道、大规模分析、在平台内构建 AI、统一管理的部署升级，这些方面 Foundry 明显更强。有四项部分覆盖。另外四项在一个小应用上通过了我们的测试：业务对象、对象之间的关联、对它们执行的操作，以及 AI Agent 的访问。如果你要做的是数据集成，它替代不了 Foundry，也替代不了其他数据平台。如果你要做的是业务应用，并且希望模型就放在自己手里的文件中，可以试试开源替代。
+
+*测量于 2026 年 12 月 21 日，基于 ObjectStack 19.0.0，使用我们为本次测试编写的一个小应用。所有调用都由脚本发出，没有 AI 模型参与。关于 Foundry 的每一条说法都链接到 Palantir 的公开文档，阅读日期为同一天。我们没有运行 Foundry。命令、响应和来源见[证据](#证据)。*
+
+*Palantir、Foundry、AIP、Apollo 以及本文使用的其他 Palantir 产品名称是 Palantir Technologies Inc. 的商标。Apache、Apache Spark、Apache Airflow 和 Apache Superset 是 The Apache Software Foundation 的商标。其他产品名称是其各自所有者的商标。ObjectStack 与 Palantir 或 Apache Software Foundation 没有任何隶属或背书关系，并与 Foundry 的部分功能存在竞争。*
+
+## Foundry 明显更强的地方
+
+先看这一节，因为这些正是开源本体层替代不了 Foundry 的理由。本体是软件据以运行的一份共同的业务定义：有哪些对象、关联、操作和权限。Palantir 自己也注明，其中一些功能因客户或环境而异。
+
+- **接入数据**。Palantir 描述了一套可以连接「[all types of source systems](https://www.palantir.com/docs/foundry/data-integration/overview)」（各种类型的源系统）的框架，数据是否结构化都可以，成批传输或实时流入也都可以。它的文档菜单为各种数据源类型列出了 200 多个页面，Airtable 和 Zuora 都在其中。
+- **数据管道**。数据管道是把原始数据一步步变成干净数据表的过程。[Pipeline Builder](https://www.palantir.com/docs/foundry/pipeline-builder/overview) 让写代码和不写代码的人共同搭建一条管道，每次构建前都有检查，并有完整的版本控制。[Data Lineage](https://www.palantir.com/docs/foundry/data-lineage/overview) 则展示数据如何在平台中流动。
+- **规模**。Palantir 的文档写明，索引规模可达「[on the order of tens of billions of objects for a single object type](https://www.palantir.com/docs/foundry/object-backend/overview)」（单个对象类型数百亿个对象的量级），一次操作默认最多可改动 10,000 个对象。我们的测试只有三架飞机和六个航班。
+- **分析**。[Contour、Quiver、Notepad 和 Fusion](https://www.palantir.com/docs/foundry/analytics/overview) 覆盖大型数据表、图表、时间序列、文档和电子表格，还能把结果写回业务模型。
+- **在平台内构建 AI**。[AIP Logic](https://www.palantir.com/docs/foundry/logic/overview) 无需写代码就能构建基于语言模型的函数，[AIP Chatbot Studio](https://www.palantir.com/docs/foundry/agent-studio/overview) 用来构建助手，[AIP Evals](https://www.palantir.com/docs/foundry/aip-evals/overview) 用来测试它们。
+- **在很多地方运行**。[Apollo](https://www.palantir.com/docs/apollo/core/introduction) 是 Palantir 的另一款产品，负责升级和监控 Palantir 的软件，无论软件运行在云上、客户自己的服务器上，还是没有互联网连接的网络里，并内置了 FedRAMP、IL5、IL6 等严格安全认证所要求的控制措施。
+- **生态**。Foundry 有一个用来安装已发布数据产品的 [Marketplace](https://www.palantir.com/docs/foundry/marketplace/overview)，还有[课程、认证和开发者社区](https://www.palantir.com/docs/foundry/getting-started/overview)。ObjectStack 自己的对比页面在谈到其他平台时写道，自己「is younger; expect to build more of it yourself」（更年轻，要做好更多东西自己搭建的准备）。
+
+关于分析和部署升级这两点，[试点 Palantir Foundry 一年后，该不该续约？](/zh-Hans/blog/palantir-foundry-renewal-questions-after-a-year-pilot/)一文的「续约的理由」一节有更详细的论述。
+
+## 能力覆盖表
+
+我们把自己这样的项目叫作**单层替代**：能顶替平台中某一层的开源软件，而不是顶替整个平台。任何向你推荐 Foundry 替代方案的人，都应该能为自己的产品填完这张表。如果你在找「Palantir 国内对标」产品，也可以拿它去问每一家供应商。
+
+这里说的那一层就是**本体**。为了测试它，我们照着 Palantir 自己的[关联类型页面](https://www.palantir.com/docs/foundry/object-link-types/link-types-overview)所用的例子建模：航班，以及分配给航班的飞机。两位测试用户是运行控制员 Cora 和登机口工作人员 Gabe。
+
+「覆盖」指我们实际运行过，它在这个小应用上完成了任务。「部分覆盖」指我们只运行了其中一块，表里写明了是哪一块。「不覆盖」依据的是 ObjectStack 自己的文档。没有任何一行声称两个产品水平相当。
+
+| 能力，出自 Palantir 的文档 | 我们做了什么，ObjectStack 怎么回应 | 对你意味着什么 |
+|:--|:--|:--|
+| **[数据管道](https://www.palantir.com/docs/foundry/pipeline-builder/overview)**：把原始数据源转换成干净的输出，并可追溯来源 | 没有可运行的东西。它的文档把「价值在于集成众多现有系统」的工作列在「目前不适合」之下。 | **不覆盖**。继续用 Foundry，或使用专门的数据平台。 |
+| **[大规模分析](https://www.palantir.com/docs/foundry/analytics/overview)**：探索大型数据表、时间序列和地图 | 没有可运行的东西。它的文档说，自己的分析层不是为查询数据湖（公司集中存放原始数据的地方）而建的。 | **不覆盖**。它只对应用自己的记录做报表。 |
+| **[在平台内构建 AI](https://www.palantir.com/docs/foundry/aip/overview)**：函数、助手及其测试 | 没有可运行的东西。开源版没有内置的产品内聊天，要自带 Agent。 | **不覆盖**。基于它构建的商业产品 ObjectOS 增加了聊天功能，我们没有测试。 |
+| **[统一管理的部署升级](https://www.palantir.com/docs/apollo/core/introduction)**，由 Palantir 的 Apollo 提供：跨云、本地和断网站点升级 | 我们自己启动了一台服务器。它的文档说，这是由你部署和运维的软件，自身不带任何合规认证。 | **不覆盖**。托管、升级和认证都是你的工作。 |
+| **[连接数据源](https://www.palantir.com/docs/foundry/data-connection/overview)**：从外部系统同步数据，并写回 | 我们接入了一张现有的数据库表。三行数据无需导入，就地可读。两次写入都被拒绝。我们保留了只读设置，它的文档说这是默认值。 | **部分覆盖**。一个本地数据库文件里的一张表，不等于数据平台。 |
+| **[对象安全](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)**：谁能看到哪些记录、哪些值 | Cora 看到全部六个航班和每架飞机的租金。Gabe 看到自己的两个航班，看不到租金。 | **部分覆盖**。记录和字段两级都通过了。Foundry 的标记和基于密级的控制（用来限制谁能查看敏感数据的标签）这类功能，我们没有测试。 |
+| **[应用](https://www.palantir.com/docs/foundry/workshop/overview)**：Workshop，用来搭建交互式业务应用 | 它根据定义提供了菜单、列表和记录页面。Cora 的飞机页面上有 `Ground aircraft`（停飞）按钮，Gabe 的没有。 | **部分覆盖**。标准界面随模型而来。我们没有测试自定义界面的设计。 |
+| **[自动化](https://www.palantir.com/docs/foundry/automate/overview)**：满足时间、对象或数据集条件时执行动作 | 一条规则：飞机停飞时，新建一次检查。最终停飞的两架飞机都建了检查，仍在服役的那架没有。 | **部分覆盖**。只测了一个针对记录数据的条件，没有测定时，也没有测数据集条件。 |
+| **[对象类型](https://www.palantir.com/docs/foundry/ontology/overview)**：你的业务要处理的各类事物 | 我们定义了飞机、航班和检查。每类只用一个定义文件，数据就能存储，Agent 连接也能读取。 | **覆盖**，限三个小型对象类型。 |
+| **[关联类型](https://www.palantir.com/docs/foundry/object-link-types/link-types-overview)**：从两端都能顺着查的关系 | 从飞机 N101 查到了它的两个航班，从航班 F201 查到了它的飞机。 | **覆盖**，限一对多关联。我们没有测试多对多。 |
+| **[操作类型](https://www.palantir.com/docs/foundry/action-types/overview)**：对多个对象的具名改动，并规定谁可以执行 | 「停飞」操作同时改动了一架飞机，并释放了它的两个航班。Gabe 执行时被拒绝，没有填写原因的那次也被拒绝。 | **覆盖**，但有一个条件：操作之所以要么全做、要么全不做，只是因为我们把它包进了事务。不包时，它留下了只做了一半的改动。见下文。 |
+| **[Agent 访问](https://www.palantir.com/docs/foundry/ontology-mcp/overview)**：外部 AI Agent 读取对象、执行操作 | 我们的脚本走的是 Agent 所用的同一种连接，分别使用每个人自己的访问密钥（给软件用的密码）。它得到的就是那个人该得到的回答和拒绝。 | **覆盖**，限读取和一个操作。模型会选择哪个工具，我们没有测量。 |
+
+四项、四项、四项。这 12 行是我们自己挑选的，不是 Palantir 列出的清单；覆盖的四行其实属于同一层：业务模型，以及人和 Agent 如何据此行动。Palantir 的文档菜单有 11 个能力领域，覆盖的四行只落在其中两个。12 项里的 4 项，不等于三分之一个 Foundry。
+
+## 操作测试，以及真正重要的差别
+
+业务模型从描述走向行动，靠的就是操作，所以这一行我们测得最狠。Palantir 把操作定义为「[a single transaction that changes the properties of one or more objects](https://www.palantir.com/docs/foundry/action-types/overview)」（改动一个或多个对象属性的单个事务）。事务通常指一组要么全部生效、要么全不生效的改动，Palantir 的[架构页面](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)也提到「atomic and durable transactional updates」（原子且持久的事务性更新）。Foundry 实际如何表现，我们没有测试。
+
+我们的「停飞」操作会让一架飞机退出服役，并释放分配给它的每个航班。有一条业务规则会拦住它：正在登机的航班不能失去飞机。
+
+- **一切都允许时**。飞机 N101 有两个已排定的航班。Cora 将它停飞，两个航班都被标记为 `Needs aircraft`（需要飞机）。
+- **有一个航班正在登机时**。飞机 N102 有一个已排定的航班和一个正在登机的航班。操作被拒绝，给出的正是规则自己的消息，而且什么都没有改变：飞机仍在服役，两个航班也都还用着它。
+- **同样的步骤，但没有事务**。我们写了第二个版本，去掉「要么全做、要么全不做」的包装，在情况相同的飞机 N103 上运行。它同样被拒绝，消息也一样，但损害已经造成：飞机停飞了，一个航班失去了飞机，另一个没有。
+
+差别就在这里。按 Foundry 的描述，操作本身就是事务。在 ObjectStack 里，以脚本编写的多步操作只有在作者主动包装时才是事务，而对没有包装的那个版本，没有任何提示警告我们。如果由 AI Agent 来写操作，评审时要盯住这一行。
+
+有两个结果对它有利。Cora 无权直接编辑飞机或航班，我们用她的密钥尝试的两次直接编辑都被拒绝，所以这个具名操作是我们找到的唯一能让她做改动的途径。另外，对两次带事务的运行，无论成功还是被拒绝，审计日志都记下了她的账号。
+
+这份便利也有代价。按它的文档，操作脚本以应用的全部权限运行，而不是以执行者个人的权限运行。真正起作用的检查是谁可以启动它，所以授予这项权利时要谨慎。
+
+## 哪一种适合你？
+
+**选 Foundry**：如果难点在数据，比如源系统众多、数据量大、还要在上面做分析，或者站点必须满足安全认证，并由别人负责升级。开源的本体运行时，也就是运行这种定义的软件，不会让这些工作变少。
+
+**试试开源的单层替代**：如果难点在应用，比如一个团队要跟踪、审批、分派和处理几十类记录，而你希望定义放在自己手里的文件中，改动要经过评审，并采用 Apache 2.0 许可证（允许使用、修改和再分发代码）。这样的定义能否随你带走、不用供应商账号也能运行，就是[我们那篇续约文章](/zh-Hans/blog/palantir-foundry-renewal-questions-after-a-year-pilot/)里的「能否带走」测试。本文的应用同样编译成了一个文件，在我们自己的机器上启动，并拒绝了匿名读取，输出见[证据](#证据)。
+
+**组合多个开源组件**：如果你需要的不只是本体层，又不想依赖单一供应商。Apache Software Foundation 有一些成熟项目，涉及的正是表中前两行所在的领域，都采用 Apache 2.0 许可证：[Apache Spark](https://spark.apache.org/) 处理大规模数据，[Apache Airflow](https://airflow.apache.org/) 调度和监控工作流，[Apache Superset](https://superset.apache.org/) 探索数据并制作图表。我们没有单独或组合测试过它们，也不声称它们在这两行上能与 Foundry 相当。把它们拼接起来、作为一个系统来保护安全、并持续运行，这些工作在单一平台上是由平台替你做的。这是花钱买平台的一个正当理由。
+
+如果你已经在做 Foundry 试点，正在考虑是否续约，[试点 Palantir Foundry 一年后，该不该续约？](/zh-Hans/blog/palantir-foundry-renewal-questions-after-a-year-pilot/)列出了该问的问题，包括哪些东西能随你带走。想把 Foundry 与 Microsoft Fabric IQ、Databricks、Snowflake 和 Looker 放在一起看，见我们的[企业本体平台对比（英文）](/en/blog/enterprise-ontology-platform-comparison/)。想了解定义由谁持有为什么重要，见[开放与封闭企业本体](/zh-Hans/blog/enterprise-ontology-race-open-vs-closed/)。
+
+## 关于「Palantir 本体权限」的说明
+
+对比权限模型时，Foundry 有两个术语很容易混淆。它的[文档](https://www.palantir.com/docs/foundry/object-permissioning/overview/)把两类权限分开：一类针对本体的定义，例如谁可以编辑某个对象类型；另一类针对数据本身。上表的「对象安全」一行说的是数据这一侧。在这一侧，Palantir 描述了[两种做法](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)，都支持行级、列级和单元格级（某条记录的某个字段）安全。我们只为两个人测量了记录和字段，这个测试的范围比 Palantir 文档描述的要窄。
+
+## 它解决不了什么
+
+- **它不能替代 Foundry**。12 行中有 8 行是部分覆盖或不覆盖，而不覆盖的那四行，正是人们购买数据平台的理由。
+- **它没有比较两个产品的实际工作表现**。我们运行了其中一个，读了另一个的文档。Foundry 能做的也许比公开页面写的更多，本文也没有测量任何一方的速度、成本或易用性。
+- **它说明不了规模问题**。只有四类记录、一个操作、一条规则、两个用户，运行在一台开发服务器上。我们没有测试负载、多对多关联、定时任务、附件，20 个 Agent 工具中也有 14 个没有调用。
+- **它不能把 Foundry 的模型搬过来**。我们没有尝试导入，重新搭建是要花功夫的。
+- **它没有涵盖 Foundry 的全部**。这 12 行是我们挑选的。我们略去了 Palantir 文档中的整块领域：模型开发、可观测性，以及上面那一行之外的安全与治理。我们还略去了函数、分支、地理空间工具、开发者工具包和[接口](https://www.palantir.com/docs/foundry/ontology/overview)（让不同对象类型共享同一种结构）。如果把这些行加进表里，不覆盖的会更多。
+- **它本身并不能保证应用安全**。我们那个不带事务的操作通过了每一项自动检查，却仍然留下了只做了一半的工作。
+
+什么情况下根本不该选这类工具，见[什么时候不该用可执行业务本体？](/zh-Hans/blog/when-not-to-use-an-executable-business-ontology/)
+
+## 开发中
+
+ObjectStack 的公开[路线图](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/ROADMAP.md)里有两项与这张表有关：一项是把客户的现有数据带进来，另一项是让你拥有的本体可以导出，不依赖我们也能运行。两项都没有给出日期。路线图页面没有提到数据管道、数据湖分析或跨站点的统一部署升级，所以不要指望这三行会有变化。
+
+## 让你的 Agent 指向你需要的那一层
+
+把这 12 行抄下来，划掉你的项目用不到的，看看还剩哪些。如果剩下的是最后四行，试用的规模就很小：[让你的 Agent 指向 ObjectStack（英文）](/en/blog/how-to-point-your-agent-at-objectstack/)，让它写两个相互关联的记录类型，再写一个必须要么全做、要么全不做的操作，然后想办法让这个操作在中途失败。术语见术语表：[本体](/zh-Hans/glossary/ontology/)、[对象类型与操作类型](/zh-Hans/glossary/object-type-and-action-type/)，以及 [MCP](/zh-Hans/glossary/mcp/)，也就是 AI Agent 调用系统工具的标准方式。
+
+{/* the-proof */}
+## 证据
+
+以上全部测量于 2026-12-21，基于 ObjectStack **19.0.0**。响应只保留相关字段；`…` 表示有删节，记录 id 替换成了用 «» 括起的名称。所有调用都由脚本发出，没有模型参与。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npm create objectstack@latest flightops -- --template blank --locale en
+…
+  ✓ Environment created!
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 定义
+
+`src/objects/flight.object.ts`。关联就是 `aircraft` 这个查找字段，登机规则就是其中的状态机：
+
+```typescript
+export const flight = ObjectSchema.create({
+  name: 'flightops_flight',
+  label: 'Flight',
+  pluralLabel: 'Flights',
+  sharingModel: 'private',
+  fields: {
+    name: Field.text({ label: 'Flight', required: true, maxLength: 40 }),
+    aircraft: Field.lookup('flightops_aircraft', { label: 'Assigned aircraft' }),
+    status: Field.select({
+      label: 'Status', defaultValue: 'scheduled',
+      options: [
+        { label: 'Scheduled', value: 'scheduled' },
+        { label: 'Needs aircraft', value: 'needs_aircraft' },
+        { label: 'Boarding', value: 'boarding' },
+      ],
+    }),
+  },
+  fieldGroups: [{ key: 'details', label: 'Details', fields: ['name', 'aircraft', 'status'] }],
+  validations: [{
+    name: 'boarding_keeps_aircraft',
+    type: 'state_machine',
+    field: 'status',
+    initialStates: ['scheduled'],
+    transitions: { scheduled: ['needs_aircraft', 'boarding'], needs_aircraft: ['scheduled'], boarding: [] },
+    message: 'A flight that is boarding cannot lose its aircraft.',
+  }],
+});
+```
+
+`src/actions/ground_aircraft.action.ts`。两个版本执行相同的步骤，第二个去掉了 `ctx.api.transaction`：
+
+```typescript
+const ground = `
+  const id = ctx.recordId;
+  await ctx.api.object('flightops_aircraft').updateById(id, { status: 'grounded', ground_reason: input.ground_reason });
+  const flights = await ctx.api.object('flightops_flight').find({ where: { aircraft: id }, orderBy: [{ field: 'name', order: 'asc' }] });
+  for (const f of flights) await ctx.api.object('flightops_flight').updateById(f.id, { aircraft: null, status: 'needs_aircraft' });
+  return { released: flights.length };
+`;
+const shared = {
+  objectName: 'flightops_aircraft',
+  type: 'script' as const,
+  params: [{ field: 'ground_reason', required: true }],
+  requiredPermissions: ['flightops.ground_aircraft'],
+  locations: ['record_page' as const],
+};
+
+export const groundAircraft = defineAction({
+  ...shared,
+  name: 'flightops_ground_aircraft',
+  label: 'Ground aircraft',
+  body: { language: 'js', source: `return await ctx.api.transaction(async () => {${ground}});`,
+    capabilities: ['api.read', 'api.write', 'api.transaction'] },
+  ai: { exposed: true, description: 'Take an aircraft out of service, with the reason, and release every flight assigned to it.' },
+});
+
+// The control: the same steps without the transaction.
+export const groundAircraftLoose = defineAction({
+  ...shared,
+  name: 'flightops_ground_aircraft_loose',
+  label: 'Ground aircraft (no transaction)',
+  body: { language: 'js', source: ground, capabilities: ['api.read', 'api.write'] },
+  …
+});
+```
+
+两个权限集，来自 `src/security/people.ts`。飞机的租金字段带有 `requiredPermissions: ['flightops.view_lease']`：
+
+```typescript
+export const Controller = definePermissionSet({
+  name: 'flightops_controller', label: 'Operations controller',
+  systemPermissions: ['flightops.ground_aircraft', 'flightops.view_lease'],
+  objects: {
+    flightops_aircraft: { allowRead: true },
+    flightops_flight: { allowRead: true, viewAllRecords: true },
+    flightops_inspection: { allowRead: true },
+    flightops_lease: { allowRead: true },
+  },
+});
+export const GateAgent = definePermissionSet({
+  name: 'flightops_gate_agent', label: 'Gate agent',
+  objects: { flightops_aircraft: { allowRead: true }, flightops_flight: { allowRead: true } },
+});
+```
+
+```text
+$ npx os validate
+…
+  ✓ Validation passed (284ms)
+…
+  Data: 4 Objects  13 Fields  1 Datasources
+  UI: 1 Apps  2 Views  2 Actions
+  Logic: 1 Flows
+  Security: 2 Positions  2 Permissions
+…
+$ npx os build
+…
+  ✓ Build complete (225ms)
+…
+$ wc -c dist/objectstack.json
+21004 dist/objectstack.json
+```
+
+检查和构建一共给出五条警告：两个没有任何界面显示的字段，两个没有列表布局的记录类型，还有一条说明登机口工作人员只能看到自己名下的航班，而这正是我们想要的。没有一条涉及那个不带事务的操作。
+
+### 记录
+
+管理员创建了六个航班，把其中的 F201 和 F203 给了 Gabe。飞机来自应用的示例数据。
+
+| 飞机 | 分配的航班 | 这些航班的状态 |
+|:--|:--|:--|
+| N101 | F201、F202 | 均为已排定 |
+| N102 | F203、F204 | F203 已排定，F204 正在登机 |
+| N103 | F205、F206 | F205 已排定，F206 正在登机 |
+
+### 从两端查看关联
+
+使用 Cora 的密钥，经由应用的 Agent 连接：
+
+```text
+get_record  { "objectName": "flightops_aircraft", "recordId": «N101»,
+              "related": [ { "object": "flightops_flight", "fields": ["name","status"], … } ] }
+{ "record": { …, "name": "N101", "model": "Example Jet 100", "status": "in_service", …, "monthly_lease": 210000 },
+  "related": [ { "object": "flightops_flight", "records": [
+    { "name": "F201 JFK-SFO", "status": "scheduled" },
+    { "name": "F202 SFO-JFK", "status": "scheduled" } ], "total": 2, … } ] }
+
+query_records  { "objectName": "flightops_flight", "fields": ["name","aircraft"],
+                 "where": { "name": "F201 JFK-SFO" }, "expand": ["aircraft"] }
+{ …, "records": [ { "name": "F201 JFK-SFO", "aircraft": { …, "name": "N101", "model": "Example Jet 100", … } } ], … }
+```
+
+### 两个人，相同的请求
+
+```text
+query_records  { "objectName": "flightops_flight", "fields": ["name","status"], … }
+Cora  "total": 6   F201, F202, F203, F204, F205, F206
+Gabe  "total": 2   F201, F203
+
+query_records  { "objectName": "flightops_aircraft", "fields": ["name","status","monthly_lease"], … }
+Cora  { "name": "N101", "status": "in_service", …, "monthly_lease": 210000 } …
+Gabe  { "name": "N101", "status": "in_service", … } …          (no monthly_lease in any of the three)
+```
+
+其中的名称列表是对返回记录的归纳。在浏览器里分别以两人的身份登录，N102 的页面向 Cora 显示了租金、两个航班和 `Ground aircraft` 按钮；向 Gabe 显示了一个航班，没有租金，也没有按钮。
+
+### 操作
+
+```text
+Cora  update_record  { "objectName": "flightops_aircraft", "recordId": «N101», "data": { "status": "grounded" } }
+{ "error": { "code": "PERMISSION_DENIED", "message": "You do not have permission to perform this action. …", "status": 403 } }
+
+Gabe  run_action  flightops_ground_aircraft on «N101»  { "ground_reason": "Cracked windshield" }
+{ "error": { "code": "PERMISSION_DENIED", "message": "Action 'flightops_ground_aircraft' on 'flightops_aircraft'
+  requires capability [flightops.ground_aircraft] — caller is missing [flightops.ground_aircraft]", "status": 403 } }
+
+Cora  run_action  flightops_ground_aircraft on «N101»  {}
+{ "error": { "code": "VALIDATION_ERROR", "message": "Invalid action params: Action param \"ground_reason\" is required", "status": 400 } }
+
+Cora  run_action  flightops_ground_aircraft on «N101»  { "ground_reason": "Cracked windshield" }
+{ "ok": true, "action": "flightops_ground_aircraft", …, "result": { "released": 2 } }
+
+Cora  run_action  flightops_ground_aircraft on «N102»  { "ground_reason": "Hydraulic leak" }
+{ "error": { "code": "VALIDATION_FAILED", "message": "A flight that is boarding cannot lose its aircraft.", "status": 400 } }
+
+Cora  run_action  flightops_ground_aircraft_loose on «N103»  { "ground_reason": "Hydraulic leak" }
+{ "error": { "code": "VALIDATION_FAILED", "message": "A flight that is boarding cannot lose its aircraft.", "status": 400 } }
+```
+
+用 Cora 的密钥直接编辑航班 F201，得到的同样是 `PERMISSION_DENIED`。以 Cora 的身份读取之后的状态：
+
+| 飞机 | 运行的版本 | 之后的飞机 | 之后的航班 | 是否新建检查 |
+|:--|:--|:--|:--|:--|
+| N101 | 带事务 | 已停飞 | F201 和 F202：需要飞机，未分配 | 是 |
+| N102 | 带事务，被拒绝 | **服役中** | F203 已排定，F204 正在登机，**两者仍用 N102** | 否 |
+| N103 | 不带事务，被拒绝 | **已停飞** | F205：**需要飞机，未分配**。F206：正在登机，仍用 N103 | 是 |
+
+以管理员身份读取的审计日志。两条记录中的用户 id 都是 Cora 的；`metadata` 以字符串形式存储，这里去掉了转义：
+
+```text
+N101  "action": "action_invocation", …, "metadata": { "surface": "mcp", "action_name": "flightops_ground_aircraft", …, "outcome": "succeeded" }
+N102  "action": "action_invocation", …, "metadata": { "surface": "mcp", "action_name": "flightops_ground_aircraft", …, "outcome": "failed", "status": 400, … }
+```
+
+### 一个现有的数据库
+
+一个单独的 SQLite 文件，里面有一张 `leases` 表，共三行，作为外部数据源接入：
+
+```text
+Cora   query_records  { "objectName": "flightops_lease", "fields": ["name","lessor","ends_on"] }
+{ …, "records": [ { "id": "L1", "lessor": "Example Leasing", "ends_on": "2028-06-30", "name": "N101" }, … ], "total": 3, … }
+
+Admin  PATCH /api/v1/data/flightops_lease/L1  { "ends_on": "2030-01-01" }
+HTTP 403  {"error":"Write 'update' blocked on object 'flightops_lease': datasource 'lease_ledger' is external …","code":"EXTERNAL_WRITE_FORBIDDEN", …}
+
+nobody GET /api/v1/data/flightops_aircraft
+HTTP 401  {…,"code":"UNAUTHENTICATED","message":"Authentication is required to access this endpoint."}
+```
+
+向同一张表插入数据也被拒绝，错误码相同。
+
+### ObjectStack 自己写明的局限，位于 19.0.0 标签
+
+标签 `@objectstack/cli@19.0.0` 对应提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)。
+
+- `content/docs/concepts/when-to-use.mdx` [第 32–53 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/when-to-use.mdx#L32-L53)：「目前不适合」一节，包括集成众多系统、数据湖分析和需要认证的平台。
+- `content/docs/concepts/compare.mdx` [第 115–117 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/concepts/compare.mdx#L115-L117)：ObjectStack 更年轻，要做好更多东西自己搭建的准备。
+- `content/docs/ai/index.mdx` [第 22 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/index.mdx#L22)：开源框架没有产品内聊天。
+- `content/docs/ai/actions-as-tools.mdx` [第 23–32 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx#L23-L32)：操作脚本以应用的全部数据权限运行。
+- `content/docs/automation/hooks.mdx` [第 380–392 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/hooks.mdx#L380-L392)：脚本自己的事务覆盖哪些内容。
+- `LICENSE` [第 2 行](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/LICENSE#L2)：Apache License, Version 2.0。
+
+### 第三方来源，均于 2026-12-21 阅读
+
+Palantir 的文档（数据源类型的页面数，是按 Data Connection 页面菜单中的链接数出来的）：
+
+- [Data connectivity and integration](https://www.palantir.com/docs/foundry/data-integration/overview)、[Data Connection](https://www.palantir.com/docs/foundry/data-connection/overview)、[Pipeline Builder](https://www.palantir.com/docs/foundry/pipeline-builder/overview)、[Data Lineage](https://www.palantir.com/docs/foundry/data-lineage/overview)。
+- [Ontology building](https://www.palantir.com/docs/foundry/ontology/overview)、[Link types](https://www.palantir.com/docs/foundry/object-link-types/link-types-overview)、[Action types](https://www.palantir.com/docs/foundry/action-types/overview)、[Ontology architecture](https://www.palantir.com/docs/foundry/object-backend/overview)、[The Ontology system](https://www.palantir.com/docs/foundry/architecture-center/ontology-system)。
+- [Object permissioning](https://www.palantir.com/docs/foundry/object-permissioning/overview/)、[Manage object security](https://www.palantir.com/docs/foundry/object-permissioning/managing-object-security/)。
+- [Analytics](https://www.palantir.com/docs/foundry/analytics/overview)、[Workshop](https://www.palantir.com/docs/foundry/workshop/overview)、[Automate](https://www.palantir.com/docs/foundry/automate/overview)、[Marketplace](https://www.palantir.com/docs/foundry/marketplace/overview)、[Getting started](https://www.palantir.com/docs/foundry/getting-started/overview)。
+- [AIP overview](https://www.palantir.com/docs/foundry/aip/overview)、[AIP Logic](https://www.palantir.com/docs/foundry/logic/overview)、[AIP Chatbot Studio](https://www.palantir.com/docs/foundry/agent-studio/overview)、[AIP Evals](https://www.palantir.com/docs/foundry/aip-evals/overview)、[Ontology MCP](https://www.palantir.com/docs/foundry/ontology-mcp/overview)。
+- [Apollo introduction](https://www.palantir.com/docs/apollo/core/introduction)。
+
+Apache Software Foundation：[Apache Spark](https://spark.apache.org/)、[Apache Airflow](https://airflow.apache.org/) 和 [Apache Superset](https://superset.apache.org/) 的项目页面，以及各项目代码仓库中的许可证文件。
