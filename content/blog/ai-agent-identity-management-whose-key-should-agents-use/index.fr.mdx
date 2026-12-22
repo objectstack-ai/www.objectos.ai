@@ -1,0 +1,243 @@
+---
+title: "Gestion des identités des agents IA : quelle clé utiliser ?"
+description: "Gestion des identités des agents IA, testée : compte d’une partante désactivé, sa clé s’est arrêtée. La clé partagée lisait encore toutes les commandes."
+author: ObjectStack Team
+date: 2027-01-18
+status: published
+topic: governance
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Agents IA
+  - Gestion des identités
+  - Autorisations
+  - Départs
+  - Piste d’audit
+---
+
+**La réponse courte.** Donnez à un agent IA son propre compte, avec un responsable désigné, s’il travaille seul ou s’il peut approuver quoi que ce soit. N’utilisez la clé d’une personne que pour un assistant qui fait le travail de cette personne, jamais pour des approbations. Ne partagez pas une clé puissante. Nous avons testé les trois options en simulant le départ d’une employée. Sa clé s’est arrêtée dès l’appel suivant, tout comme le compte d’agent dont elle était responsable. La clé partagée lisait encore toutes les commandes et toutes les fiches de paie. Quand son compte est revenu, son ancienne clé a de nouveau fonctionné. Lors d’un départ, révoquez donc aussi les clés, c’est-à-dire annulez-les.
+
+*Mesuré sur ObjectStack 19.0.0 le 21 décembre 2026, avec une petite app de commandes construite pour cet article. Tous les appels ont été émis par notre propre script, pour les agents comme pour les utilisateurs de test ; aucun modèle de langage ni aucune personne n’est intervenu. Toutes les sorties citées figurent dans [La preuve](#la-preuve).*
+
+## Trois façons de donner une identité à un agent
+
+Un **agent IA** est un logiciel qui se sert d’un modèle de langage pour agir, et pas seulement pour répondre. Pour agir dans votre système de gestion, il doit prouver qui il est. Il le fait en général avec une **clé**, un long texte secret envoyé à chaque appel. Le système ne voit pas un agent. Il voit à qui appartient la clé.
+
+La **gestion des identités des agents IA** consiste à décider qui c’est, et à garder cette décision juste depuis le jour où la clé est émise jusqu’au jour où elle est retirée. Trois choix sont courants :
+
+- **La clé d’une personne.** Mara, commerciale, crée une clé et la met dans son agent. L’agent peut faire ce que Mara peut faire.
+- **Un compte d’agent avec un responsable.** L’agent est enregistré comme un utilisateur à part entière, ce qu’on appelle en général un **compte de service**. Il a ses propres autorisations, et une personne désignée en répond.
+- **Une clé partagée.** Quelqu’un crée une clé sur un compte puissant, souvent celui d’un administrateur, et chaque agent en reçoit une copie.
+
+Les trois se mettent en place rapidement, et les trois se ressemblent le premier jour. Ils se distinguent quand quelque chose change.
+
+## Le test du départ
+
+Nous n’avons donc pas comparé les mises en place. Nous avons utilisé le **test du départ** : *désactivez une personne, puis essayez toutes les clés que cette personne a eues.*
+
+Mara a trois commandes et son collègue Theo en a quatre. Les fiches de paie sont fermées à tous les deux. Nous avons confié la même tâche de suivi à chaque identité : la clé de Mara, un compte d’agent dont Mara est responsable, et une clé partagée issue du compte de l’administrateur. Les lignes suivent la vie d’une clé.
+
+| Ce que nous avons fait | Ce que le système a répondu | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| **Émission.** Demandé une clé valable deux ans | Refusé. Avec les réglages d’origine, un an est le maximum et 90 jours la valeur par défaut | Avec ces réglages, une clé oubliée finit d’elle-même. Prévoyez son remplacement. |
+| **Lecture.** Listé les commandes et les paies avec chaque clé | Clé de Mara : ses 3 commandes. Compte d’agent : les 7, comme nous l’avions permis. Clé partagée : les 7, et les deux fiches de paie | Une clé ouvre ce que son compte peut ouvrir, quels que soient les besoins de la tâche. |
+| **Modification.** Essayé de changer le montant d’une commande | Compte d’agent : refusé, car il ne peut modifier que la note de suivi. Les deux autres : fait | Seul le compte d’agent était taillé pour la tâche. |
+| **Trace.** Une note écrite depuis la session ouverte de Mara, comme si elle l’avait tapée, puis une avec chaque clé | La session de Mara et la clé de Mara : le même nom. Compte d’agent : son propre nom. Deux scripts sur la clé partagée : tous deux « Dev Admin », l’administrateur | Seul le compte d’agent montre qu’un agent l’a fait, et lequel. |
+| **Changement de poste.** Retiré à Mara son rôle commercial | Sa clé n’a plus rien lu dès l’appel suivant. Les deux autres n’ont pas changé | La clé d’une personne suit la personne. |
+| **Révocation.** Retiré chaque clé pendant son utilisation | Tout appel envoyé après la confirmation a été refusé : 1 548 sur 1 548 | Sur ce serveur unique, la révocation a pris effet aussitôt. Pour la clé partagée, elle a arrêté les deux scripts. |
+| **Départ.** Désactivé le compte de Mara | Sa clé et le compte d’agent : refusés. Clé partagée : lisait encore toutes les commandes et les paies, et a changé un montant | C’est la ligne à essayer sur vos propres systèmes. |
+| **Passation.** Désigné Theo comme nouveau responsable du compte d’agent, puis réactivé celui-ci | Il a de nouveau fonctionné, avec la même clé | La tâche survit à la personne, une fois que quelqu’un a décidé qui en répond. |
+| **Retour.** Réactivé le compte de Mara, sans nouveau responsable pour l’agent | Son ancienne clé a de nouveau fonctionné. Le compte d’agent est resté arrêté | Un compte désactivé bloque une clé. Il n’y met pas fin. |
+
+## Bloquée ne veut pas dire révoquée
+
+La dernière ligne est celle à retenir. Après la désactivation de Mara, sa clé a été refusée. Mais la liste des clés l’affichait toujours comme *non révoquée*. Quand nous avons réactivé son compte, l’ancienne clé a fonctionné dès l’appel suivant. Il s’est passé la même chose quand nous l’avons retirée de l’organisation puis ajoutée de nouveau.
+
+Il y a une bonne raison à cela : une personne qui revient de congé doit retrouver son travail comme elle l’a laissé. La documentation [le dit aussi](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1994). Mais pensez au compte qu’on réactive « juste une heure » pour récupérer un fichier. Chaque copie de ses clés non expirées se réveille avec lui.
+
+Nous avons donc recommencé. Nous avons désactivé Mara, un administrateur a révoqué sa clé, puis nous l’avons réactivée. Cette fois la clé est restée morte, et Mara n’a pas pu la rétablir elle-même. Un administrateur le pouvait. Une clé que Mara avait révoquée *elle-même*, elle pouvait aussi la rétablir elle-même.
+
+La clé partagée pose le problème inverse. Elle n’avait rien d’anormal : elle appartient à l’administrateur, et l’administrateur n’était pas parti. Aucun système ne peut savoir que Mara en avait une copie. L’Open Worldwide Application Security Project (OWASP) place la [mauvaise gestion des départs](https://owasp.org/www-project-non-human-identities-top-10/2025/1-improper-offboarding/) en tête de sa liste 2025 des risques liés aux identités non humaines, c’est-à-dire aux comptes et aux clés que les logiciels utilisent. L’un des cas décrits est proche de celui-ci : un administrateur ou un développeur qui « <span lang="en">is exposed to their credentials and then leaves the organization without revoking them</span> » (notre traduction : a accès à leurs identifiants, puis quitte l’organisation sans les révoquer).
+
+## Ce qui plaide pour chaque option
+
+Aucune des trois n’est tout simplement mauvaise.
+
+**La clé d’une personne convient à un assistant qui fait le travail de cette personne et ne peut pas se connecter en son nom.** Si Mara demande à un assistant de ranger ses propres commandes, il doit atteindre les siennes et aucune autre. Il n’y a rien à configurer, et les autorisations de Mara restent la limite. Nous avons déjà soutenu qu’un agent [doit agir dans les droits de la personne pour qui il travaille](/fr/blog/ai-agent-business-data-security-boundaries/), et pour un travail fait au nom d’une personne, nous le pensons toujours. Le prix : la clé peut faire *tout* ce que Mara peut faire, l’historique des modifications ne la distingue pas de son assistant, et la tâche s’arrête quand elle part. C’est aussi pourquoi elle ne doit jamais servir aux approbations. Une approbation doit prouver qu’une personne a décidé, et une clé au nom de cette personne ne peut pas le prouver.
+
+**Un compte d’agent convient à un agent qui travaille seul**, comme un contrôle lancé chaque nuit, et à tout agent qui peut approuver quelque chose. Il ne reçoit que les droits nécessaires à la tâche, la trace le nomme, et on peut l’arrêter seul. Un [article précédent](/en/blog/objectos-agent-permission-boundaries/) (en anglais) disait que seul un agent agissant comme l’utilisateur connecté échoue sans danger. Il parlait d’un assistant qui répond à une personne connectée. Une tâche qui tourne sans que personne soit connecté n’a pas cette personne. Le prix est administratif : un administrateur enregistre le compte, fixe ses droits et désigne son responsable. Un avertissement : *le responsable n’est pas une limite.* Notre compte d’agent a lu sept commandes, alors que sa responsable pouvait en lire trois. Le responsable répond de l’agent ; ce sont les autorisations qui le retiennent.
+
+**Une clé partagée est la solution la plus simple.** Il n’y a qu’un secret à remplacer, et rien ne s’arrête quand quelqu’un part. Pour une seule tâche planifiée aux droits étroits, cela peut être raisonnable. À propos des [identités réutilisées](https://owasp.org/www-project-non-human-identities-top-10/2025/9-nhi-reuse/), l’OWASP écrit : « <span lang="en">If least-privilege is adopted, this impact is Low.</span> » (notre traduction : si le moindre privilège est appliqué, cet impact est faible). Le **moindre privilège** consiste à ne donner que l’accès nécessaire à la tâche. La même page conseille malgré tout une identité distincte par application, et avertit que la réutilisation « <span lang="en">can complicate breach mitigation actions and impact audits</span> » (notre traduction : peut compliquer la réponse à une fuite et peser sur les audits). Notre test a montré les deux : la trace n’a pas distingué nos deux scripts, et révoquer la clé les a arrêtés ensemble. Des droits étroits limitent ce qu’une clé partagée peut atteindre, mais ils n’y changent rien. Nous n’avons pas testé de clé partagée aux droits étroits.
+
+## Laquelle choisir
+
+Posez ces questions dans l’ordre :
+
+1. **L’agent travaille-t-il seul, ou peut-il approuver quelque chose ?** Alors donnez-lui un compte d’agent. Désignez un responsable qui remarquerait un problème.
+2. **Est-ce un assistant qui fait le travail d’une seule personne ?** Alors utilisez l’identité de cette personne, et gardez les approbations hors de sa portée.
+3. **Deux agents font-ils des tâches différentes ?** Alors donnez-leur deux comptes, même si une seule personne répond des deux.
+4. **Existe-t-il déjà une clé partagée ?** Cherchez à quel compte elle appartient et qui l’a vue. Remplacez-la un agent à la fois, puis révoquez-la.
+
+Il existe une quatrième façon que nous n’avons pas comparée ici : une personne se connecte et autorise un assistant à agir pour elle, sans clé à copier. ObjectStack [le permet](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L760), et la personne peut retirer cette autorisation. Si votre assistant peut se connecter ainsi, préférez cela à une clé copiée.
+
+## Une liste pour le jour d’un départ
+
+1. **Désactivez le compte.** Cela arrête les clés de la personne et les comptes d’agents dont elle est responsable.
+2. **Faites révoquer ses clés par un administrateur**, pour qu’une réactivation ultérieure du compte ne les ramène pas.
+3. **Désignez un nouveau responsable** pour chacun de ces comptes d’agents, puis réactivez-le. Si personne ne veut en répondre, mettez-le hors service.
+4. **Remplacez toutes les clés partagées que la personne a pu voir.** Votre système ne peut pas en dresser la liste. Si vous ne le pouvez pas non plus, c’est la raison de ne plus partager de clés.
+5. **Faites le test du départ.** Appelez avec les anciennes clés et vérifiez qu’elles sont refusées.
+
+## Ce que cela ne montre pas
+
+- **Aucun modèle n’est intervenu.** Nous savons ce que le système fait d’une clé, pas ce qu’un vrai agent en ferait.
+- **C’est un seul serveur sur une machine de développement.** Nous n’avons pas testé plusieurs serveurs derrière une même adresse, où un refus pourrait mettre plus de temps à tous les atteindre.
+- **Nous n’avons utilisé les clés qu’à une seule porte**, l’interface pour les assistants IA. Nous n’avons pas refait le test sur l’API web, l’interface qu’utilisent les autres programmes.
+- **Nous n’avons pas testé d’approbations ici.** Le conseil à leur sujet découle de la trace, où une personne et sa clé se ressemblent.
+- **Un refus n’annule rien.** Le travail qu’une clé a terminé avant d’être révoquée reste fait.
+- **Nous n’avons pas testé de fournisseur d’identité**, le service central de connexion que beaucoup d’entreprises utilisent pour couper les accès. Nous avons désactivé le compte dans l’app elle-même. La documentation décrit un [comportement plus strict](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1820) quand c’est ce service qui le fait : les clés de la personne sont révoquées et ne reviennent pas.
+- **Notre clé partagée était celle d’un administrateur, et nous n’en avons pas testé une aux droits étroits.** Une clé partagée sur un compte aux droits étroits devrait lire moins. Elle fonctionnerait toujours après le départ de Mara, parce que le compte n’est pas le sien.
+- **Le système ne peut pas protéger une clé copiée.** Tant qu’elle n’est ni révoquée ni expirée, celui qui la détient a l’accès qu’elle donne. Cela vaut aussi pour la clé d’un compte d’agent : le nôtre s’est arrêté parce que Mara en était responsable. Nous n’avons pas testé le départ d’une personne qui détient une copie de la clé d’un compte d’agent dont quelqu’un d’autre répond.
+- **Cela ne couvre qu’un système.** Les clés de votre messagerie, de vos fichiers et de vos services cloud demandent le même test là-bas.
+
+Articles liés : [ce qui se passe quand les agents de deux personnes font le même appel](/fr/blog/agent-operable-apps-mcp-tools-user-permissions/), et [comment enregistrer qui a ouvert une fiche](/fr/blog/prove-who-opened-a-customer-record-view-auditing/), une fonction désactivée par défaut.
+
+## Confiez une tâche à votre agent de code
+
+Choisissez une tâche qui tourne aujourd’hui avec une clé empruntée ou partagée. Notez les enregistrements dont elle a besoin et le seul champ qu’elle modifie. Pour essayer sur ObjectStack, [confiez-la à votre agent de code](/en/blog/how-to-point-your-agent-at-objectstack/) (en anglais), c’est-à-dire un outil d’IA qui écrit des logiciels pour vous. Demandez-lui ces autorisations sous forme d’une courte définition et relisez-la. Enregistrez ensuite le compte d’agent, et faites le test du départ avant que quelqu’un ne parte.
+
+ObjectOS Community est gratuite et s’auto-héberge, depuis le dépôt ObjectStack. ObjectOS Cloud est l’édition hébergée, et ObjectOS Enterprise l’édition autogérée sous licence.
+
+{/* the-proof */}
+## La preuve
+
+**Version.** Mesuré le 2026-12-21.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**L’app.** Générée à partir du modèle starter, puis complétée par deux objets privés, deux ensembles d’autorisations et deux postes :
+
+```bash
+npm create -y objectstack@19.0.0 -- orders --template starter --locale en --skip-skills
+```
+
+Ce qu’une commerciale peut faire, et tous les droits du compte d’agent :
+
+```ts
+// src/security/orders.permission.ts
+name: 'orders_rep_set',
+objects: { orders_order: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true } },
+
+name: 'orders_follow_up_agent_set',
+objects: { orders_order: { allowRead: true, allowEdit: true, readScope: 'org', writeScope: 'org' } },
+fields: {
+  'orders_order.name': { readable: true, editable: false },
+  'orders_order.amount': { readable: true, editable: false },
+},
+```
+
+Le compte d’agent est un [compte de service IA](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L94), un utilisateur de type `agent`. Les agents appellent l’app par MCP, un standard ouvert qui relie les assistants aux systèmes. Dans les transcriptions, les noms en majuscules remplacent les identifiants, et des points de suspension marquent une coupe.
+
+**Émission.** La [politique des clés](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L176) est un réglage.
+
+```text
+# MARA, signed in
+POST /api/v1/keys {"name":"too-long","expires_at":"2028-12-20…"}
+  400 API_KEY_EXPIRY_TOO_LONG "… the Maximum key lifetime is 365 days …"
+POST /api/v1/keys {"name":"mara follow-up job"}
+  201 "expires_at":"2027-03-21…"
+
+# with MARA'S KEY instead of a signed-in session
+POST /api/v1/keys {"name":"child"}
+  403 PERMISSION_DENIED "… a request authenticated with an API key cannot create keys."
+
+# ADMIN gives the agent account the full administrator set
+  400 "Permission Set: 'admin_full_access' cannot be assigned to 'AGENT', an AI service account. …"
+
+# a key that Mara created to live for four seconds, after that time
+  403 API_KEY_EXPIRED "… Keys do not renew. …"
+```
+
+**Lecture et modification.** Les mêmes appels, avec chaque clé :
+
+```text
+                                   MARA'S KEY          AGENT ACCOUNT        SHARED KEY
+query_records orders_order         3 records           7 records            7 records
+query_records orders_salary        PERMISSION_DENIED   PERMISSION_DENIED    2 records
+update_record {"amount":…}         changed             PERMISSION_DENIED    changed
+get_record    (one of Theo's)      RECORD_NOT_FOUND    returned             returned
+delete_record (one of Theo's)      RECORD_NOT_FOUND    PERMISSION_DENIED    deleted
+```
+
+La clé partagée a supprimé une des commandes de Theo ; les passages suivants en comptent donc six.
+
+**Trace.** Les lignes d’audit d’une commande, lues par l’administrateur. Le champ `metadata` est vide sur les cinq :
+
+```text
+time      action  user    new value
+23:48:49  update  MARA    {"follow_up":"by hand"}
+23:48:49  update  MARA    {"follow_up":"by script on Mara key"}
+23:48:49  update  AGENT   {"follow_up":"by the service account"}
+23:48:50  update  ADMIN   {"follow_up":"by first agent on shared key"}
+23:48:50  update  ADMIN   {"follow_up":"by second agent on shared key"}
+```
+
+La première ligne a été envoyée depuis la session ouverte de Mara, sans clé. `AGENT` est l’utilisateur `Order Follow-up Agent`. La piste contient aussi une ligne `credential_use` distincte pour chaque clé utilisée, avec l’heure de sa première utilisation. Elle montre que la clé de Mara a servi vers ce moment-là, pas qu’elle a fait cette modification. Pour la clé partagée, il n’y a eu qu’une seule ligne de ce type sur tout le passage.
+
+**En combien de temps.** Quatre clients envoyaient un appel après l’autre avec la clé pendant qu’une cinquième requête la retirait. Nous avons compté les appels commencés après la confirmation du serveur.
+
+| Action | Confirmation du serveur en | Appels commencés ensuite | Avec réponse |
+|:--|--:|--:|--:|
+| Mara révoque sa clé | 263 ms | 477 | 0 |
+| Mara, comme responsable, révoque la clé du compte d’agent | 225 ms | 513 | 0 |
+| L’administrateur révoque la clé partagée | 356 ms | 558 | 0 |
+| L’administrateur désactive Mara (sa clé) | 219 ms | 259 | 0 |
+| L’administrateur met le compte d’agent hors service | 130 ms | 643 | 0 |
+
+Les trois premières lignes sont les 1 548 appels du tableau des résultats. À chaque passage, le dernier appel ayant reçu une réponse avait commencé avant la confirmation, d’au moins 126 ms.
+
+**Départ, retour, passation.** « Désactiver » correspond à l’appel [`admin/ban-user`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1993). Après chaque étape, nous avons listé les commandes avec les trois clés :
+
+```text
+                                        MARA'S KEY       AGENT ACCOUNT    SHARED KEY
+ADMIN  removes Mara's sales position    denied           6 orders         6 orders
+ADMIN  gives it back                    3 orders         6 orders         6 orders
+ADMIN  admin/ban-user MARA              401              401              6 orders
+ADMIN  admin/unban-user MARA            3 orders         401              6 orders
+ADMIN  bans, revokes her key, unbans    403 REVOKED      401              6 orders
+ADMIN  restores the key; new owner
+       THEO, then resume                3 orders         6 orders         6 orders
+ADMIN  names MARA owner again, then
+       organization/remove-member MARA  401              401              6 orders
+ADMIN  organization/add-member MARA     3 orders         401              6 orders
+```
+
+Pendant que Mara était désactivée :
+
+```text
+# SHARED KEY
+query_records orders_salary             "Theo Brandt" 61000, "Mara Lind" 58000
+update_record {"amount":1}              "amount": 1
+
+# ADMIN
+GET  /api/v1/data/sys_api_key …         "mara follow-up job"  "revoked": false
+POST service-account/resume AGENT       409 "The accountable owner … is disabled … Name a new owner (set-owner) …"
+```
+
+Pendant qu’elle était retirée de l’organisation, sa clé indiquait aussi `"revoked": false`, et son poste commercial lui était toujours attribué. Après la révocation de sa clé par un administrateur, Mara a essayé de la rétablir :
+
+```text
+# MARA, signed in again
+PATCH /api/v1/data/sys_api_key/… {"revoked":false}
+  403 PERMISSION_DENIED "… suspended by a platform administrator, so only a platform administrator can restore it. …"
+```
+
+**Mise hors service.** Un administrateur a mis fin au compte d’agent : `"retired":true,"keysRevoked":1`. Rétablir cette clé a été refusé. La fiche du compte existe toujours sous son nom, donc les modifications qu’il a faites pointent encore vers lui. Theo, le responsable, a essuyé un refus quand il a voulu le mettre hors service lui-même.

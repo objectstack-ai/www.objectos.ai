@@ -1,0 +1,243 @@
+---
+title: "智能体权限管理：AI 智能体该用谁的密钥？"
+description: "智能体权限管理实测：停用离职员工的账号后，她的密钥和她名下的智能体账号立刻停下，共享密钥却仍能读到全部订单。"
+author: ObjectStack Team
+date: 2027-01-18
+status: published
+topic: governance
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - AI 智能体
+  - 身份管理
+  - 权限
+  - 离职交接
+  - 审计记录
+---
+
+**简短的答案。** 独立工作的 AI 智能体，或者能审批任何事项的智能体，要有自己的账号，并指定一名负责人。个人的密钥只能交给替本人做本人工作的助手，绝不能用于审批。不要让多个智能体共用一把权限很大的密钥。我们让一名员工“离职”，把三种做法都测了一遍。她的密钥在下一次调用时就停了，她负责的智能体账号也一样。共享密钥仍然读到了每一张订单和每一条薪资记录。等她的账号恢复，她的旧密钥又能用了。所以有人离开时，也要撤销他的密钥，也就是把密钥作废。
+
+*测量基于 ObjectStack 19.0.0，测于 2026 年 12 月 21 日，使用为本文搭建的一个小型订单应用。所有调用都由我们自己的脚本发出，包括智能体的和测试用户的；没有语言模型参与，也没有真人参与。文中引用的输出都在[证据](#证据)里。*
+
+## 给智能体一个身份的三种办法
+
+**AI 智能体**是借助语言模型去执行操作的软件，而不只是回答问题。它要在你的业务系统里做事，就必须证明自己是谁。通常靠的是一把**密钥**：每次调用都带上的一长串保密文本。系统看不到“智能体”，它只看到这把密钥属于谁。
+
+**AI 智能体身份管理**，就是决定这个“谁”是谁，并且从密钥签发那天到收回那天，一直让这个决定保持正确。常见的选择有三种：
+
+- **个人的密钥。** 销售代表 Mara 创建一把密钥，放进她的智能体。Mara 能做什么，智能体就能做什么。
+- **有负责人的智能体账号。** 把智能体登记为一个独立的用户，通常叫**服务账号**。它有自己的权限，并由一名指定的人为它负责。
+- **一把共享密钥。** 有人在一个权限很大的账号上创建密钥，往往是管理员的账号，然后每个智能体都拿一份。
+
+三种做法都能很快搭好，第一天看起来也都一样。区别要等到情况变化时才出现。
+
+## 离职测试
+
+所以我们没有比较怎么搭建，而是用了**离职测试**：*停用一个人，然后把这个人拿过的每一把密钥都试一遍。*
+
+Mara 有三张订单，同事 Theo 有四张。薪资记录对两人都不开放。我们把同一项跟进工作交给三种身份：Mara 自己的密钥、由 Mara 负责的智能体账号，以及从管理员账号上签发的共享密钥。表格按一把密钥的一生排列。
+
+| 我们做了什么 | 系统怎么回答 | 对你意味着什么 |
+|:--|:--|:--|
+| **签发。** 申请一把两年有效的密钥 | 被拒绝。按出厂设置，最长一年，默认 90 天 | 在这样的设置下，被遗忘的密钥会自己到期。更换要提前安排。 |
+| **读取。** 用每把密钥列出订单和薪资 | Mara 的密钥：她自己的 3 张订单。智能体账号：全部 7 张，这是我们授权的。共享密钥：全部 7 张，外加两条薪资记录 | 账号能打开什么，密钥就能打开什么，不管这项工作需不需要。 |
+| **修改。** 试着修改一张订单的金额 | 智能体账号：被拒绝，因为它只能改跟进备注。另外两个：改成功了 | 只有智能体账号的权限是按工作裁剪过的。 |
+| **记录。** 先从 Mara 的登录会话写一条备注，就像她亲手输入的一样，再用每把密钥各写一条 | Mara 的会话和 Mara 的密钥：同一个名字。智能体账号：它自己的名字。共用密钥的两个脚本：都是“Dev Admin”，也就是管理员 | 只有智能体账号能看出是智能体做的，以及是哪一个。 |
+| **换岗。** 收回 Mara 的销售角色 | 她的密钥在下一次调用时什么都读不到。另外两个没有变化 | 个人的密钥跟着人走。 |
+| **撤销。** 在使用过程中收回每一把密钥 | 确认之后发出的调用全部被拒绝：1,548 次里的 1,548 次 | 在这一台服务器上，撤销立即生效。撤销共享密钥时，两个脚本一起停下。 |
+| **离开。** 停用 Mara 的账号 | 她的密钥和智能体账号：被拒绝。共享密钥：仍能读到全部订单和薪资，还改了一个金额 | 这一行最值得在你自己的系统上试一试。 |
+| **移交。** 指定 Theo 为智能体账号的新负责人，并恢复它 | 它又能工作了，密钥没有换 | 人走了工作还在，前提是有人决定由谁负责。 |
+| **回归。** 重新启用 Mara 的账号，但没有给智能体指定新负责人 | 她的旧密钥又能用了。智能体账号仍然停着 | 停用账号只是挡住密钥，并没有让它作废。 |
+
+## 被挡住不等于被撤销
+
+最后一行最该记住。我们停用 Mara 之后，她的密钥被拒绝了，但密钥清单里仍然显示它*未被撤销*。我们一启用她的账号，旧密钥在下一次调用时就恢复了。把她移出组织再加回来，结果也一样。
+
+这样设计有它的道理：休假回来的人，应该看到工作还是原来的样子。文档[也是这么写的](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1994)。但请想一想那种“就启用一小时”、好取一个文件的账号。它名下每一份还没到期的密钥，都会跟着一起醒过来。
+
+所以我们又试了一次。先停用 Mara，再由管理员撤销她的密钥，然后启用她。这一次密钥没有恢复，Mara 自己也无法还原它，管理员可以。如果密钥是 Mara *自己*撤销的，她自己也能还原。
+
+共享密钥的问题正好相反。它没有任何异常：它属于管理员，而管理员并没有离开。没有哪个系统能知道 Mara 手里有一份。开放全球应用安全项目（OWASP）在 2025 年的非人类身份风险清单里，把[离职与下线处理不当](https://owasp.org/www-project-non-human-identities-top-10/2025/1-improper-offboarding/)排在第一位；非人类身份指的是软件使用的账号和密钥。它描述的一种情形与此接近：一名管理员或开发人员“<span lang="en">is exposed to their credentials and then leaves the organization without revoking them</span>”（我们的译文：接触过这些凭据，之后离开组织，却没有撤销它们）。
+
+## 三种做法各自的理由
+
+三种做法没有哪一种是完全错的。
+
+**个人的密钥，适合替本人做本人工作、又无法以本人身份登录的助手。** 如果 Mara 让助手整理她自己的订单，它就应该只碰到她的订单。不需要任何配置，她的权限就是边界。我们以前主张过，智能体[应当在它所服务的人的权限之内行事](/zh-Hans/blog/ai-agent-business-data-security-boundaries/)；对于替人做的工作，我们现在仍然这样主张。代价是：Mara 能做的*一切*，这把密钥都能做；变更历史分不清是她还是她的助手；她一走，工作就停。这也是它绝不能用于审批的原因。审批应当证明是一个人做了决定，而一把挂在这个人名下的密钥证明不了这一点。
+
+**智能体账号，适合独立工作的智能体**，比如每晚运行的检查；也适合任何能够审批的智能体。它只拿到工作所需的权限，记录里有它的名字，还可以单独停掉。我们[早先的一篇文章](/zh-Hans/blog/objectos-agent-permission-boundaries/)说过，只有以登录用户身份行事的智能体，出问题时才是安全的。那说的是回答已登录用户的助手。在没有人登录时运行的工作，并没有这样一个人。代价是管理工作：要由管理员登记账号、设置权限、指定负责人。有一点要提醒：*负责人不是边界。* 我们的智能体账号读到了七张订单，而它的负责人只能读三张。负责人为智能体负责，真正约束它的是权限。
+
+**共享密钥最简单。** 只有一个秘密要更换，有人离开时什么都不会停。对单独一项权限很窄的定时工作来说，这可能是合理的。关于[重复使用的身份](https://owasp.org/www-project-non-human-identities-top-10/2025/9-nhi-reuse/)，OWASP 写道：“<span lang="en">If least-privilege is adopted, this impact is Low.</span>”（我们的译文：如果采用最小权限，这项影响为低。）**最小权限**指只给工作所需的访问权。同一页仍然建议每个应用使用单独的身份，并提醒重复使用“<span lang="en">can complicate breach mitigation actions and impact audits</span>”（我们的译文：会让泄露后的处置更复杂，并影响审计）。这两点在我们的测试里都出现了：记录分不清我们的两个脚本，撤销密钥时它们一起停下。收窄权限能限制共享密钥碰到什么，但改变不了这两点。我们没有测试权限很窄的共享密钥。
+
+## 该选哪一种
+
+按顺序问这几个问题：
+
+1. **智能体是独立工作，或者能审批任何事项吗？** 那就给它一个智能体账号。负责人要选一个出了问题会注意到的人。
+2. **它是替某一个人做本人工作的助手吗？** 那就用这个人的身份，并且不要让它碰到审批。
+3. **两个智能体做的是不同的工作吗？** 那就给它们两个账号，哪怕负责人是同一个。
+4. **已经有一把共享密钥了吗？** 弄清楚它属于谁的账号、谁见过它。一次替换一个智能体，最后撤销它。
+
+还有第四种办法，本文没有比较：由本人登录，并允许一个助手替自己行事，这样就没有可以复制的密钥。ObjectStack [支持这种做法](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L760)，本人也可以随时收回。如果你的助手能这样登录，就优先用它，而不是复制密钥。
+
+## 有人离开那天的清单
+
+1. **停用账号。** 这会停掉这个人自己的密钥，以及由他负责的智能体账号。
+2. **由管理员撤销他的密钥**，这样以后再启用账号，密钥也不会恢复。
+3. **为他负责的每个智能体账号指定新负责人**，然后恢复它。如果没人愿意负责，就让它退役。
+4. **更换他可能见过的每一把共享密钥。** 系统列不出这些密钥。如果你也列不出，那正是停止共用密钥的理由。
+5. **做一次离职测试。** 用旧密钥发起调用，确认它被拒绝。
+
+## 本文没有说明的
+
+- **没有模型参与。** 我们知道系统怎样对待一把密钥，但不知道真实的智能体会拿它做什么。
+- **这只是开发机上的一台服务器。** 我们没有测试同一地址后面有多台服务器的情况；那时拒绝可能要更久才能传到每一台。
+- **我们只从一个入口使用密钥**，也就是给 AI 助手用的接口。我们没有在 Web API 上重复测试；Web API 是其他程序使用的接口。
+- **本文没有测试审批。** 关于审批的建议来自记录本身：在记录里，本人和本人的密钥看起来一样。
+- **拒绝不等于撤回。** 密钥在被撤销之前完成的工作，仍然有效。
+- **我们没有测试身份提供方**，也就是许多公司用来统一停用人员的集中登录服务。我们是在应用里停用账号的。文档描述了由这种服务来停用时[更严格的行为](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1820)：这个人的密钥会被撤销，并且不再恢复。
+- **我们的共享密钥属于管理员，没有测试权限更窄的。** 放在权限很窄的账号上，共享密钥读到的东西应该会更少。但 Mara 离开后它仍然能用，因为那个账号不是她的。
+- **系统保护不了被复制的密钥。** 在撤销或到期之前，谁拿着它，谁就有它给的权限。智能体账号的密钥也是如此：我们的那个之所以停下，是因为 Mara 是它的负责人。我们没有测试另一种情形：离职的人手里有一份密钥，而那个智能体账号由别人负责。
+- **这里只涉及一个系统。** 你的邮件、文件和云服务的密钥，也需要在那里做同样的测试。
+
+相关文章：[两个人的智能体发出同一个调用时会怎样](/zh-Hans/blog/agent-operable-apps-mcp-tools-user-permissions/)，以及[怎样记录谁打开过一条记录](/zh-Hans/blog/prove-who-opened-a-customer-record-view-auditing/)（默认关闭）。
+
+## 让你的编程智能体从一项工作开始
+
+选一项今天还在用借来的或共享的密钥运行的工作，写下它需要哪些记录，以及它要改的那一个字段。如果想在 ObjectStack 上试，就[让你的编程智能体来做](/en/blog/how-to-point-your-agent-at-objectstack/)（英文），也就是替你写软件的 AI 工具。让它把这些权限写成一份简短的定义，由你审核。然后登记智能体账号，在有人离开之前就做一次离职测试。
+
+ObjectOS Community 免费、可自托管，来自 ObjectStack 代码仓库。ObjectOS Cloud 是托管版，ObjectOS 企业版是自管部署的许可版。
+
+{/* the-proof */}
+## 证据
+
+**版本。** 测于 2026-12-21。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**应用。** 用 starter 模板生成，然后添加了两个私有对象、两个权限集和两个岗位：
+
+```bash
+npm create -y objectstack@19.0.0 -- orders --template starter --locale en --skip-skills
+```
+
+销售代表可以做什么，以及智能体账号的全部授权：
+
+```ts
+// src/security/orders.permission.ts
+name: 'orders_rep_set',
+objects: { orders_order: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true } },
+
+name: 'orders_follow_up_agent_set',
+objects: { orders_order: { allowRead: true, allowEdit: true, readScope: 'org', writeScope: 'org' } },
+fields: {
+  'orders_order.name': { readable: true, editable: false },
+  'orders_order.amount': { readable: true, editable: false },
+},
+```
+
+智能体账号是一个 [AI 服务账号](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L94)，即类型为 `agent` 的用户。智能体通过 MCP 调用应用，这是把助手连接到系统的开放标准。在下面的记录里，大写的名字代替了 id，省略号表示有删节。
+
+**签发。** [密钥策略](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L176)是一项可以修改的设置。
+
+```text
+# MARA, signed in
+POST /api/v1/keys {"name":"too-long","expires_at":"2028-12-20…"}
+  400 API_KEY_EXPIRY_TOO_LONG "… the Maximum key lifetime is 365 days …"
+POST /api/v1/keys {"name":"mara follow-up job"}
+  201 "expires_at":"2027-03-21…"
+
+# with MARA'S KEY instead of a signed-in session
+POST /api/v1/keys {"name":"child"}
+  403 PERMISSION_DENIED "… a request authenticated with an API key cannot create keys."
+
+# ADMIN gives the agent account the full administrator set
+  400 "Permission Set: 'admin_full_access' cannot be assigned to 'AGENT', an AI service account. …"
+
+# a key that Mara created to live for four seconds, after that time
+  403 API_KEY_EXPIRED "… Keys do not renew. …"
+```
+
+**读取和修改。** 用每把密钥发出同样的调用：
+
+```text
+                                   MARA'S KEY          AGENT ACCOUNT        SHARED KEY
+query_records orders_order         3 records           7 records            7 records
+query_records orders_salary        PERMISSION_DENIED   PERMISSION_DENIED    2 records
+update_record {"amount":…}         changed             PERMISSION_DENIED    changed
+get_record    (one of Theo's)      RECORD_NOT_FOUND    returned             returned
+delete_record (one of Theo's)      RECORD_NOT_FOUND    PERMISSION_DENIED    deleted
+```
+
+共享密钥删除了 Theo 的一张订单，所以后面的测试里订单数是六。
+
+**记录。** 同一张订单的审计行，由管理员读取。五行的 `metadata` 字段都是空的：
+
+```text
+time      action  user    new value
+23:48:49  update  MARA    {"follow_up":"by hand"}
+23:48:49  update  MARA    {"follow_up":"by script on Mara key"}
+23:48:49  update  AGENT   {"follow_up":"by the service account"}
+23:48:50  update  ADMIN   {"follow_up":"by first agent on shared key"}
+23:48:50  update  ADMIN   {"follow_up":"by second agent on shared key"}
+```
+
+第一行来自 Mara 的登录会话，没有使用密钥。`AGENT` 是用户 `Order Follow-up Agent`。对我们用过的每把密钥，审计记录里还有单独一行 `credential_use`，写着第一次使用的时间。它说明 Mara 的密钥在那前后被用过，但不能说明这次修改就是它做的。共享密钥在整个过程中只有一行这样的记录。
+
+**多快生效。** 四个调用方用同一把密钥一个接一个地发出调用，同时由第五个请求把密钥收回。我们统计的是服务器确认之后才开始的调用。
+
+| 操作 | 服务器确认用时 | 之后开始的调用 | 得到回答的 |
+|:--|--:|--:|--:|
+| Mara 撤销自己的密钥 | 263 毫秒 | 477 | 0 |
+| Mara 以负责人身份撤销智能体账号的密钥 | 225 毫秒 | 513 | 0 |
+| 管理员撤销共享密钥 | 356 毫秒 | 558 | 0 |
+| 管理员停用 Mara（测的是她的密钥） | 219 毫秒 | 259 | 0 |
+| 管理员让智能体账号退役 | 130 毫秒 | 643 | 0 |
+
+前三行就是结果表里的 1,548 次调用。每一轮里，最后一个得到回答的调用都早于确认开始，至少早 126 毫秒。
+
+**离开、回归、移交。** “停用”指的是 [`admin/ban-user`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1993) 调用。每一步之后，我们都用三把密钥各列一次订单：
+
+```text
+                                        MARA'S KEY       AGENT ACCOUNT    SHARED KEY
+ADMIN  removes Mara's sales position    denied           6 orders         6 orders
+ADMIN  gives it back                    3 orders         6 orders         6 orders
+ADMIN  admin/ban-user MARA              401              401              6 orders
+ADMIN  admin/unban-user MARA            3 orders         401              6 orders
+ADMIN  bans, revokes her key, unbans    403 REVOKED      401              6 orders
+ADMIN  restores the key; new owner
+       THEO, then resume                3 orders         6 orders         6 orders
+ADMIN  names MARA owner again, then
+       organization/remove-member MARA  401              401              6 orders
+ADMIN  organization/add-member MARA     3 orders         401              6 orders
+```
+
+Mara 被停用期间：
+
+```text
+# SHARED KEY
+query_records orders_salary             "Theo Brandt" 61000, "Mara Lind" 58000
+update_record {"amount":1}              "amount": 1
+
+# ADMIN
+GET  /api/v1/data/sys_api_key …         "mara follow-up job"  "revoked": false
+POST service-account/resume AGENT       409 "The accountable owner … is disabled … Name a new owner (set-owner) …"
+```
+
+她被移出组织期间，她的密钥同样显示 `"revoked": false`，销售岗位也仍然分配给她。管理员撤销她的密钥之后，Mara 试着还原它：
+
+```text
+# MARA, signed in again
+PATCH /api/v1/data/sys_api_key/… {"revoked":false}
+  403 PERMISSION_DENIED "… suspended by a platform administrator, so only a platform administrator can restore it. …"
+```
+
+**退役。** 管理员结束了这个智能体账号：`"retired":true,"keysRevoked":1`。还原那把密钥的请求被拒绝。账号的记录仍以原来的名字保留着，所以它做过的修改仍然指向它。负责人 Theo 想自己让它退役，也被拒绝了。

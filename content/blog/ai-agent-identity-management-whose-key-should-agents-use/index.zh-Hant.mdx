@@ -1,0 +1,244 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "智慧體權限管理：AI 智慧體該用誰的金鑰？"
+description: "智慧體權限管理實測：停用離職員工的賬號後，她的金鑰和她名下的智慧體賬號立刻停下，共享金鑰卻仍能讀到全部訂單。"
+author: ObjectStack Team
+date: 2027-01-18
+status: published
+topic: governance
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - AI 智慧體
+  - 身份管理
+  - 權限
+  - 離職交接
+  - 審計記錄
+---
+
+**簡短的答案。** 獨立工作的 AI 智慧體，或者能審批任何事項的智慧體，要有自己的賬號，並指定一名負責人。個人的金鑰只能交給替本人做本人工作的助手，絕不能用於審批。不要讓多個智慧體共用一把權限很大的金鑰。我們讓一名員工“離職”，把三種做法都測了一遍。她的金鑰在下一次呼叫時就停了，她負責的智慧體賬號也一樣。共享金鑰仍然讀到了每一張訂單和每一條薪資記錄。等她的賬號恢復，她的舊金鑰又能用了。所以有人離開時，也要撤銷他的金鑰，也就是把金鑰作廢。
+
+*測量基於 ObjectStack 19.0.0，測於 2026 年 12 月 21 日，使用為本文搭建的一個小型訂單應用。所有呼叫都由我們自己的腳本發出，包括智慧體的和測試使用者的；沒有語言模型參與，也沒有真人參與。文中引用的輸出都在[證據](#證據)裡。*
+
+## 給智慧體一個身份的三種辦法
+
+**AI 智慧體**是藉助語言模型去執行操作的軟體，而不只是回答問題。它要在你的業務系統裡做事，就必須證明自己是誰。通常靠的是一把**金鑰**：每次呼叫都帶上的一長串保密文本。系統看不到“智慧體”，它只看到這把金鑰屬於誰。
+
+**AI 智慧體身份管理**，就是決定這個“誰”是誰，並且從金鑰簽發那天到收回那天，一直讓這個決定保持正確。常見的選擇有三種：
+
+- **個人的金鑰。** 銷售代表 Mara 建立一把金鑰，放進她的智慧體。Mara 能做什麼，智慧體就能做什麼。
+- **有負責人的智慧體賬號。** 把智慧體登記為一個獨立的使用者，通常叫**服務賬號**。它有自己的權限，並由一名指定的人為它負責。
+- **一把共享金鑰。** 有人在一個權限很大的賬號上建立金鑰，往往是管理員的賬號，然後每個智慧體都拿一份。
+
+三種做法都能很快搭好，第一天看起來也都一樣。區別要等到情況變化時才出現。
+
+## 離職測試
+
+所以我們沒有比較怎麼搭建，而是用了**離職測試**：*停用一個人，然後把這個人拿過的每一把金鑰都試一遍。*
+
+Mara 有三張訂單，同事 Theo 有四張。薪資記錄對兩人都不開放。我們把同一項跟進工作交給三種身份：Mara 自己的金鑰、由 Mara 負責的智慧體賬號，以及從管理員賬號上籤發的共享金鑰。表格按一把金鑰的一生排列。
+
+| 我們做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| **簽發。** 申請一把兩年有效的金鑰 | 被拒絕。按出廠設定，最長一年，預設 90 天 | 在這樣的設定下，被遺忘的金鑰會自己到期。更換要提前安排。 |
+| **讀取。** 用每把金鑰列出訂單和薪資 | Mara 的金鑰：她自己的 3 張訂單。智慧體賬號：全部 7 張，這是我們授權的。共享金鑰：全部 7 張，外加兩條薪資記錄 | 賬號能開啟什麼，金鑰就能開啟什麼，不管這項工作需不需要。 |
+| **修改。** 試著修改一張訂單的金額 | 智慧體賬號：被拒絕，因為它只能改跟進備註。另外兩個：改成功了 | 只有智慧體賬號的權限是按工作裁剪過的。 |
+| **記錄。** 先從 Mara 的登入會話寫一條備註，就像她親手輸入的一樣，再用每把金鑰各寫一條 | Mara 的會話和 Mara 的金鑰：同一個名字。智慧體賬號：它自己的名字。共用金鑰的兩個腳本：都是“Dev Admin”，也就是管理員 | 只有智慧體賬號能看出是智慧體做的，以及是哪一個。 |
+| **換崗。** 收回 Mara 的銷售角色 | 她的金鑰在下一次呼叫時什麼都讀不到。另外兩個沒有變化 | 個人的金鑰跟著人走。 |
+| **撤銷。** 在使用過程中收回每一把金鑰 | 確認之後發出的呼叫全部被拒絕：1,548 次裡的 1,548 次 | 在這一臺伺服器上，撤銷立即生效。撤銷共享金鑰時，兩個腳本一起停下。 |
+| **離開。** 停用 Mara 的賬號 | 她的金鑰和智慧體賬號：被拒絕。共享金鑰：仍能讀到全部訂單和薪資，還改了一個金額 | 這一行最值得在你自己的系統上試一試。 |
+| **移交。** 指定 Theo 為智慧體賬號的新負責人，並恢復它 | 它又能工作了，金鑰沒有換 | 人走了工作還在，前提是有人決定由誰負責。 |
+| **迴歸。** 重新啟用 Mara 的賬號，但沒有給智慧體指定新負責人 | 她的舊金鑰又能用了。智慧體賬號仍然停著 | 停用賬號只是擋住金鑰，並沒有讓它作廢。 |
+
+## 被擋住不等於被撤銷
+
+最後一行最該記住。我們停用 Mara 之後，她的金鑰被拒絕了，但金鑰清單裡仍然顯示它*未被撤銷*。我們一啟用她的賬號，舊金鑰在下一次呼叫時就恢復了。把她移出組織再加回來，結果也一樣。
+
+這樣設計有它的道理：休假回來的人，應該看到工作還是原來的樣子。文件[也是這麼寫的](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1994)。但請想一想那種“就啟用一小時”、好取一個檔案的賬號。它名下每一份還沒到期的金鑰，都會跟著一起醒過來。
+
+所以我們又試了一次。先停用 Mara，再由管理員撤銷她的金鑰，然後啟用她。這一次金鑰沒有恢復，Mara 自己也無法還原它，管理員可以。如果金鑰是 Mara *自己*撤銷的，她自己也能還原。
+
+共享金鑰的問題正好相反。它沒有任何異常：它屬於管理員，而管理員並沒有離開。沒有哪個系統能知道 Mara 手裡有一份。開放全球應用安全專案（OWASP）在 2025 年的非人類身份風險清單裡，把[離職與下線處理不當](https://owasp.org/www-project-non-human-identities-top-10/2025/1-improper-offboarding/)排在第一位；非人類身份指的是軟體使用的賬號和金鑰。它描述的一種情形與此接近：一名管理員或開發人員“<span lang="en">is exposed to their credentials and then leaves the organization without revoking them</span>”（我們的譯文：接觸過這些憑據，之後離開組織，卻沒有撤銷它們）。
+
+## 三種做法各自的理由
+
+三種做法沒有哪一種是完全錯的。
+
+**個人的金鑰，適合替本人做本人工作、又無法以本人身份登入的助手。** 如果 Mara 讓助手整理她自己的訂單，它就應該只碰到她的訂單。不需要任何配置，她的權限就是邊界。我們以前主張過，智慧體[應當在它所服務的人的權限之內行事](/zh-Hant/blog/ai-agent-business-data-security-boundaries/)；對於替人做的工作，我們現在仍然這樣主張。代價是：Mara 能做的*一切*，這把金鑰都能做；變更歷史分不清是她還是她的助手；她一走，工作就停。這也是它絕不能用於審批的原因。審批應當證明是一個人做了決定，而一把掛在這個人名下的金鑰證明不了這一點。
+
+**智慧體賬號，適合獨立工作的智慧體**，比如每晚執行的檢查；也適合任何能夠審批的智慧體。它只拿到工作所需的權限，記錄裡有它的名字，還可以單獨停掉。我們[早先的一篇文章](/zh-Hant/blog/objectos-agent-permission-boundaries/)說過，只有以登入使用者身份行事的智慧體，出問題時才是安全的。那說的是回答已登入使用者的助手。在沒有人登入時執行的工作，並沒有這樣一個人。代價是管理工作：要由管理員登記賬號、設定權限、指定負責人。有一點要提醒：*負責人不是邊界。* 我們的智慧體賬號讀到了七張訂單，而它的負責人只能讀三張。負責人為智慧體負責，真正約束它的是權限。
+
+**共享金鑰最簡單。** 只有一個秘密要更換，有人離開時什麼都不會停。對單獨一項權限很窄的定時工作來說，這可能是合理的。關於[重複使用的身份](https://owasp.org/www-project-non-human-identities-top-10/2025/9-nhi-reuse/)，OWASP 寫道：“<span lang="en">If least-privilege is adopted, this impact is Low.</span>”（我們的譯文：如果採用最小權限，這項影響為低。）**最小權限**指只給工作所需的訪問權。同一頁仍然建議每個應用使用單獨的身份，並提醒重複使用“<span lang="en">can complicate breach mitigation actions and impact audits</span>”（我們的譯文：會讓洩露後的處置更復雜，並影響審計）。這兩點在我們的測試裡都出現了：記錄分不清我們的兩個腳本，撤銷金鑰時它們一起停下。收窄權限能限制共享金鑰碰到什麼，但改變不了這兩點。我們沒有測試權限很窄的共享金鑰。
+
+## 該選哪一種
+
+按順序問這幾個問題：
+
+1. **智慧體是獨立工作，或者能審批任何事項嗎？** 那就給它一個智慧體賬號。負責人要選一個出了問題會注意到的人。
+2. **它是替某一個人做本人工作的助手嗎？** 那就用這個人的身份，並且不要讓它碰到審批。
+3. **兩個智慧體做的是不同的工作嗎？** 那就給它們兩個賬號，哪怕負責人是同一個。
+4. **已經有一把共享金鑰了嗎？** 弄清楚它屬於誰的賬號、誰見過它。一次替換一個智慧體，最後撤銷它。
+
+還有第四種辦法，本文沒有比較：由本人登入，並允許一個助手替自己行事，這樣就沒有可以複製的金鑰。ObjectStack [支援這種做法](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L760)，本人也可以隨時收回。如果你的助手能這樣登入，就優先用它，而不是複製金鑰。
+
+## 有人離開那天的清單
+
+1. **停用賬號。** 這會停掉這個人自己的金鑰，以及由他負責的智慧體賬號。
+2. **由管理員撤銷他的金鑰**，這樣以後再啟用賬號，金鑰也不會恢復。
+3. **為他負責的每個智慧體賬號指定新負責人**，然後恢復它。如果沒人願意負責，就讓它退役。
+4. **更換他可能見過的每一把共享金鑰。** 系統列不出這些金鑰。如果你也列不出，那正是停止共用金鑰的理由。
+5. **做一次離職測試。** 用舊金鑰發起呼叫，確認它被拒絕。
+
+## 本文沒有說明的
+
+- **沒有模型參與。** 我們知道系統怎樣對待一把金鑰，但不知道真實的智慧體會拿它做什麼。
+- **這只是開發機上的一臺伺服器。** 我們沒有測試同一地址後面有多臺伺服器的情況；那時拒絕可能要更久才能傳到每一臺。
+- **我們只從一個入口使用金鑰**，也就是給 AI 助手用的介面。我們沒有在 Web API 上重複測試；Web API 是其他程式使用的介面。
+- **本文沒有測試審批。** 關於審批的建議來自記錄本身：在記錄裡，本人和本人的金鑰看起來一樣。
+- **拒絕不等於撤回。** 金鑰在被撤銷之前完成的工作，仍然有效。
+- **我們沒有測試身份提供方**，也就是許多公司用來統一停用人員的集中登入服務。我們是在應用裡停用賬號的。文件描述了由這種服務來停用時[更嚴格的行為](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1820)：這個人的金鑰會被撤銷，並且不再恢復。
+- **我們的共享金鑰屬於管理員，沒有測試權限更窄的。** 放在權限很窄的賬號上，共享金鑰讀到的東西應該會更少。但 Mara 離開後它仍然能用，因為那個賬號不是她的。
+- **系統保護不了被複制的金鑰。** 在撤銷或到期之前，誰拿著它，誰就有它給的權限。智慧體賬號的金鑰也是如此：我們的那個之所以停下，是因為 Mara 是它的負責人。我們沒有測試另一種情形：離職的人手裡有一份金鑰，而那個智慧體賬號由別人負責。
+- **這裡只涉及一個系統。** 你的郵件、檔案和雲服務的金鑰，也需要在那裡做同樣的測試。
+
+相關文章：[兩個人的智慧體發出同一個呼叫時會怎樣](/zh-Hant/blog/agent-operable-apps-mcp-tools-user-permissions/)，以及[怎樣記錄誰開啟過一條記錄](/zh-Hant/blog/prove-who-opened-a-customer-record-view-auditing/)（預設關閉）。
+
+## 讓你的程式設計智慧體從一項工作開始
+
+選一項今天還在用借來的或共享的金鑰執行的工作，寫下它需要哪些記錄，以及它要改的那一個欄位。如果想在 ObjectStack 上試，就[讓你的程式設計智慧體來做](/en/blog/how-to-point-your-agent-at-objectstack/)（英文），也就是替你寫軟體的 AI 工具。讓它把這些權限寫成一份簡短的定義，由你稽核。然後登記智慧體賬號，在有人離開之前就做一次離職測試。
+
+ObjectOS Community 免費、可自託管，來自 ObjectStack 程式碼倉庫。ObjectOS Cloud 是託管版，ObjectOS 企業版是自管部署的許可版。
+
+{/* the-proof */}
+## 證據
+
+**版本。** 測於 2026-12-21。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**應用。** 用 starter 模板生成，然後添加了兩個私有物件、兩個權限集和兩個崗位：
+
+```bash
+npm create -y objectstack@19.0.0 -- orders --template starter --locale en --skip-skills
+```
+
+銷售代表可以做什麼，以及智慧體賬號的全部授權：
+
+```ts
+// src/security/orders.permission.ts
+name: 'orders_rep_set',
+objects: { orders_order: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true } },
+
+name: 'orders_follow_up_agent_set',
+objects: { orders_order: { allowRead: true, allowEdit: true, readScope: 'org', writeScope: 'org' } },
+fields: {
+  'orders_order.name': { readable: true, editable: false },
+  'orders_order.amount': { readable: true, editable: false },
+},
+```
+
+智慧體賬號是一個 [AI 服務賬號](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L94)，即型別為 `agent` 的使用者。智慧體通過 MCP 呼叫應用，這是把助手連線到系統的開放標準。在下面的記錄裡，大寫的名字代替了 id，省略號表示有刪節。
+
+**簽發。** [金鑰策略](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L176)是一項可以修改的設定。
+
+```text
+# MARA, signed in
+POST /api/v1/keys {"name":"too-long","expires_at":"2028-12-20…"}
+  400 API_KEY_EXPIRY_TOO_LONG "… the Maximum key lifetime is 365 days …"
+POST /api/v1/keys {"name":"mara follow-up job"}
+  201 "expires_at":"2027-03-21…"
+
+# with MARA'S KEY instead of a signed-in session
+POST /api/v1/keys {"name":"child"}
+  403 PERMISSION_DENIED "… a request authenticated with an API key cannot create keys."
+
+# ADMIN gives the agent account the full administrator set
+  400 "Permission Set: 'admin_full_access' cannot be assigned to 'AGENT', an AI service account. …"
+
+# a key that Mara created to live for four seconds, after that time
+  403 API_KEY_EXPIRED "… Keys do not renew. …"
+```
+
+**讀取和修改。** 用每把金鑰發出同樣的呼叫：
+
+```text
+                                   MARA'S KEY          AGENT ACCOUNT        SHARED KEY
+query_records orders_order         3 records           7 records            7 records
+query_records orders_salary        PERMISSION_DENIED   PERMISSION_DENIED    2 records
+update_record {"amount":…}         changed             PERMISSION_DENIED    changed
+get_record    (one of Theo's)      RECORD_NOT_FOUND    returned             returned
+delete_record (one of Theo's)      RECORD_NOT_FOUND    PERMISSION_DENIED    deleted
+```
+
+共享金鑰刪除了 Theo 的一張訂單，所以後面的測試裡訂單數是六。
+
+**記錄。** 同一張訂單的審計行，由管理員讀取。五行的 `metadata` 欄位都是空的：
+
+```text
+time      action  user    new value
+23:48:49  update  MARA    {"follow_up":"by hand"}
+23:48:49  update  MARA    {"follow_up":"by script on Mara key"}
+23:48:49  update  AGENT   {"follow_up":"by the service account"}
+23:48:50  update  ADMIN   {"follow_up":"by first agent on shared key"}
+23:48:50  update  ADMIN   {"follow_up":"by second agent on shared key"}
+```
+
+第一行來自 Mara 的登入會話，沒有使用金鑰。`AGENT` 是使用者 `Order Follow-up Agent`。對我們用過的每把金鑰，審計記錄裡還有單獨一行 `credential_use`，寫著第一次使用的時間。它說明 Mara 的金鑰在那前後被用過，但不能說明這次修改就是它做的。共享金鑰在整個過程中只有一行這樣的記錄。
+
+**多快生效。** 四個呼叫方用同一把金鑰一個接一個地發出呼叫，同時由第五個請求把金鑰收回。我們統計的是伺服器確認之後才開始的呼叫。
+
+| 操作 | 伺服器確認用時 | 之後開始的呼叫 | 得到回答的 |
+|:--|--:|--:|--:|
+| Mara 撤銷自己的金鑰 | 263 毫秒 | 477 | 0 |
+| Mara 以負責人身份撤銷智慧體賬號的金鑰 | 225 毫秒 | 513 | 0 |
+| 管理員撤銷共享金鑰 | 356 毫秒 | 558 | 0 |
+| 管理員停用 Mara（測的是她的金鑰） | 219 毫秒 | 259 | 0 |
+| 管理員讓智慧體賬號退役 | 130 毫秒 | 643 | 0 |
+
+前三行就是結果表裡的 1,548 次呼叫。每一輪裡，最後一個得到回答的呼叫都早於確認開始，至少早 126 毫秒。
+
+**離開、迴歸、移交。** “停用”指的是 [`admin/ban-user`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1993) 呼叫。每一步之後，我們都用三把金鑰各列一次訂單：
+
+```text
+                                        MARA'S KEY       AGENT ACCOUNT    SHARED KEY
+ADMIN  removes Mara's sales position    denied           6 orders         6 orders
+ADMIN  gives it back                    3 orders         6 orders         6 orders
+ADMIN  admin/ban-user MARA              401              401              6 orders
+ADMIN  admin/unban-user MARA            3 orders         401              6 orders
+ADMIN  bans, revokes her key, unbans    403 REVOKED      401              6 orders
+ADMIN  restores the key; new owner
+       THEO, then resume                3 orders         6 orders         6 orders
+ADMIN  names MARA owner again, then
+       organization/remove-member MARA  401              401              6 orders
+ADMIN  organization/add-member MARA     3 orders         401              6 orders
+```
+
+Mara 被停用期間：
+
+```text
+# SHARED KEY
+query_records orders_salary             "Theo Brandt" 61000, "Mara Lind" 58000
+update_record {"amount":1}              "amount": 1
+
+# ADMIN
+GET  /api/v1/data/sys_api_key …         "mara follow-up job"  "revoked": false
+POST service-account/resume AGENT       409 "The accountable owner … is disabled … Name a new owner (set-owner) …"
+```
+
+她被移出組織期間，她的金鑰同樣顯示 `"revoked": false`，銷售崗位也仍然分配給她。管理員撤銷她的金鑰之後，Mara 試著還原它：
+
+```text
+# MARA, signed in again
+PATCH /api/v1/data/sys_api_key/… {"revoked":false}
+  403 PERMISSION_DENIED "… suspended by a platform administrator, so only a platform administrator can restore it. …"
+```
+
+**退役。** 管理員結束了這個智慧體賬號：`"retired":true,"keysRevoked":1`。還原那把金鑰的請求被拒絕。賬號的記錄仍以原來的名字保留著，所以它做過的修改仍然指向它。負責人 Theo 想自己讓它退役，也被拒絕了。

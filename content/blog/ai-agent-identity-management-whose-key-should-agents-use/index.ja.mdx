@@ -1,0 +1,243 @@
+---
+title: "AI エージェントの ID 管理：誰のキーを使わせるべきか"
+description: "AI エージェントの ID 管理を試験。退職者のアカウントを止めると本人のキーは停止、共有キーは全注文を読み続けました。"
+author: ObjectStack Team
+date: 2027-01-18
+status: published
+topic: governance
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - AI エージェント
+  - ID 管理
+  - 権限
+  - 退職手続き
+  - 監査証跡
+---
+
+**短い答え。** 単独で働く AI エージェントや、何かを承認できるエージェントには、責任者を決めたうえで専用のアカウントを与えてください。個人のキーを使ってよいのは、本人の仕事を代わりにするアシスタントだけで、承認には決して使いません。強い権限のキーを共有してはいけません。社員が 1 人退職したと想定し、3 つの方法をすべて試しました。本人のキーは次の呼び出しで止まり、その人が責任者だったエージェントのアカウントも止まりました。共有キーは、すべての注文とすべての給与記録を読み続けました。アカウントを戻すと、古いキーがまた使えました。退職時には、キーも失効（無効化）させてください。
+
+*ObjectStack 19.0.0 で 2026 年 12 月 21 日に測定。この記事のために作った小さな注文アプリを使いました。エージェントの分もテストユーザーの分も、すべての呼び出しは私たちのスクリプトが行い、言語モデルも人も関わっていません。引用した出力はすべて[証拠](#証拠)にあります。*
+
+## エージェントに ID を与える 3 つの方法
+
+**AI エージェント**とは、答えるだけでなく、言語モデルを使って操作を実行するソフトウェアです。業務システムで操作するには、自分が誰かを証明しなければなりません。普通は**キー**、つまり呼び出しのたびに送る長い秘密の文字列を使います。システムにはエージェントは見えません。見えるのは、そのキーが誰のものかです。
+
+**AI エージェントの ID 管理**とは、それを誰にするかを決め、キーを発行した日から取り上げる日まで、その決定を正しく保つことです。よくある選択肢は 3 つです。
+
+- **個人のキー。** 営業担当の Mara がキーを作り、自分のエージェントに渡します。エージェントは Mara にできることをすべてできます。
+- **責任者のいるエージェント用アカウント。** エージェントを独立したユーザーとして登録します。普通は**サービスアカウント**と呼ばれます。独自の権限を持ち、指名された人が責任を負います。
+- **1 つの共有キー。** 誰かが、多くは管理者の、権限の強いアカウントでキーを作り、すべてのエージェントにコピーを配ります。
+
+どれもすぐに用意でき、初日はどれも同じに見えます。違いが出るのは、何かが変わったときです。
+
+## 退職テスト
+
+そこで、用意の手間は比べませんでした。使ったのは**退職テスト**です。*1 人を無効にし、その人が持ったことのあるキーをすべて試す。*
+
+Mara には 3 件、同僚の Theo には 4 件の注文があります。給与記録はどちらにも公開されていません。同じフォローアップの仕事を 3 つの ID に任せました。Mara 本人のキー、Mara が責任者のエージェント用アカウント、そして管理者のアカウントで作った共有キーです。表はキーの一生の順に並んでいます。
+
+| したこと | システムの答え | 読者にとっての意味 |
+|:--|:--|:--|
+| **発行。** 2 年間有効なキーを求めた | 拒否。出荷時の設定では最長 1 年、既定は 90 日 | この設定なら、忘れられたキーは自然に終わります。交換は計画しておきましょう。 |
+| **読み取り。** 各キーで注文と給与を一覧した | Mara のキー：本人の 3 件。エージェント用アカウント：許可したとおり全 7 件。共有キー：全 7 件と、給与記録 2 件とも | 仕事に必要かどうかに関係なく、キーはアカウントが開けるものをすべて開きます。 |
+| **変更。** 注文の金額を変えようとした | エージェント用アカウント：拒否。編集できるのはフォローアップのメモだけだから。ほかの 2 つ：変更できた | 仕事に合わせて権限を絞っていたのは、エージェント用アカウントだけでした。 |
+| **記録。** Mara のサインイン済みセッションから、本人が入力したのと同じようにメモを 1 件書き、次に各キーで 1 件ずつ書いた | Mara のセッションと Mara のキー：同じ名前。エージェント用アカウント：自分の名前。共有キーの 2 つのスクリプト：どちらも「Dev Admin」、つまり管理者 | エージェントがしたこと、そしてどのエージェントかが分かるのは、専用アカウントだけです。 |
+| **異動。** Mara から営業の役割を外した | 本人のキーは次の呼び出しから何も読めなかった。ほかの 2 つは変わらなかった | 個人のキーは本人についていきます。 |
+| **失効。** 使用中のキーをそれぞれ取り上げた | 確認後に送った呼び出しはすべて拒否：1,548 件中 1,548 件 | この 1 台のサーバーでは、失効はすぐに効きました。共有キーでは両方のスクリプトが止まりました。 |
+| **退職。** Mara のアカウントを無効にした | 本人のキーとエージェント用アカウント：拒否。共有キー：全注文と給与を読み続け、金額も 1 件変更できた | 自分のシステムで試すべきなのは、この行です。 |
+| **引き継ぎ。** Theo をエージェント用アカウントの新しい責任者にし、再開した | 同じキーのまま、また動いた | 誰が責任を持つかを決めれば、人が去っても仕事は続きます。 |
+| **復帰。** エージェントの責任者は変えずに、Mara のアカウントを有効に戻した | 本人の古いキーはまた使えた。エージェント用アカウントは止まったまま | アカウントの無効化はキーを止めるだけで、終わらせはしません。 |
+
+## 「止められている」と「失効した」は違う
+
+覚えておきたいのは最後の行です。Mara を無効にすると、本人のキーは拒否されました。しかしキーの一覧では、*失効していない*と表示されたままでした。アカウントを有効に戻すと、古いキーは次の呼び出しで使えました。組織から外して入れ直したときも同じでした。
+
+これには理由があります。休職から戻った人は、仕事を元のまま見つけられるべきだからです。ドキュメントにも[そう書かれています](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1994)。けれども、ファイルを 1 つ取り出すために「1 時間だけ」有効にするアカウントを考えてみてください。期限の切れていないキーのコピーが、すべて一緒に目を覚まします。
+
+そこで、もう一度試しました。Mara を無効にし、管理者がキーを失効させてから、有効に戻しました。今度はキーは戻らず、Mara 自身も復元できませんでした。管理者は復元できました。Mara が*自分で*失効させたキーは、本人も復元できました。
+
+共有キーの問題は逆です。キーには何の異常もありません。管理者のものであり、管理者は辞めていないからです。Mara がコピーを持っていたことは、どんなシステムにも分かりません。Open Worldwide Application Security Project（OWASP）は、非人間 ID、つまりソフトウェアが使うアカウントやキーのリスクをまとめた 2025 年の一覧で、[不適切なオフボーディング](https://owasp.org/www-project-non-human-identities-top-10/2025/1-improper-offboarding/)を 1 番目に挙げています。そこで説明されている例の 1 つは、今回の状況に近いものです。管理者や開発者が「<span lang="en">is exposed to their credentials and then leaves the organization without revoking them</span>」（私たちの訳：その認証情報に触れ、その後、失効させないまま組織を去る）という場合です。
+
+## それぞれの方法の言い分
+
+3 つのうち、ただ間違いというものはありません。
+
+**個人のキーが合うのは、本人の仕事をし、本人としてサインインできないアシスタントです。** Mara が自分の注文の整理をアシスタントに頼むなら、届くのは本人の注文だけであるべきです。設定は不要で、本人の権限がそのまま限界になります。以前の記事で、エージェントは[仕事を頼んだ人の権限の中で動くべきだ](/ja/blog/ai-agent-business-data-security-boundaries/)と書きました。人の代わりにする仕事については、今もそう考えています。代償は 3 つあります。キーは Mara にできることを*すべて*できます。変更履歴では本人とアシスタントを区別できません。そして本人が去れば仕事は止まります。承認に決して使ってはいけない理由もここにあります。承認は人が決めたことの証明であるべきですが、その人の名義のキーでは証明になりません。
+
+**エージェント用アカウントが合うのは、単独で働くエージェントです。** たとえば毎晩動く確認作業です。何かを承認できるエージェントにも、専用のアカウントが要ります。仕事に必要な権限だけを持ち、記録に名前が残り、単独で止められます。[以前の記事](/en/blog/objectos-agent-permission-boundaries/)（英語）では、サインインした利用者として動くエージェントだけが安全に失敗すると書きました。それは、サインインした人に答えるアシスタントの話でした。誰もサインインしていないときに動く仕事には、その人がいません。代償は管理の手間です。管理者がアカウントを登録し、権限を決め、責任者を指名します。1 つ注意があります。*責任者は限界ではありません。* 私たちのエージェント用アカウントは 7 件の注文を読みましたが、責任者が読めるのは 3 件でした。責任者はエージェントについて責任を負い、エージェントを抑えるのは権限です。
+
+**共有キーは最も簡単です。** 交換する秘密は 1 つで、誰かが去っても何も止まりません。権限を絞った 1 つの定期作業なら、妥当な場合もあります。[ID の使い回し](https://owasp.org/www-project-non-human-identities-top-10/2025/9-nhi-reuse/)について、OWASP はこう書いています。「<span lang="en">If least-privilege is adopted, this impact is Low.</span>」（私たちの訳：最小権限が採られていれば、この影響は低い）。**最小権限**とは、仕事に必要なアクセスだけを与えることです。それでも同じページは、アプリケーションごとに別の ID を使うよう勧め、使い回しは「<span lang="en">can complicate breach mitigation actions and impact audits</span>」（私たちの訳：侵害への対処を難しくし、監査に影響しうる）と注意しています。私たちの試験ではどちらも起きました。記録では 2 つのスクリプトを区別できず、キーを失効させると両方が一緒に止まりました。権限を絞れば共有キーの届く範囲は限られますが、この 2 点は変わりません。権限を絞った共有キーは試していません。
+
+## どれを選ぶか
+
+次の質問を順に考えてください。
+
+1. **エージェントは単独で働くか、何かを承認できますか。** それなら専用のアカウントを与えます。問題が起きたときに気づく人を責任者にしてください。
+2. **ある人の本人の仕事をするアシスタントですか。** それならその人の ID を使い、承認には手が届かないようにします。
+3. **2 つのエージェントが別の仕事をしていますか。** それなら、責任者が同じでもアカウントは 2 つにします。
+4. **すでに共有キーがありますか。** 誰のアカウントのものか、誰が見たことがあるかを調べます。エージェントを 1 つずつ切り替え、最後に失効させます。
+
+ここでは比べていない 4 つ目の方法もあります。本人がサインインし、アシスタントが自分の代わりに動くことを許可する方法で、コピーできるキーがありません。ObjectStack は[これに対応しており](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L760)、本人が取り消せます。アシスタントがこの方法でサインインできるなら、コピーしたキーよりこちらを選んでください。
+
+## 誰かが辞める日のチェックリスト
+
+1. **アカウントを無効にする。** 本人のキーと、本人が責任者のエージェント用アカウントが止まります。
+2. **管理者が本人のキーを失効させる。** 後でアカウントを有効に戻しても、キーは戻りません。
+3. **そのエージェント用アカウントごとに新しい責任者を決める。** そのうえで再開します。引き受ける人がいなければ、廃止します。
+4. **本人が見た可能性のある共有キーをすべて交換する。** システムは一覧を出せません。自分でも挙げられないなら、それがキーの共有をやめる理由です。
+5. **退職テストをする。** 古いキーで呼び出し、拒否されることを確かめます。
+
+## この記事が示していないこと
+
+- **モデルは関わっていません。** システムがキーをどう扱うかは分かりますが、本物のエージェントがそのキーで何をするかは分かりません。
+- **開発用マシンの 1 台のサーバーです。** 1 つのアドレスの後ろに複数のサーバーがある構成は試していません。その場合、拒否が全台に届くまで時間がかかるかもしれません。
+- **キーを使った入口は 1 つだけ**、AI アシスタント用のインターフェースです。ほかのプログラムが使う Web API では試験を繰り返していません。
+- **承認はここでは試していません。** 承認についての助言は、本人とそのキーが記録では同じに見えることから導いたものです。
+- **拒否は取り消しではありません。** 失効の前にキーが終えた仕事は、そのまま残ります。
+- **ID プロバイダーは試していません。** 多くの会社が人のアクセスを止めるのに使う、中央のサインインサービスのことです。私たちはアプリの中でアカウントを無効にしました。このサービスが止めた場合について、ドキュメントは[より厳しい動作](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1820)を説明しています。本人のキーは失効し、戻りません。
+- **共有キーは管理者のもので、権限を絞ったものは試していません。** 権限の狭いアカウントの共有キーなら、読める範囲は狭くなるはずです。それでも Mara が去った後も使えます。アカウントが本人のものではないからです。
+- **コピーされたキーをシステムは守れません。** 失効するか期限が切れるまで、持っている人は誰でも、そのキーのアクセスを得ます。エージェント用アカウントのキーも同じです。今回止まったのは、Mara が責任者だったからです。別の人が責任者のエージェント用アカウントについて、そのキーのコピーを持つ人が辞める場合は試していません。
+- **対象は 1 つのシステムです。** メール、ファイル、クラウドサービスのキーにも、それぞれで同じ試験が必要です。
+
+関連記事：[2 人のエージェントが同じ呼び出しをするとどうなるか](/ja/blog/agent-operable-apps-mcp-tools-user-permissions/)、[誰がレコードを開いたかを記録する方法](/ja/blog/prove-who-opened-a-customer-record-view-auditing/)（既定ではオフ）。
+
+## 仕事を 1 つ、エージェントに任せてみる
+
+今、借りたキーや共有キーで動いている仕事を 1 つ選んでください。必要なレコードと、変更する 1 つの項目を書き出します。ObjectStack で試すなら、[コーディングエージェントに任せてみてください](/en/blog/how-to-point-your-agent-at-objectstack/)（英語）。代わりにソフトウェアを書く AI ツールのことです。その権限を 1 つの短い定義として書かせ、確認します。それからエージェント用アカウントを登録し、誰かが辞める前に退職テストをしてください。
+
+ObjectOS Community は無料で、ObjectStack のリポジトリからセルフホストできます。ObjectOS Cloud はホスト版、ObjectOS Enterprise はライセンス制のセルフマネージド版です。
+
+{/* the-proof */}
+## 証拠
+
+**バージョン。** 2026-12-21 に測定。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**アプリ。** starter テンプレートから生成し、非公開のオブジェクトを 2 つ、権限セットを 2 つ、ポジションを 2 つ加えました。
+
+```bash
+npm create -y objectstack@19.0.0 -- orders --template starter --locale en --skip-skills
+```
+
+営業担当にできることと、エージェント用アカウントの権限のすべてです。
+
+```ts
+// src/security/orders.permission.ts
+name: 'orders_rep_set',
+objects: { orders_order: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true } },
+
+name: 'orders_follow_up_agent_set',
+objects: { orders_order: { allowRead: true, allowEdit: true, readScope: 'org', writeScope: 'org' } },
+fields: {
+  'orders_order.name': { readable: true, editable: false },
+  'orders_order.amount': { readable: true, editable: false },
+},
+```
+
+エージェント用アカウントは [AI サービスアカウント](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L94)で、種類が `agent` のユーザーです。エージェントは、アシスタントをシステムにつなぐオープン標準の MCP でアプリを呼び出します。以下の記録では、大文字の名前が ID の代わりで、省略記号は省いた箇所を示します。
+
+**発行。** [キーのポリシー](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L176)は設定項目です。
+
+```text
+# MARA, signed in
+POST /api/v1/keys {"name":"too-long","expires_at":"2028-12-20…"}
+  400 API_KEY_EXPIRY_TOO_LONG "… the Maximum key lifetime is 365 days …"
+POST /api/v1/keys {"name":"mara follow-up job"}
+  201 "expires_at":"2027-03-21…"
+
+# with MARA'S KEY instead of a signed-in session
+POST /api/v1/keys {"name":"child"}
+  403 PERMISSION_DENIED "… a request authenticated with an API key cannot create keys."
+
+# ADMIN gives the agent account the full administrator set
+  400 "Permission Set: 'admin_full_access' cannot be assigned to 'AGENT', an AI service account. …"
+
+# a key that Mara created to live for four seconds, after that time
+  403 API_KEY_EXPIRED "… Keys do not renew. …"
+```
+
+**読み取りと変更。** 同じ呼び出しを、各キーで行いました。
+
+```text
+                                   MARA'S KEY          AGENT ACCOUNT        SHARED KEY
+query_records orders_order         3 records           7 records            7 records
+query_records orders_salary        PERMISSION_DENIED   PERMISSION_DENIED    2 records
+update_record {"amount":…}         changed             PERMISSION_DENIED    changed
+get_record    (one of Theo's)      RECORD_NOT_FOUND    returned             returned
+delete_record (one of Theo's)      RECORD_NOT_FOUND    PERMISSION_DENIED    deleted
+```
+
+共有キーが Theo の注文を 1 件削除したので、以降の測定では 6 件になります。
+
+**記録。** 1 件の注文の監査行を、管理者が読んだものです。`metadata` は 5 行とも空です。
+
+```text
+time      action  user    new value
+23:48:49  update  MARA    {"follow_up":"by hand"}
+23:48:49  update  MARA    {"follow_up":"by script on Mara key"}
+23:48:49  update  AGENT   {"follow_up":"by the service account"}
+23:48:50  update  ADMIN   {"follow_up":"by first agent on shared key"}
+23:48:50  update  ADMIN   {"follow_up":"by second agent on shared key"}
+```
+
+最初の行は、キーを使わず Mara のサインイン済みセッションから送りました。`AGENT` はユーザー `Order Follow-up Agent` です。証跡には、使ったキーごとに `credential_use` の行も別にあり、最初に使った時刻が残ります。Mara のキーがそのころ使われたことは分かりますが、この変更をしたのがそのキーだとは分かりません。共有キーについては、全体を通して 1 行だけでした。
+
+**どのくらい早いか。** 4 つの呼び出し元が同じキーで次々に呼び出す間に、5 つ目のリクエストでキーを取り上げました。数えたのは、サーバーの確認後に始まった呼び出しです。
+
+| 操作 | サーバーの確認まで | その後に始まった呼び出し | 答えが返った数 |
+|:--|--:|--:|--:|
+| Mara が自分のキーを失効 | 263 ミリ秒 | 477 | 0 |
+| Mara が責任者としてエージェント用アカウントのキーを失効 | 225 ミリ秒 | 513 | 0 |
+| 管理者が共有キーを失効 | 356 ミリ秒 | 558 | 0 |
+| 管理者が Mara を無効化（本人のキー） | 219 ミリ秒 | 259 | 0 |
+| 管理者がエージェント用アカウントを廃止 | 130 ミリ秒 | 643 | 0 |
+
+最初の 3 行が、結果の表にある 1,548 件です。どの測定でも、最後に答えが返った呼び出しは、確認より少なくとも 126 ミリ秒前に始まっていました。
+
+**退職、復帰、引き継ぎ。** 「無効化」は [`admin/ban-user`](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/authentication.mdx#L1993) の呼び出しです。各手順の後に、3 つのキーすべてで注文を一覧しました。
+
+```text
+                                        MARA'S KEY       AGENT ACCOUNT    SHARED KEY
+ADMIN  removes Mara's sales position    denied           6 orders         6 orders
+ADMIN  gives it back                    3 orders         6 orders         6 orders
+ADMIN  admin/ban-user MARA              401              401              6 orders
+ADMIN  admin/unban-user MARA            3 orders         401              6 orders
+ADMIN  bans, revokes her key, unbans    403 REVOKED      401              6 orders
+ADMIN  restores the key; new owner
+       THEO, then resume                3 orders         6 orders         6 orders
+ADMIN  names MARA owner again, then
+       organization/remove-member MARA  401              401              6 orders
+ADMIN  organization/add-member MARA     3 orders         401              6 orders
+```
+
+Mara が無効になっている間の結果です。
+
+```text
+# SHARED KEY
+query_records orders_salary             "Theo Brandt" 61000, "Mara Lind" 58000
+update_record {"amount":1}              "amount": 1
+
+# ADMIN
+GET  /api/v1/data/sys_api_key …         "mara follow-up job"  "revoked": false
+POST service-account/resume AGENT       409 "The accountable owner … is disabled … Name a new owner (set-owner) …"
+```
+
+組織から外れている間も、本人のキーは `"revoked": false` のままで、営業のポジションも割り当てられたままでした。管理者がキーを失効させた後、Mara は復元を試みました。
+
+```text
+# MARA, signed in again
+PATCH /api/v1/data/sys_api_key/… {"revoked":false}
+  403 PERMISSION_DENIED "… suspended by a platform administrator, so only a platform administrator can restore it. …"
+```
+
+**廃止。** 管理者がエージェント用アカウントを終わらせました：`"retired":true,"keysRevoked":1`。そのキーの復元は拒否されました。アカウントの記録は元の名前のまま残っているので、行った変更は今もそのアカウントを指しています。責任者の Theo が自分で廃止しようとしたときは、拒否されました。
