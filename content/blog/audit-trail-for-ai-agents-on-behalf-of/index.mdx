@@ -1,6 +1,6 @@
 ---
 title: "Audit Trail for AI Agents: Who Changed It, and for Whom?"
-description: "An audit trail for AI agents must name two parties. We made four changes to one credit limit: one entry named both the person and the AI assistant."
+description: "An audit trail for AI agents must name two parties. We made four changes to one credit limit: only one entry named both the person and her assistant."
 author: ObjectStack Team
 date: 2026-12-30
 status: published
@@ -18,7 +18,7 @@ tags:
 
 **The short answer.** When an AI agent changes a record for someone, the audit trail must name two parties: the person it acted for and the agent that acted. How you connect the agent decides whether it can. We raised one customer's credit limit four times. Every entry showed the time, the old value and the new value. Only one named both the person and her assistant. The agent that borrowed her personal key left an entry that looked exactly like her own work. Two refused changes left no entry at all. Settle the connection before the agent's first write.
 
-*Measured on ObjectStack 19.0.0 on 21 December 2026, on a small credit app built for this post. No AI model was involved: a script sent every call, in the form an agent sends them. Every call and entry is in [The proof](#the-proof).*
+*Measured on ObjectStack 19.0.0 on 21 December 2026 (the seal check ran just after midnight UTC), on a small credit app built for this post. No AI model was involved: a script sent every call, in the form an agent sends them. Every call and entry is in [The proof](#the-proof).*
 
 ## Four changes to one credit limit
 
@@ -28,7 +28,7 @@ Our app holds credit accounts: a customer, and the most that customer may owe us
 
 - **Priya herself**, signed in to the app. Our script made this change with her signed-in session.
 - **An agent using Priya's personal key.** A key is a long password for software. Whatever holds it acts as Priya. This is the quick way to connect an agent.
-- **An assistant Priya authorized.** She signs in, approves the assistant by name, and it gets its own pass to act for her. This is the "sign in and allow" screen you know from other apps, built on a standard called OAuth.
+- **An assistant Priya authorized.** She signs in, approves the assistant by name, and it gets its own pass to act for her. This is the "sign in and allow" step you know from other apps, built on a standard called OAuth.
 - **An agent with its own account.** ObjectStack calls it an AI service account: an identity that belongs to the agent, cannot sign in to the app, and has a named person answerable for it.
 
 In this post, "the agent" and "the assistant" mean our script using that route's pass.
@@ -40,7 +40,7 @@ In this post, "the agent" and "the assistant" mean our script using that route's
 | The **assistant Priya authorized** raised it to 60,000 | Priya, 40,000 → 60,000, with the time, plus **performed by** the assistant, **on behalf of** Priya | Both names on one entry. You can ask the right question of the right party. |
 | The **agent with its own account** raised it to 75,000 | Credit Review Agent, 60,000 → 75,000, with the time | Clearly not a person. The entry does not name the human who answers for it; that is on the agent's account. |
 | The assistant tried 150,000, over the rule | Refused: "Credit limits above 100,000 are set by the credit committee". **No entry.** | The rule held. The attempt is not in the trail. |
-| The assistant tried to change a colleague's customer | Refused: "This record does not exist, or you do not have access to it." **No entry.** | The same. |
+| The assistant tried to change a colleague's customer | Refused: "This record does not exist, or you do not have access to it." **No entry.** | Refused, and again not in the trail. |
 | The administrator tried to edit an entry through the app's data interface | Refused: entries can be read, not changed | An entry cannot be quietly corrected that way. |
 
 ## The two-name test
@@ -51,7 +51,7 @@ Each miss fails in its own way.
 
 **Only the person's name.** This is the personal key. It is the dangerous one, because the entry looks complete: a name, a time, an old value and a new one. When someone asks in March why a customer's limit doubled, the trail points at Priya, and Priya may truthfully say she never touched it. Nobody can settle it from that entry.
 
-There is a side trail. The system also logs that Priya's key was used, with the time and the network address. By its documentation, that line is written at most once an hour per key, and it does not say which record was changed. So an investigator could see that a key was active around that time. The change itself stays signed by Priya alone.
+There is a side trail. The system also logs that Priya's key was used, with the time and the network address. By its source code, that line is written at most once an hour per key, and it does not say which record was changed. So an investigator could see that a key was active around that time. The change itself stays signed by Priya alone.
 
 **Only the agent's name.** This is the agent's own account, and it is an honest entry: no person asked for this change, so no person is named. It suits work that runs on a schedule. It is the wrong choice when Priya asked for the change, because the request disappears.
 
@@ -60,12 +60,14 @@ There is a side trail. The system also logs that Priya's key was used, with the 
 So the rule of thumb is short:
 
 - A person asks and the agent acts: **have the person authorize the assistant.**
-- The agent runs on its own: **give it its own account**, with a named owner.
-- A personal key: **keep it for testing**, not for changes you may have to explain.
+- The agent runs on its own, or can approve anything: **give it its own account**, with a named owner.
+- A personal key: **only for that person's own assistant, when it cannot be authorized this way, and never for approvals.** The trail will show the person alone.
+
+We did not test approvals in this run. The reason for that rule is in the table: an entry made with a person's key cannot show that the person decided.
 
 ## The everyday screen shows one name
 
-There is a catch, and we did not expect it. The full entry lives in the audit log, which administrators open. Most people look at the record itself, where a side panel lists recent changes. This is the panel as the administrator sees it.
+There is a catch, and we did not expect it. The full entry lives in the audit log, the screen where administrators read the audit trail. Most people look at the record itself, where a side panel lists recent changes. This is the panel as the administrator sees it.
 
 ![The activity panel on the customer's record. Credit Review Agent changed the credit limit from 60,000 to 75,000. Below it, three updates are all signed Priya Shah: 40,000 to 60,000, 25,000 to 40,000, and 20,000 to 25,000.](./record-activity-same-name.png)
 
@@ -83,11 +85,11 @@ If refused attempts matter to you, and for an agent that can move money they sho
 
 ## Can someone rewrite the trail?
 
-Not through the app: even the administrator's edit was refused. The harder question is someone with direct access to the database. No application can stop that person, but it can make the change show.
+Not through the app's data interface, the one door we tried: even the administrator's edit was refused there. The harder question is someone with direct access to the database. No application can stop that person, but it can make the change show.
 
 ObjectStack seals the trail. Ten minutes after each hour ends, it signs a fingerprint of that hour's entries, and a check command compares the stored entries with the signed fingerprints. We let the hour close and ran the check: every sealed entry was unmodified. Then, on a copy of the database, we erased the assistant's name from its entry, so that Priya stood there alone, and ran the check again. It failed and named that one entry as modified.
 
-The seal has a gap by design: a change made before the hour is sealed would not show. And whoever holds the signing key can sign, so keep that key away from the people who run the database.
+By its design, the seal has a gap: a change made before the hour is sealed would not show. And whoever holds the signing key can sign, so keep that key away from the people who run the database. In our test setup both sat on one machine, which is the development default.
 
 ## What this has to do with ontology governance
 
@@ -99,11 +101,11 @@ A change to the definition itself, such as raising the 100,000 cap, is a differe
 
 ## The case for the tool you already have
 
-You may not need anything new. These are from the vendors' own pages; we tested none of them.
+You may not need anything new. These are from the vendors' own pages as we read them on 21 December 2026; we tested none of these products.
 
 - **Microsoft Dataverse** has a place for the second name. Its [audit table](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/auditing/retrieve-audit-data) has a separate column for the calling user "when impersonation is used", Microsoft's word for one account acting for another, so it depends on the agent being connected that way. Auditing has to be [turned on](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing) for the environment, the table and the column.
-- **Salesforce** has two layers, which is why people search for "field audit trail vs field history tracking". Per [Salesforce's page](https://www.salesforce.com/platform/shield/), the standard platform keeps field history for 18 months, and Field Audit Trail, part of the Shield add-on, keeps it for up to 10 years on up to 200 fields per object.
-- **Palantir Foundry** has an [action log](https://www.palantir.com/docs/foundry/action-types/action-log/) that records each successful action with its user and time, and can store the context of a decision, such as the reason, in fields you choose. That is something our trail did not capture. The same page is clear that it "does not record failures".
+- **Salesforce** has two layers, field history tracking and Field Audit Trail. Per [Salesforce's page](https://www.salesforce.com/platform/shield/), the standard platform keeps field history for 18 months, and Field Audit Trail, sold in the Shield add-on or separately, keeps it for up to 10 years on up to 200 fields per object. The same page says another Shield product, Event Monitoring, tracks agent actions. It does not say how a field-history entry names an agent.
+- **Palantir Foundry** has an [action log](https://www.palantir.com/docs/foundry/action-types/action-log/) that, once switched on for a type of action, records each successful action with its user and time, and can store the context of a decision, such as the reason, in fields you choose. That is something our trail did not capture. The same page says the action log "does not record failures" and that a separate feature, action metrics, tracks them. It names a third feature, edit history, for the full history of every edit to an object.
 
 Whichever you use, run the two-name test on it. The result depends on how the agent is connected as much as on the product: ours passed or failed on that alone.
 
@@ -112,7 +114,7 @@ Whichever you use, run the two-name test on it. The result depends on how the ag
 - **It does not record why.** The entry says who, when and from what to what. The request Priya typed to her assistant is not in it. If you need the reason, add a required field for it on the record.
 - **It does not prove Priya meant it.** "On behalf of Priya" says she authorized the assistant, not that she approved this change. For that you need an approval step; see [who approved this purchase](/en/blog/who-approved-this-purchase-can-you-prove-it/).
 - **It does not make you compliant.** An audit trail is one piece of evidence among several; see [EU AI Act audit readiness](/en/blog/eu-ai-act-runtime-audit/).
-- **We measured one setup.** One record type and one field, edited one record at a time, on a local development server with an SQLite database. We did not test bulk changes, deletions, changes made by automations or custom actions, the assistant built into the product, changes written straight into the database, or the hosted edition.
+- **We measured one setup.** One record type and one field, edited one record at a time, on a local development server with an SQLite database. The three agent routes went through one door, and the person's change through another. We did not test bulk changes, deletions, approvals, changes made by automations or custom actions, the assistant built into the product, changes to a record written straight into the database, or the hosted edition. We did not examine how long entries are kept.
 
 ## Point your agent at it
 
@@ -124,7 +126,7 @@ Before an agent gets write access, ask it to do this: connect through authorizat
 Everything here was measured on 2026-12-21 (UTC), except the seal check at the end, against ObjectStack **19.0.0**. Responses are trimmed to the fields that matter; `…` marks a cut. Passwords, keys and tokens are left out. Every call was sent by a script; no model was in the loop.
 
 ```text
-$ npx create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
+$ npx -y create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
 $ npx os --version
 @objectstack/cli/19.0.0 linux-x64 node-v22.23.5
 ```
@@ -218,6 +220,8 @@ credit_limit 60000 on a colleague's customer
 audit entries before the two refused calls: 6
 audit entries after:                        6
 ```
+
+Those counts cover credit accounts. After both refusals, the newest entry of any type was still the fourth change, at 23:12:47.142.
 
 The one line the server log held for them, at the development server's default level:
 

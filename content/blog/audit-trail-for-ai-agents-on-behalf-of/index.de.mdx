@@ -1,0 +1,274 @@
+---
+title: "Audit-Trail für KI-Agents: Wer hat es geändert, und für wen?"
+description: "Ein Audit-Trail für KI-Agents muss zwei Beteiligte nennen. Wir haben ein Kreditlimit viermal geändert: Nur ein Eintrag nannte die Person und ihren Assistenten."
+author: ObjectStack Team
+date: 2026-12-30
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Audit-Trail
+  - AI-Agents
+  - Ontologie-Governance
+  - Verantwortlichkeit
+---
+
+**Die kurze Antwort.** Ändert ein KI-Agent einen Datensatz für jemanden, muss der Audit-Trail zwei Beteiligte nennen: die Person, für die er gehandelt hat, und den Agent, der gehandelt hat. Ob er das kann, hängt davon ab, wie Sie den Agent anbinden. Wir haben das Kreditlimit eines Kunden viermal erhöht. Jeder Eintrag zeigte Zeit, alten und neuen Wert. Nur einer nannte die Person und ihren Assistenten. Der Agent mit ihrem persönlichen Schlüssel hinterließ einen Eintrag, der genau wie ihre eigene Arbeit aussah. Zwei abgelehnte Änderungen hinterließen gar keinen Eintrag. Klären Sie die Anbindung vor dem ersten Schreibzugriff.
+
+*Gemessen auf ObjectStack 19.0.0 am 21. Dezember 2026 (die Siegelprüfung lief kurz nach Mitternacht UTC), an einer kleinen Kredit-App, die wir für diesen Beitrag gebaut haben. Kein KI-Modell war beteiligt: Ein Skript hat jeden Aufruf gesendet, in der Form, in der ein Agent ihn sendet. Jeder Aufruf und jeder Eintrag steht in [Der Beweis](#der-beweis).*
+
+## Vier Änderungen an einem Kreditlimit
+
+Ein **Audit-Trail** ist eine Liste, die das System selbst führt: wer welchen Datensatz wann geändert hat und welchen Wert jedes geänderte Feld vorher und nachher hatte. Manche Produkte nennen dasselbe Feldhistorie. Hier geht es um Änderungen. Wer einen Datensatz nur angesehen hat, ist eine andere Frage; sie steht in [wer einen Kundendatensatz geöffnet hat](/de/blog/prove-who-opened-a-customer-record-view-auditing/).
+
+Unsere App verwaltet Kreditkonten: einen Kunden und den Betrag, den er uns höchstens schulden darf. Priya, eine Kundenbetreuerin, ist für den Kunden Northwind zuständig, mit einem Limit von 20.000. Für den Datensatztyp gilt eine Regel: kein Limit über 100.000. Dann wurde das Limit viermal erhöht, jedes Mal auf einem anderen Weg:
+
+- **Priya selbst**, in der App angemeldet. Unser Skript machte diese Änderung mit ihrer angemeldeten Sitzung.
+- **Ein Agent mit Priyas persönlichem Schlüssel.** Ein Schlüssel ist ein langes Passwort für Software. Wer ihn hat, handelt als Priya. So ist ein Agent am schnellsten angebunden.
+- **Ein Assistent, den Priya autorisiert hat.** Sie meldet sich an, genehmigt den Assistenten unter seinem Namen, und er bekommt einen eigenen Zugang, um für sie zu handeln. Das ist der Schritt „Anmelden und erlauben“, den Sie aus anderen Apps kennen; er beruht auf dem Standard OAuth.
+- **Ein Agent mit eigenem Konto.** ObjectStack nennt das ein KI-Dienstkonto: eine Identität, die dem Agent gehört, sich nicht in der App anmelden kann und für die eine namentlich genannte Person geradesteht.
+
+„Der Agent“ und „der Assistent“ meinen in diesem Beitrag unser Skript mit dem Zugang des jeweiligen Weges.
+
+| Was wir getan haben | Was der Audit-Trail sagt | Was es für Sie bedeutet |
+|:--|:--|:--|
+| Priya erhöhte das Limit in der App auf 25.000 | Priya, 20.000 → 25.000, mit Zeit | Der Vergleichsfall: die eigene Änderung einer Person. |
+| Ein Agent mit **Priyas persönlichem Schlüssel** erhöhte es auf 40.000 | Priya, 25.000 → 40.000, mit Zeit. **Nichts über einen Agent.** | Von Priyas eigener Arbeit nicht zu unterscheiden. Sie steht allein dafür gerade. |
+| Der **von Priya autorisierte Assistent** erhöhte es auf 60.000 | Priya, 40.000 → 60.000, mit Zeit, dazu **ausgeführt von** dem Assistenten, **im Auftrag von** Priya | Beide Namen in einem Eintrag. Sie können die richtige Frage an die richtige Stelle richten. |
+| Der **Agent mit eigenem Konto** erhöhte es auf 75.000 | Credit Review Agent, 60.000 → 75.000, mit Zeit | Eindeutig keine Person. Der Eintrag nennt den verantwortlichen Menschen nicht; der steht am Konto des Agents. |
+| Der Assistent versuchte 150.000, über der Regel | Abgelehnt: „Kreditlimits über 100.000 legt der Kreditausschuss fest“. **Kein Eintrag.** | Die Regel hielt. Der Versuch steht nicht im Trail. |
+| Der Assistent versuchte, den Kunden einer anderen Person zu ändern | Abgelehnt: „Dieser Datensatz existiert nicht, oder Sie haben keinen Zugriff.“ **Kein Eintrag.** | Abgelehnt, und wieder nicht im Trail. |
+| Der Administrator versuchte, einen Eintrag über die Datenschnittstelle der App zu ändern | Abgelehnt: Einträge lassen sich lesen, nicht ändern | Auf diesem Weg lässt sich ein Eintrag nicht still korrigieren. |
+
+## Der Zwei-Namen-Test
+
+Diese Prüfung können Sie an jedem System machen, in das ein Agent schreibt. Lassen Sie einen Agent für eine benannte Person eine Zahl ändern und öffnen Sie dann den Audit-Trail. **Der Zwei-Namen-Test: Nennt dieser eine Eintrag sowohl die Person als auch den Agent?** In unserem Lauf bestand ihn einer von drei Agent-Wegen.
+
+Die beiden anderen scheitern auf verschiedene Weise.
+
+**Nur der Name der Person.** Das ist der persönliche Schlüssel. Er ist der gefährliche Fall, weil der Eintrag vollständig aussieht: Name, Zeit, alter und neuer Wert. Fragt im März jemand, warum sich das Limit eines Kunden verdoppelt hat, zeigt der Trail auf Priya, und Priya sagt vielleicht wahrheitsgemäß, sie habe es nie angefasst. Aus diesem Eintrag kann das niemand klären.
+
+Es gibt eine Nebenspur. Das System hält auch fest, dass Priyas Schlüssel benutzt wurde, mit Zeit und Netzwerkadresse. Laut Quellcode entsteht diese Zeile höchstens einmal pro Stunde und Schlüssel, und sie sagt nicht, welcher Datensatz geändert wurde. Wer nachforscht, sieht also, dass um diese Zeit ein Schlüssel aktiv war. Die Änderung selbst trägt weiterhin nur Priyas Namen.
+
+**Nur der Name des Agents.** Das ist das eigene Konto des Agents, und der Eintrag ist ehrlich: Keine Person hat um die Änderung gebeten, also wird keine genannt. Das passt zu Arbeit nach Zeitplan. Hat Priya um die Änderung gebeten, ist es der falsche Weg, denn die Bitte verschwindet.
+
+**Beide Namen.** Das ist der Assistent, den sie autorisiert hat. Der Eintrag liest sich so, wie es geschah: Priyas Assistent hat das getan, für Priya.
+
+Die Faustregel ist also kurz:
+
+- Eine Person bittet, der Agent handelt: **Lassen Sie die Person den Assistenten autorisieren.**
+- Der Agent läuft eigenständig oder kann irgendetwas genehmigen: **Geben Sie ihm ein eigenes Konto** mit einer benannten verantwortlichen Person.
+- Ein persönlicher Schlüssel: **nur für den eigenen Assistenten dieser Person, wenn er sich nicht so autorisieren lässt, und nie für Genehmigungen.** Der Trail zeigt dann allein die Person.
+
+Genehmigungen haben wir in diesem Lauf nicht getestet. Der Grund für die Regel steht in der Tabelle: Ein Eintrag, der mit dem Schlüssel einer Person entstand, kann nicht zeigen, dass die Person entschieden hat.
+
+## Der Alltagsbildschirm zeigt nur einen Namen
+
+Es gibt einen Haken, und wir hatten ihn nicht erwartet. Der volle Eintrag steht im Audit-Log, dem Bildschirm, auf dem Administratoren den Audit-Trail lesen. Die meisten schauen auf den Datensatz selbst, wo eine Seitenleiste die letzten Änderungen auflistet. So sieht der Administrator diese Leiste.
+
+![Die Aktivitätsleiste am Kundendatensatz. Credit Review Agent hat das Kreditlimit von 60.000 auf 75.000 geändert. Darunter stehen drei Aktualisierungen, alle unter Priya Shah: 40.000 auf 60.000, 25.000 auf 40.000 und 20.000 auf 25.000.](./record-activity-same-name.png)
+
+Die drei Aktualisierungen unter „Priya Shah“ sind ihre eigene Änderung, der Agent mit ihrem Schlüssel und der von ihr autorisierte Assistent. Die Leiste erwähnt den Assistenten nicht. Er steht nur im Eintrag des Audit-Logs, und dort mit einer Kennung statt mit Namen; den Namen schlägt ein Administrator in der Liste der registrierten Apps nach. Diesen Namen hat sich der Assistent bei der Registrierung selbst gegeben. Behandeln Sie ihn als Etikett, nicht als Beweis, wer ihn gebaut hat.
+
+Daraus folgen zwei Dinge. Sagen Sie Prüfenden, dass sie das Audit-Log nutzen sollen, wenn die Frage „Person oder Agent?“ lautet. Und legen Sie fest, wer es öffnen darf: Priya selbst wurde abgelehnt, weil ihr das in unserer App niemand erlaubt hatte.
+
+## Abgelehnte Änderungen stehen nicht im Trail
+
+Ein Audit-Trail hält fest, was mit Ihren Daten geschehen ist. Eine abgelehnte Änderung ist nicht geschehen, also hinterlässt sie keinen Eintrag. Die Dokumentation von ObjectStack sagt das offen: Einträge entstehen nur bei erfolgreichen Vorgängen, und ein fehlgeschlagener Schreibvorgang ist hier nicht von einem zu unterscheiden, den es nie gab.
+
+Das ist vertretbar, und bei Agents hat es Folgen. Ein Agent, der eine verbotene Änderung vierzigmal versucht, sieht in diesem Trail aus wie einer, der nichts falsch gemacht hat. In unserem Lauf hinterließ der Versuch über dem Limit eine Zeile im technischen Protokoll des Servers, mit der Meldung der Regel, aber ohne den Urheber. Der Versuch am Kunden einer anderen Person hinterließ auch dort nichts.
+
+Wenn abgelehnte Versuche für Sie zählen, und bei einem Agent, der Geld bewegen kann, sollten sie das, dann halten Sie sie gesondert fest: im eigenen Protokoll des Agents oder mit einer Überwachung vor dem System.
+
+## Kann jemand den Trail umschreiben?
+
+Nicht über die Datenschnittstelle der App, den einzigen Zugang, den wir versucht haben: Dort wurde selbst die Änderung des Administrators abgelehnt. Schwieriger ist der Fall einer Person mit direktem Zugriff auf die Datenbank. Keine Anwendung kann sie aufhalten, aber sie kann die Änderung sichtbar machen.
+
+ObjectStack versiegelt den Trail. Zehn Minuten nach Ende jeder Stunde signiert es einen Fingerabdruck der Einträge dieser Stunde, und ein Prüfbefehl vergleicht die gespeicherten Einträge mit den signierten Fingerabdrücken. Wir ließen die Stunde enden und prüften: Jeder versiegelte Eintrag war unverändert. Dann löschten wir auf einer Kopie der Datenbank den Namen des Assistenten aus seinem Eintrag, sodass Priya allein dastand, und prüften erneut. Die Prüfung schlug fehl und nannte genau diesen Eintrag als verändert.
+
+Das Siegel hat von seiner Bauart her eine Lücke: Eine Änderung, bevor die Stunde versiegelt ist, würde nicht auffallen. Und wer den Signaturschlüssel hat, kann signieren. Halten Sie ihn also von den Menschen fern, die die Datenbank betreiben. In unserem Testaufbau lagen beide auf einer Maschine; das ist die Voreinstellung für die Entwicklung.
+
+## Was das mit Ontologie-Governance zu tun hat
+
+Eine **Ontologie** ist in Unternehmenssoftware die gemeinsame Definition Ihrer Datensätze, ihrer Felder und dessen, was man damit tun darf. **Ontologie-Governance** meint meist die Entscheidung, wer diese Definition ändern darf. Es gibt eine zweite Hälfte: Wenn ein Agent über die Ontologie handelt, lässt sich jede Handlung auf jemanden zurückführen?
+
+Der Trail gehört aus einem Grund auf diese Ebene: Agent und Person ändern denselben Datensatz nach denselben Regeln, also deckt eine Liste beide ab. Wir haben nichts zur Aufzeichnung angemeldet. Laut Dokumentation protokolliert ObjectStack Änderungen an jedem Datensatztyp außer an einer festen Liste eigener interner Typen. Ein Datensatztyp, der nächsten Monat dazukommt, ist also abgedeckt, ohne dass jemand daran denken muss.
+
+Eine Änderung an der Definition selbst, etwa eine höhere Obergrenze als 100.000, ist ein anderes Ereignis mit eigener Prüfung. Darum geht es in [einen von KI bearbeiteten Ablauf prüfen](/en/blog/automation-governed-flow-changes/) und [wer ein von KI gebautes System abnimmt](/de/blog/who-signs-off-on-an-ai-built-system/).
+
+## Was für das Werkzeug spricht, das Sie schon haben
+
+Vielleicht brauchen Sie nichts Neues. Die folgenden Angaben stammen von den Seiten der Anbieter, wie wir sie am 21. Dezember 2026 gelesen haben; getestet haben wir keines dieser Produkte.
+
+- **Microsoft Dataverse** hat einen Platz für den zweiten Namen. Die [Audit-Tabelle](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/auditing/retrieve-audit-data) hat eine eigene Spalte für den aufrufenden Benutzer, wenn Impersonation im Spiel ist. So nennt Microsoft es, wenn ein Konto für ein anderes handelt; es kommt also darauf an, dass der Agent so angebunden ist. Die Überwachung muss für Umgebung, Tabelle und Spalte [eingeschaltet](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing) werden.
+- **Salesforce** hat zwei Ebenen, Field History Tracking und Field Audit Trail. Laut der [Seite von Salesforce](https://www.salesforce.com/platform/shield/) behält die Standardplattform die Feldhistorie 18 Monate; Field Audit Trail, im Zusatzpaket Shield oder einzeln erhältlich, behält sie bis zu 10 Jahre für bis zu 200 Felder je Objekt. Dieselbe Seite sagt, ein anderes Shield-Produkt, Event Monitoring, verfolge Aktionen von Agents. Sie sagt nicht, wie ein Eintrag der Feldhistorie einen Agent nennt.
+- **Palantir Foundry** hat ein [Aktionsprotokoll](https://www.palantir.com/docs/foundry/action-types/action-log/) (Action log). Ist es für eine Art von Aktion eingeschaltet, hält es jede erfolgreiche Aktion mit Benutzer und Zeit fest und kann den Zusammenhang einer Entscheidung, etwa den Grund, in Feldern Ihrer Wahl speichern. Das hat unser Trail nicht erfasst. Dieselbe Seite sagt, dass das Aktionsprotokoll keine Fehlschläge aufzeichnet und dass eine eigene Funktion, Action metrics, sie verfolgt. Als dritte Funktion nennt sie Edit history, für die volle Historie aller Bearbeitungen eines Objekts.
+
+Was Sie auch einsetzen, machen Sie den Zwei-Namen-Test damit. Das Ergebnis hängt ebenso von der Anbindung des Agents ab wie vom Produkt: Bei uns entschied allein sie über Bestehen oder Scheitern.
+
+## Was das nicht löst
+
+- **Es hält nicht fest, warum.** Der Eintrag sagt, wer, wann und von was auf was. Was Priya ihrem Assistenten geschrieben hat, steht nicht darin. Brauchen Sie den Grund, ergänzen Sie dafür ein Pflichtfeld am Datensatz.
+- **Es beweist nicht, dass Priya es so wollte.** „Im Auftrag von Priya“ heißt, dass sie den Assistenten autorisiert hat, nicht, dass sie diese Änderung genehmigt hat. Dafür braucht es einen Genehmigungsschritt; siehe [wer diesen Kauf genehmigt hat](/de/blog/who-approved-this-purchase-can-you-prove-it/).
+- **Es macht Sie nicht konform.** Ein Audit-Trail ist ein Nachweis unter mehreren; siehe [Vorbereitung auf ein Audit nach dem EU AI Act](/de/blog/eu-ai-act-runtime-audit/).
+- **Wir haben einen Aufbau gemessen.** Ein Datensatztyp und ein Feld, jeweils ein Datensatz auf einmal, auf einem lokalen Entwicklungsserver mit SQLite-Datenbank. Die drei Agent-Wege liefen über einen Zugang, die Änderung der Person über einen anderen. Nicht getestet haben wir Massenänderungen, Löschungen, Genehmigungen, Änderungen durch Automatisierungen oder eigene Aktionen, den eingebauten Assistenten des Produkts, direkt in die Datenbank geschriebene Änderungen an einem Datensatz und die gehostete Edition. Wie lange Einträge aufbewahrt werden, haben wir nicht untersucht.
+
+## Richten Sie Ihren Agent darauf aus
+
+Bevor ein Agent Schreibzugriff bekommt, bitten Sie ihn um Folgendes: sich per Autorisierung statt mit einem persönlichen Schlüssel anzubinden, für eine benannte Person ein harmloses Feld zu ändern und Ihnen den Audit-Eintrag zu zeigen. Steht nur ein Name darin, bringen Sie zuerst die Anbindung in Ordnung. [Richten Sie Ihren Agent auf ObjectStack aus](/en/blog/how-to-point-your-agent-at-objectstack/) beschreibt die Einrichtung; im Glossar stehen [Audit-Trail](/en/glossary/audit-trail/) und [Ontologie](/de/glossary/ontology/).
+
+{/* the-proof */}
+## Der Beweis
+
+Alles hier wurde am 21.12.2026 (UTC) auf ObjectStack **19.0.0** gemessen, außer der Siegelprüfung am Ende. Die Antworten sind auf die relevanten Felder gekürzt; `…` markiert eine Kürzung. Passwörter, Schlüssel und Token sind weggelassen. Jeden Aufruf hat ein Skript gesendet; kein Modell war beteiligt.
+
+```text
+$ npx -y create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### Die App
+
+Ein Datensatztyp, zur Starter-App hinzugefügt (Symbol, Beschreibung und Notizfeld fehlen hier):
+
+```typescript
+export const CreditAccount = ObjectSchema.create({
+  name: 'credit_desk_account',
+  sharingModel: 'private',              // a person sees only the accounts they own
+  label: 'Credit Account',
+  enable: { trackHistory: true },       // the "Changes" filter on the record page
+  fields: {
+    name: Field.text({ label: 'Customer', required: true, searchable: true, maxLength: 200 }),
+    credit_limit: Field.currency({ label: 'Credit limit', required: true, min: 0, … }),
+    …
+  },
+  validations: [{
+    name: 'credit_limit_cap',
+    type: 'script',
+    condition: P`record.credit_limit > 100000`,
+    message: 'Credit limits above 100,000 are set by the credit committee',
+    severity: 'error',
+    events: ['insert', 'update'],
+  }],
+});
+```
+
+Eine Audit-Einstellung kommt darin nicht vor. `trackHistory` beeinflusst nur, was die Datensatzseite zeigt; [jeder Schreibvorgang wird so oder so aufgezeichnet](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L94). Der Berechtigungssatz für Mitglieder erlaubt es, Kreditkonten zu lesen, anzulegen und zu bearbeiten. Ein zweiter, für den Prüf-Agent, erlaubt ihm, alle zu lesen und zu bearbeiten.
+
+### Drei Wege der Anbindung
+
+[Hier dokumentiert](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L59-L94) und so eingerichtet:
+
+```text
+personal key      POST /api/v1/keys                               as Priya
+authorization     POST /api/v1/auth/oauth2/register               client_name "Test Assistant"
+                  GET  /api/v1/auth/oauth2/authorize              scope data:read data:write offline_access
+                  POST /api/v1/auth/oauth2/consent                as Priya, {"accept":true,…}
+                  POST /api/v1/auth/oauth2/token
+service account   POST /api/v1/auth/service-account/register      as the administrator, owner Priya
+                  POST /api/v1/auth/service-account/create-key
+```
+
+### Die Aufrufe
+
+Priyas eigene Änderung lief mit ihrer angemeldeten Sitzung über die Datenschnittstelle der App, die auch die Bildschirme der App nutzen. Die anderen drei gingen an den MCP-Endpunkt der App (MCP, das Model Context Protocol, ist der Standard, nach dem ein Agent die Werkzeuge eines Systems aufruft). Es ist derselbe Aufruf mit anderem Zugang und anderer Zahl:
+
+```text
+PATCH /api/v1/data/credit_desk_account/qG10wk…   {"credit_limit":25000}
+POST  /api/v1/mcp   {… "name":"update_record","arguments":{"objectName":"credit_desk_account",
+                       "recordId":"qG10wk…","data":{"credit_limit":40000}}}
+```
+
+### Der Audit-Trail
+
+Vom Administrator aus `/api/v1/data/sys_audit_log` gelesen, auf diesen Datensatztyp gefiltert. Sechs Einträge: zwei für das Anlegen der Konten, hier nicht gezeigt, und diese vier.
+
+```text
+time          action  user_id   old_value               new_value               metadata
+23:12:42.426  update  1drOmK…   {"credit_limit":20000}  {"credit_limit":25000}  null
+23:12:43.987  update  1drOmK…   {"credit_limit":25000}  {"credit_limit":40000}  null
+23:12:45.580  update  1drOmK…   {"credit_limit":40000}  {"credit_limit":60000}  {"performed_by":"WoIdBM…","on_behalf_of":"1drOmK…"}
+23:12:47.142  update  hpmobM…   {"credit_limit":60000}  {"credit_limit":75000}  null
+```
+
+`1drOmK…` ist Priya, `hpmobM…` ist Credit Review Agent, und `WoIdBM…` ist die Client-Kennung, die die Liste der registrierten Apps als „Test Assistant“ zeigt. Die ersten beiden Zeilen unterscheiden sich in ihrer eigenen Kennung, der Zeit und den Werten, sonst in nichts.
+
+Die gesonderten Einträge zu den Zugangsdaten, einer je Zugang bei der ersten Nutzung:
+
+```text
+time          action          user_id   object_name        ip_address  metadata
+23:12:43.946  credential_use  1drOmK…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+23:12:45.529  credential_use  1drOmK…   sys_oauth_consent  127.0.0.1   {"credential_kind":"oauth_access_token",…,"client_id":"WoIdBM…"}
+23:12:47.104  credential_use  hpmobM…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+```
+
+Die Grenze von einmal pro Stunde stammt aus dem [Quellcode](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/src/credential-use-audit.ts#L19-L51); wir haben keine Stunde gewartet, um sie zu testen.
+
+### Die Ablehnungen
+
+```text
+credit_limit 150000 on Priya's customer
+{"error":{"code":"VALIDATION_FAILED","message":"Credit limits above 100,000 are set by the credit committee"}}
+
+credit_limit 60000 on a colleague's customer
+{"error":{"code":"RECORD_NOT_FOUND",…,"userMessage":"This record does not exist, or you do not have access to it."}}
+
+audit entries before the two refused calls: 6
+audit entries after:                        6
+```
+
+Diese Zahlen gelten für Kreditkonten. Nach beiden Ablehnungen war der neueste Eintrag über alle Typen hinweg weiterhin die vierte Änderung, um 23:12:47.142.
+
+Die eine Zeile, die das Serverprotokoll dazu enthielt, auf der Standardstufe des Entwicklungsservers:
+
+```text
+WARN Update operation failed {"object":"credit_desk_account","operation":"update","fields":[{"field":"_record","code":"rule_violation"}],"reason":"Credit limits above 100,000 are set by the credit committee"}
+```
+
+Die dokumentierte Einschränkung steht in der [README des Audit-Plugins](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L340-L344). Den Trail als Priya lesen und einen Eintrag als Administrator ändern:
+
+```text
+GET   /api/v1/data/sys_audit_log?…           as Priya
+{"error":"You do not have permission to perform this action. …","code":"PERMISSION_DENIED",…}
+
+PATCH /api/v1/data/sys_audit_log/…           as the administrator
+{"error":"API operation 'update' is not allowed on object 'sys_audit_log'",…,"allowed":["get","list","aggregate","search","export"]}
+```
+
+### Das Siegel
+
+Einträge werden [zehn Minuten nach Ende jeder Stunde](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L229-L238) versiegelt. Die Prüfung lief am Folgetag um 00:11 UTC, nach einem Neustart des Servers auf derselben Datenbank. Die 64 Einträge sind alles, was in dieser Stunde protokolliert wurde, Anmeldungen und Einrichtung eingeschlossen. `os audit verify` auf der eigenen Datenbank der App:
+
+```text
+$ npx os audit verify
+  …
+  sys_audit_log deployment: 1 checkpoint(s), 32 unmodified
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 32 unmodified
+
+  ✓ The sealed ledger verifies: 64 unmodified, 0 late, 0 redacted, 0 expired, every link and signature under a trusted key.
+  …
+exit 0
+```
+
+Dann auf einer Kopie, nach einer SQL-Anweisung auf den Eintrag des Assistenten:
+
+```text
+UPDATE sys_audit_log SET metadata = NULL WHERE id = 'F7mjUF…'
+
+$ npx os audit verify --database-url file:…/copy.db
+  …
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 31 unmodified, 1 modified
+
+  Rows that are not unmodified:
+    modified  sys_audit_log org:org_mxxw3x… F7mjUF… (checkpoint 0)
+
+  ✗ The sealed ledger does NOT verify: 1 modified, 0 missing, 0 late and unsealed, 0 chain fault(s).
+  …
+exit 1
+```
+
+`modified` ist das Wort der Siegelprüfung für einen Eintrag, der von dem Signierten abweicht. Nicht getestet haben wir, einen Eintrag vor dem Versiegeln zu ändern, einen zu löschen oder die Siegel selbst zu manipulieren.

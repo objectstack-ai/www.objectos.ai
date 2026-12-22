@@ -1,0 +1,275 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: AI 智慧體的審計日誌：誰改的，替誰改的？
+description: AI 智慧體的審計日誌必須寫出兩方的名字。我們對同一個信用額度改了四次，只有一條記錄同時寫出了本人和她的助手。
+author: ObjectStack Team
+date: 2026-12-30
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 審計日誌
+  - AI 智慧體
+  - 本體治理
+  - 責任歸屬
+---
+
+**簡短的回答**。AI 智慧體替人改了一條記錄，審計日誌必須寫出兩方的名字：它替誰做，以及是哪個智慧體做的。能不能寫出來，取決於你怎麼接入智慧體。我們把一位客戶的信用額度上調了四次。每條記錄都有時間、舊值和新值，只有一條同時寫出了本人和她的助手。借用她個人金鑰的那個智慧體，留下的記錄和她自己動手一模一樣。兩次被拒絕的修改，一條記錄都沒有留下。請在智慧體第一次寫資料之前，就把接入方式定下來。
+
+*2026 年 12 月 21 日在 ObjectStack 19.0.0 上實測（封存檢查在 UTC 午夜剛過時執行），用的是為本文搭建的一個小型信用應用。沒有 AI 模型參與：每一次呼叫都由腳本按智慧體傳送的格式發出。所有呼叫和記錄見[證據](#證據)。*
+
+## 同一個信用額度，改了四次
+
+**審計日誌**，也叫審計軌跡，是系統自己儲存的一份清單：誰改了哪條記錄、什麼時候改的、每個被改欄位的前後值各是多少。有些產品把它叫做欄位歷史。本文問的是修改。誰只是看過一條記錄，是另一個問題，見[誰打開了客戶記錄](/zh-Hant/blog/prove-who-opened-a-customer-record-view-auditing/)。
+
+我們的應用管理信用賬戶：一位客戶，以及這位客戶最多可以欠我們多少錢。Priya 是客戶經理，名下有一位叫 Northwind 的客戶，額度 20,000。這種記錄型別上有一條規則：額度不得超過 100,000。隨後額度被上調四次，每次走一條不同的路徑：
+
+- **Priya 本人**，登入應用操作。這次修改由腳本用她已登入的會話發出。
+- **使用 Priya 個人金鑰的智慧體**。金鑰是給軟體用的長密碼，誰拿著它，誰就以 Priya 的身份行事。這是接入智慧體最快的辦法。
+- **Priya 授權的助手**。她登入，按名稱批准這個助手，助手拿到自己的通行憑證來替她做事。這就是你在其他應用裡見過的「登入並允許」那一步，基於一個叫 OAuth 的標準。
+- **有自己賬號的智慧體**。ObjectStack 稱之為 AI 服務賬號：這個身份屬於智慧體，不能登入應用，並且有一位指名的人對它負責。
+
+本文中的「智慧體」和「助手」，都是指我們的腳本使用對應路徑的憑證。
+
+| 我們做了什麼 | 審計日誌怎麼寫 | 對你意味著什麼 |
+|:--|:--|:--|
+| Priya 在應用裡把額度調到 25,000 | Priya，20,000 → 25,000，帶時間 | 對照基準：一個人自己做的修改。 |
+| 智慧體用 **Priya 的個人金鑰**調到 40,000 | Priya，25,000 → 40,000，帶時間。**完全沒有提到智慧體**。 | 和 Priya 自己改的分不出來。責任全在她一人身上。 |
+| **Priya 授權的助手**調到 60,000 | Priya，40,000 → 60,000，帶時間，另外寫明由助手**執行**、**代表** Priya | 一條記錄，兩個名字。該問誰什麼問題，一目瞭然。 |
+| **有自己賬號的智慧體**調到 75,000 | Credit Review Agent，60,000 → 75,000，帶時間 | 顯然不是人。記錄裡沒有寫誰對它負責，那寫在智慧體的賬號上。 |
+| 助手嘗試 150,000，超出規則 | 被拒絕：「超過 100,000 的信用額度由信用委員會設定」。**沒有記錄**。 | 規則守住了，但這次嘗試不在日誌裡。 |
+| 助手嘗試改同事的客戶 | 被拒絕：「該記錄不存在，或你無權訪問」。**沒有記錄**。 | 被拒絕，同樣不在日誌裡。 |
+| 管理員嘗試通過應用的資料介面改一條日誌 | 被拒絕：日誌只能讀，不能改 | 走這條路，沒法悄悄「更正」一條日誌。 |
+
+## 審計日誌需要包含哪些內容：雙名測試
+
+任何智慧體會寫入的系統，你都可以這樣檢查：讓智慧體替一個指名的人改一個數字，然後開啟審計日誌。**雙名測試：這一條記錄，有沒有同時寫出這個人和這個智慧體？** 在我們的實測裡，三條智慧體路徑只有一條通過。
+
+沒通過的兩條，問題各不相同。
+
+**只有人的名字**。這是個人金鑰。它最危險，因為這條記錄看起來很完整：有名字、有時間、有舊值和新值。到了三月，有人問某位客戶的額度為什麼翻倍，日誌指向 Priya，而 Priya 可能會如實說自己從沒碰過。單憑這條記錄，誰也說不清。
+
+還有一條旁證。系統會另外記下 Priya 的金鑰被使用過，帶時間和網路地址。按原始碼，每把金鑰每小時最多寫一條，而且不寫改了哪條記錄。所以調查的人能看出那段時間有一把金鑰在用，但那次修改本身，仍然只有 Priya 一個人的署名。
+
+**只有智慧體的名字**。這是智慧體自己的賬號，記錄是誠實的：沒有人要求這次修改，所以沒有寫人。它適合按計劃自動執行的工作。如果修改是 Priya 要求的，就不該這樣接，因為她的請求會從記錄裡消失。
+
+**兩個名字都有**。這是她授權的助手。記錄和事情的經過一致：Priya 的助手，替 Priya 做了這件事。
+
+所以經驗法則很短：
+
+- 人提出要求，智慧體去做：**讓這個人授權助手**。
+- 智慧體自己執行，或者能審批任何東西：**給它自己的賬號**，並指定負責人。
+- 個人金鑰：**只給這個人自己的助手用，而且只在無法這樣授權的時候用，絕不用於審批**。日誌裡只會顯示這個人。
+
+這次實測沒有測審批。這條規則的理由就在表裡：用某個人的金鑰寫下的記錄，證明不了是這個人做的決定。
+
+## 欄位修改記錄怎麼查：日常介面只顯示一個名字
+
+這裡有個我們沒料到的問題。完整的記錄在審計日誌頁面裡，那是管理員檢視審計軌跡的地方。大多數人看的是記錄本身，旁邊有一個面板列出最近的修改。下面是管理員看到的面板。
+
+![客戶記錄上的活動面板。Credit Review Agent 把信用額度從 60,000 改為 75,000。下面三次更新的署名都是 Priya Shah：40,000 改為 60,000、25,000 改為 40,000、20,000 改為 25,000。](./record-activity-same-name.png)
+
+署名「Priya Shah」的三次更新，分別是她自己的修改、使用她金鑰的智慧體，以及她授權的助手。面板上沒有提到助手。助手只出現在審計日誌的那條記錄裡，而且顯示的是識別符號，不是名稱；管理員要到已註冊應用的列表裡去查名稱。那個名稱是助手註冊時自己填的，所以只能當標籤看，不能證明它是誰做的。
+
+實際操作上有兩點。告訴審查的人：問題是「人還是智慧體」時，去看審計日誌。再決定誰能開啟它：Priya 本人就被拒絕了，因為在我們的應用裡沒有人給過她這個權限。
+
+## 被拒絕的修改不在日誌裡
+
+審計日誌記錄的是資料上發生了什麼。被拒絕的修改沒有發生，所以不留記錄。ObjectStack 的文件寫得很明確：只有成功的操作才寫日誌，失敗的寫入和從未發生過的寫入，在日誌裡分不出來。
+
+這個做法說得通，但對智慧體來說有影響。一個智慧體把被禁止的修改試了四十次，在這份日誌裡看起來就像什麼錯都沒犯。在我們的實測裡，超出額度的那次嘗試在伺服器的技術日誌裡留了一行，寫了規則的提示語，沒寫是誰試的。改同事客戶的那次，連這一行也沒有。
+
+如果你在意被拒絕的嘗試（對能動錢的智慧體，你應該在意），就要另外記錄：記在智慧體自己的日誌裡，或者在系統前面放一個監控。
+
+## 有人能改寫日誌嗎？
+
+我們只試了應用的資料介面這一個入口，走不通：連管理員的修改也被拒絕。更難的問題是能直接訪問資料庫的人。沒有哪個應用能攔住這樣的人，但可以讓改動露出來。
+
+ObjectStack 會封存日誌。每個整點小時結束十分鐘後，它給這一小時的記錄籤一個指紋；另有一條檢查命令，把存著的記錄和簽過名的指紋對比。我們等那個小時結束後執行檢查：封存的記錄全部未被改動。然後在資料庫的一份副本上，我們從助手那條記錄裡抹掉了它的名字，只留下 Priya，再檢查一次。檢查沒有通過，並指出被改的就是這一條。
+
+按設計，封存有一個空檔：在封存之前做的改動不會顯示出來。另外，誰拿著簽名金鑰，誰就能簽名，所以別讓管理資料庫的人接觸到它。在我們的測試環境裡，兩者在同一臺機器上，這是開發環境的預設做法。
+
+## 這和本體治理有什麼關係
+
+在業務軟體裡，**本體**是對你的記錄、欄位以及能對它們做什麼的共享定義。**本體治理**通常指決定誰可以改這份定義。它還有另一半：當智慧體通過本體做事時，每個動作能不能追溯到某個人？
+
+日誌放在這一層，理由只有一個：智慧體和人按同樣的規則改同樣的記錄，一份清單就能覆蓋兩者。我們沒有宣告任何需要記錄的內容。按文件，ObjectStack 會記錄所有記錄型別的修改，只排除一份固定的內部型別清單，所以下個月新增的記錄型別會自動覆蓋，不需要有人記得去開啟。
+
+改定義本身，比如把 100,000 的上限調高，是另一種事件，有自己的審查流程。見[審查 AI 改過的流程](/zh-Hant/blog/automation-governed-flow-changes/)和[AI 搭建的系統由誰簽字](/zh-Hant/blog/who-signs-off-on-an-ai-built-system/)。
+
+## 繼續用你現有工具的理由
+
+你可能什麼新東西都不需要。以下內容來自各廠商自己的頁面，是我們在 2026 年 12 月 21 日讀到的；這些產品我們都沒有測。
+
+- **Microsoft Dataverse** 給第二個名字留了位置。它的[審計表](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/auditing/retrieve-audit-data)有單獨一列，在使用「模擬」時記錄發起呼叫的使用者。「模擬」是 Microsoft 的說法，指一個賬號代替另一個賬號行事，所以要看智慧體是不是這樣接入的。審計需要在環境、表和列上分別[開啟](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing)。
+- **Salesforce** 有兩層：欄位歷史跟蹤（field history tracking）和 Field Audit Trail。按 [Salesforce 的頁面](https://www.salesforce.com/platform/shield/)，標準平台保留欄位歷史 18 個月；Field Audit Trail 隨 Shield 附加包出售，也可以單獨購買，最多保留 10 年，每個物件最多 200 個欄位。同一頁面說，Shield 的另一個產品 Event Monitoring 會跟蹤智慧體的動作。它沒有說欄位歷史的記錄怎麼寫出智慧體。
+- **Palantir Foundry** 有[操作日誌](https://www.palantir.com/docs/foundry/action-types/action-log/)（action log）：為某類操作開啟之後，它記錄每次成功的操作，帶使用者和時間，還能把決策的背景（比如理由）存進你選定的欄位。這是我們的日誌沒有記下的。同一頁面說，操作日誌不記錄失敗，失敗由另一個功能「操作指標」跟蹤。它還提到第三個功能「編輯歷史」，用於檢視一個物件的全部編輯歷史。
+
+不管用哪個，都拿雙名測試試一遍。結果既取決於產品，也取決於智慧體怎麼接入：我們的通過與否，就只差在這一點上。
+
+## 它解決不了的事
+
+- **它不記錄為什麼**。記錄寫了誰、什麼時候、從多少改成多少。Priya 對助手說了什麼，不在裡面。如果你需要理由，就在記錄上加一個必填欄位。
+- **它不能證明 Priya 真有此意**。「代表 Priya」說明她授權了這個助手，不說明她批准了這次修改。那需要審批步驟，見[誰批准了這筆採購](/zh-Hant/blog/who-approved-this-purchase-can-you-prove-it/)。
+- **它不能讓你自動合規**。審計日誌只是多種證據中的一種，見[歐盟 AI 法案的審計準備](/zh-Hant/blog/eu-ai-act-runtime-audit/)。
+- **我們只測了一種環境**。一種記錄型別、一個欄位，每次改一條記錄，在本地開發伺服器上，用 SQLite 資料庫。三條智慧體路徑走的是同一個入口，人的修改走的是另一個。我們沒有測批次修改、刪除、審批、由自動化或自定義操作做的修改、產品內建的助手、直接寫進資料庫的記錄修改，以及託管版本。我們也沒有考察日誌保留多久。
+
+## 把你的智慧體指向它
+
+在給智慧體寫權限之前，讓它做一件事：通過授權接入，而不是用個人金鑰；替一個指名的人改一個無關緊要的欄位；然後把那條審計記錄拿給你看。如果上面只有一個名字，先把接入方式改好。[把你的智慧體指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) 講了怎麼設定，術語表裡有[審計軌跡](/zh-Hant/glossary/audit-trail/)和[本體](/zh-Hant/glossary/ontology/)。
+
+{/* the-proof */}
+## 證據
+
+除了最後的封存檢查，這裡的一切都是 2026-12-21（UTC）在 ObjectStack **19.0.0** 上測得的。響應只保留了相關欄位，`…` 表示有刪節。密碼、金鑰和令牌都已略去。每次呼叫都由腳本發出，沒有模型參與。
+
+```text
+$ npx -y create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 應用
+
+在 Starter 應用上加了一種記錄型別（圖示、描述和備註欄位在這裡省略）：
+
+```typescript
+export const CreditAccount = ObjectSchema.create({
+  name: 'credit_desk_account',
+  sharingModel: 'private',              // a person sees only the accounts they own
+  label: 'Credit Account',
+  enable: { trackHistory: true },       // the "Changes" filter on the record page
+  fields: {
+    name: Field.text({ label: 'Customer', required: true, searchable: true, maxLength: 200 }),
+    credit_limit: Field.currency({ label: 'Credit limit', required: true, min: 0, … }),
+    …
+  },
+  validations: [{
+    name: 'credit_limit_cap',
+    type: 'script',
+    condition: P`record.credit_limit > 100000`,
+    message: 'Credit limits above 100,000 are set by the credit committee',
+    severity: 'error',
+    events: ['insert', 'update'],
+  }],
+});
+```
+
+裡面沒有任何審計設定。`trackHistory` 隻影響記錄頁面顯示什麼，[每次寫入無論如何都會被記錄](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L94)。應用的成員權限集允許人們讀取、建立和編輯信用賬戶。另一個權限集給稽核智慧體用，允許它讀取和編輯全部信用賬戶。
+
+### 三種接入方式
+
+[文件在這裡](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L59-L94)，我們的設定如下：
+
+```text
+personal key      POST /api/v1/keys                               as Priya
+authorization     POST /api/v1/auth/oauth2/register               client_name "Test Assistant"
+                  GET  /api/v1/auth/oauth2/authorize              scope data:read data:write offline_access
+                  POST /api/v1/auth/oauth2/consent                as Priya, {"accept":true,…}
+                  POST /api/v1/auth/oauth2/token
+service account   POST /api/v1/auth/service-account/register      as the administrator, owner Priya
+                  POST /api/v1/auth/service-account/create-key
+```
+
+### 呼叫
+
+Priya 自己的修改用她已登入的會話，走應用的資料介面，也就是應用介面所用的介面。另外三次走應用的 MCP 端點（MCP，即 Model Context Protocol，是智慧體呼叫系統工具的標準方式），是同一個呼叫，換了憑證和數字：
+
+```text
+PATCH /api/v1/data/credit_desk_account/qG10wk…   {"credit_limit":25000}
+POST  /api/v1/mcp   {… "name":"update_record","arguments":{"objectName":"credit_desk_account",
+                       "recordId":"qG10wk…","data":{"credit_limit":40000}}}
+```
+
+### 審計日誌
+
+由管理員從 `/api/v1/data/sys_audit_log` 讀取，按這種記錄型別篩選。共六條：兩條是建立賬戶，未列出；其餘是這四條。
+
+```text
+time          action  user_id   old_value               new_value               metadata
+23:12:42.426  update  1drOmK…   {"credit_limit":20000}  {"credit_limit":25000}  null
+23:12:43.987  update  1drOmK…   {"credit_limit":25000}  {"credit_limit":40000}  null
+23:12:45.580  update  1drOmK…   {"credit_limit":40000}  {"credit_limit":60000}  {"performed_by":"WoIdBM…","on_behalf_of":"1drOmK…"}
+23:12:47.142  update  hpmobM…   {"credit_limit":60000}  {"credit_limit":75000}  null
+```
+
+`1drOmK…` 是 Priya，`hpmobM…` 是 Credit Review Agent，`WoIdBM…` 是客戶端識別符號，在已註冊應用的列表裡顯示為「Test Assistant」。前兩行只在各自的 id、時間和數值上不同，其他完全一樣。
+
+另外還有憑證記錄，每個憑證首次使用時一條：
+
+```text
+time          action          user_id   object_name        ip_address  metadata
+23:12:43.946  credential_use  1drOmK…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+23:12:45.529  credential_use  1drOmK…   sys_oauth_consent  127.0.0.1   {"credential_kind":"oauth_access_token",…,"client_id":"WoIdBM…"}
+23:12:47.104  credential_use  hpmobM…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+```
+
+每小時最多一條的限制來自[原始碼](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/src/credential-use-audit.ts#L19-L51)，我們沒有等一小時去測。
+
+### 拒絕
+
+```text
+credit_limit 150000 on Priya's customer
+{"error":{"code":"VALIDATION_FAILED","message":"Credit limits above 100,000 are set by the credit committee"}}
+
+credit_limit 60000 on a colleague's customer
+{"error":{"code":"RECORD_NOT_FOUND",…,"userMessage":"This record does not exist, or you do not have access to it."}}
+
+audit entries before the two refused calls: 6
+audit entries after:                        6
+```
+
+以上計數只針對信用賬戶。兩次拒絕之後，所有型別裡最新的一條記錄仍然是第四次修改，時間 23:12:47.142。
+
+伺服器日誌為這兩次留下的唯一一行，按開發伺服器的預設級別：
+
+```text
+WARN Update operation failed {"object":"credit_desk_account","operation":"update","fields":[{"field":"_record","code":"rule_violation"}],"reason":"Credit limits above 100,000 are set by the credit committee"}
+```
+
+文件中寫明的這一限制，見[審計外掛的 README](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L340-L344)。以 Priya 的身份讀日誌，以及以管理員的身份改一條日誌：
+
+```text
+GET   /api/v1/data/sys_audit_log?…           as Priya
+{"error":"You do not have permission to perform this action. …","code":"PERMISSION_DENIED",…}
+
+PATCH /api/v1/data/sys_audit_log/…           as the administrator
+{"error":"API operation 'update' is not allowed on object 'sys_audit_log'",…,"allowed":["get","list","aggregate","search","export"]}
+```
+
+### 封存
+
+記錄在[每小時結束十分鐘後](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L229-L238)封存。檢查在次日 00:11 UTC 執行，此前伺服器在同一個資料庫上重啟過一次。這 64 條是那一小時裡記下的全部內容，包括登入和準備工作。對應用自己的資料庫執行 `os audit verify`：
+
+```text
+$ npx os audit verify
+  …
+  sys_audit_log deployment: 1 checkpoint(s), 32 unmodified
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 32 unmodified
+
+  ✓ The sealed ledger verifies: 64 unmodified, 0 late, 0 redacted, 0 expired, every link and signature under a trusted key.
+  …
+exit 0
+```
+
+然後在一份副本上，對助手那條記錄執行了一條 SQL 語句：
+
+```text
+UPDATE sys_audit_log SET metadata = NULL WHERE id = 'F7mjUF…'
+
+$ npx os audit verify --database-url file:…/copy.db
+  …
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 31 unmodified, 1 modified
+
+  Rows that are not unmodified:
+    modified  sys_audit_log org:org_mxxw3x… F7mjUF… (checkpoint 0)
+
+  ✗ The sealed ledger does NOT verify: 1 modified, 0 missing, 0 late and unsealed, 0 chain fault(s).
+  …
+exit 1
+```
+
+`modified` 是封存檢查的用詞，指一條記錄與簽名時不同。我們沒有測試在封存前改動記錄、刪除記錄，或者篡改封存本身。

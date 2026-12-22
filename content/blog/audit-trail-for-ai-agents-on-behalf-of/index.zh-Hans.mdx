@@ -1,0 +1,274 @@
+---
+title: AI 智能体的审计日志：谁改的，替谁改的？
+description: AI 智能体的审计日志必须写出两方的名字。我们对同一个信用额度改了四次，只有一条记录同时写出了本人和她的助手。
+author: ObjectStack Team
+date: 2026-12-30
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 审计日志
+  - AI 智能体
+  - 本体治理
+  - 责任归属
+---
+
+**简短的回答**。AI 智能体替人改了一条记录，审计日志必须写出两方的名字：它替谁做，以及是哪个智能体做的。能不能写出来，取决于你怎么接入智能体。我们把一位客户的信用额度上调了四次。每条记录都有时间、旧值和新值，只有一条同时写出了本人和她的助手。借用她个人密钥的那个智能体，留下的记录和她自己动手一模一样。两次被拒绝的修改，一条记录都没有留下。请在智能体第一次写数据之前，就把接入方式定下来。
+
+*2026 年 12 月 21 日在 ObjectStack 19.0.0 上实测（封存检查在 UTC 午夜刚过时运行），用的是为本文搭建的一个小型信用应用。没有 AI 模型参与：每一次调用都由脚本按智能体发送的格式发出。所有调用和记录见[证据](#证据)。*
+
+## 同一个信用额度，改了四次
+
+**审计日志**，也叫审计轨迹，是系统自己保存的一份清单：谁改了哪条记录、什么时候改的、每个被改字段的前后值各是多少。有些产品把它叫做字段历史。本文问的是修改。谁只是看过一条记录，是另一个问题，见[谁打开了客户记录](/zh-Hans/blog/prove-who-opened-a-customer-record-view-auditing/)。
+
+我们的应用管理信用账户：一位客户，以及这位客户最多可以欠我们多少钱。Priya 是客户经理，名下有一位叫 Northwind 的客户，额度 20,000。这种记录类型上有一条规则：额度不得超过 100,000。随后额度被上调四次，每次走一条不同的路径：
+
+- **Priya 本人**，登录应用操作。这次修改由脚本用她已登录的会话发出。
+- **使用 Priya 个人密钥的智能体**。密钥是给软件用的长密码，谁拿着它，谁就以 Priya 的身份行事。这是接入智能体最快的办法。
+- **Priya 授权的助手**。她登录，按名称批准这个助手，助手拿到自己的通行凭证来替她做事。这就是你在其他应用里见过的「登录并允许」那一步，基于一个叫 OAuth 的标准。
+- **有自己账号的智能体**。ObjectStack 称之为 AI 服务账号：这个身份属于智能体，不能登录应用，并且有一位指名的人对它负责。
+
+本文中的「智能体」和「助手」，都是指我们的脚本使用对应路径的凭证。
+
+| 我们做了什么 | 审计日志怎么写 | 对你意味着什么 |
+|:--|:--|:--|
+| Priya 在应用里把额度调到 25,000 | Priya，20,000 → 25,000，带时间 | 对照基准：一个人自己做的修改。 |
+| 智能体用 **Priya 的个人密钥**调到 40,000 | Priya，25,000 → 40,000，带时间。**完全没有提到智能体**。 | 和 Priya 自己改的分不出来。责任全在她一人身上。 |
+| **Priya 授权的助手**调到 60,000 | Priya，40,000 → 60,000，带时间，另外写明由助手**执行**、**代表** Priya | 一条记录，两个名字。该问谁什么问题，一目了然。 |
+| **有自己账号的智能体**调到 75,000 | Credit Review Agent，60,000 → 75,000，带时间 | 显然不是人。记录里没有写谁对它负责，那写在智能体的账号上。 |
+| 助手尝试 150,000，超出规则 | 被拒绝：「超过 100,000 的信用额度由信用委员会设定」。**没有记录**。 | 规则守住了，但这次尝试不在日志里。 |
+| 助手尝试改同事的客户 | 被拒绝：「该记录不存在，或你无权访问」。**没有记录**。 | 被拒绝，同样不在日志里。 |
+| 管理员尝试通过应用的数据接口改一条日志 | 被拒绝：日志只能读，不能改 | 走这条路，没法悄悄「更正」一条日志。 |
+
+## 审计日志需要包含哪些内容：双名测试
+
+任何智能体会写入的系统，你都可以这样检查：让智能体替一个指名的人改一个数字，然后打开审计日志。**双名测试：这一条记录，有没有同时写出这个人和这个智能体？** 在我们的实测里，三条智能体路径只有一条通过。
+
+没通过的两条，问题各不相同。
+
+**只有人的名字**。这是个人密钥。它最危险，因为这条记录看起来很完整：有名字、有时间、有旧值和新值。到了三月，有人问某位客户的额度为什么翻倍，日志指向 Priya，而 Priya 可能会如实说自己从没碰过。单凭这条记录，谁也说不清。
+
+还有一条旁证。系统会另外记下 Priya 的密钥被使用过，带时间和网络地址。按源代码，每把密钥每小时最多写一条，而且不写改了哪条记录。所以调查的人能看出那段时间有一把密钥在用，但那次修改本身，仍然只有 Priya 一个人的署名。
+
+**只有智能体的名字**。这是智能体自己的账号，记录是诚实的：没有人要求这次修改，所以没有写人。它适合按计划自动运行的工作。如果修改是 Priya 要求的，就不该这样接，因为她的请求会从记录里消失。
+
+**两个名字都有**。这是她授权的助手。记录和事情的经过一致：Priya 的助手，替 Priya 做了这件事。
+
+所以经验法则很短：
+
+- 人提出要求，智能体去做：**让这个人授权助手**。
+- 智能体自己运行，或者能审批任何东西：**给它自己的账号**，并指定负责人。
+- 个人密钥：**只给这个人自己的助手用，而且只在无法这样授权的时候用，绝不用于审批**。日志里只会显示这个人。
+
+这次实测没有测审批。这条规则的理由就在表里：用某个人的密钥写下的记录，证明不了是这个人做的决定。
+
+## 字段修改记录怎么查：日常界面只显示一个名字
+
+这里有个我们没料到的问题。完整的记录在审计日志页面里，那是管理员查看审计轨迹的地方。大多数人看的是记录本身，旁边有一个面板列出最近的修改。下面是管理员看到的面板。
+
+![客户记录上的活动面板。Credit Review Agent 把信用额度从 60,000 改为 75,000。下面三次更新的署名都是 Priya Shah：40,000 改为 60,000、25,000 改为 40,000、20,000 改为 25,000。](./record-activity-same-name.png)
+
+署名「Priya Shah」的三次更新，分别是她自己的修改、使用她密钥的智能体，以及她授权的助手。面板上没有提到助手。助手只出现在审计日志的那条记录里，而且显示的是标识符，不是名称；管理员要到已注册应用的列表里去查名称。那个名称是助手注册时自己填的，所以只能当标签看，不能证明它是谁做的。
+
+实际操作上有两点。告诉审查的人：问题是「人还是智能体」时，去看审计日志。再决定谁能打开它：Priya 本人就被拒绝了，因为在我们的应用里没有人给过她这个权限。
+
+## 被拒绝的修改不在日志里
+
+审计日志记录的是数据上发生了什么。被拒绝的修改没有发生，所以不留记录。ObjectStack 的文档写得很明确：只有成功的操作才写日志，失败的写入和从未发生过的写入，在日志里分不出来。
+
+这个做法说得通，但对智能体来说有影响。一个智能体把被禁止的修改试了四十次，在这份日志里看起来就像什么错都没犯。在我们的实测里，超出额度的那次尝试在服务器的技术日志里留了一行，写了规则的提示语，没写是谁试的。改同事客户的那次，连这一行也没有。
+
+如果你在意被拒绝的尝试（对能动钱的智能体，你应该在意），就要另外记录：记在智能体自己的日志里，或者在系统前面放一个监控。
+
+## 有人能改写日志吗？
+
+我们只试了应用的数据接口这一个入口，走不通：连管理员的修改也被拒绝。更难的问题是能直接访问数据库的人。没有哪个应用能拦住这样的人，但可以让改动露出来。
+
+ObjectStack 会封存日志。每个整点小时结束十分钟后，它给这一小时的记录签一个指纹；另有一条检查命令，把存着的记录和签过名的指纹对比。我们等那个小时结束后运行检查：封存的记录全部未被改动。然后在数据库的一份副本上，我们从助手那条记录里抹掉了它的名字，只留下 Priya，再检查一次。检查没有通过，并指出被改的就是这一条。
+
+按设计，封存有一个空档：在封存之前做的改动不会显示出来。另外，谁拿着签名密钥，谁就能签名，所以别让管理数据库的人接触到它。在我们的测试环境里，两者在同一台机器上，这是开发环境的默认做法。
+
+## 这和本体治理有什么关系
+
+在业务软件里，**本体**是对你的记录、字段以及能对它们做什么的共享定义。**本体治理**通常指决定谁可以改这份定义。它还有另一半：当智能体通过本体做事时，每个动作能不能追溯到某个人？
+
+日志放在这一层，理由只有一个：智能体和人按同样的规则改同样的记录，一份清单就能覆盖两者。我们没有声明任何需要记录的内容。按文档，ObjectStack 会记录所有记录类型的修改，只排除一份固定的内部类型清单，所以下个月新增的记录类型会自动覆盖，不需要有人记得去打开。
+
+改定义本身，比如把 100,000 的上限调高，是另一种事件，有自己的审查流程。见[审查 AI 改过的流程](/zh-Hans/blog/automation-governed-flow-changes/)和[AI 搭建的系统由谁签字](/zh-Hans/blog/who-signs-off-on-an-ai-built-system/)。
+
+## 继续用你现有工具的理由
+
+你可能什么新东西都不需要。以下内容来自各厂商自己的页面，是我们在 2026 年 12 月 21 日读到的；这些产品我们都没有测。
+
+- **Microsoft Dataverse** 给第二个名字留了位置。它的[审计表](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/auditing/retrieve-audit-data)有单独一列，在使用「模拟」时记录发起调用的用户。「模拟」是 Microsoft 的说法，指一个账号代替另一个账号行事，所以要看智能体是不是这样接入的。审计需要在环境、表和列上分别[打开](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing)。
+- **Salesforce** 有两层：字段历史跟踪（field history tracking）和 Field Audit Trail。按 [Salesforce 的页面](https://www.salesforce.com/platform/shield/)，标准平台保留字段历史 18 个月；Field Audit Trail 随 Shield 附加包出售，也可以单独购买，最多保留 10 年，每个对象最多 200 个字段。同一页面说，Shield 的另一个产品 Event Monitoring 会跟踪智能体的动作。它没有说字段历史的记录怎么写出智能体。
+- **Palantir Foundry** 有[操作日志](https://www.palantir.com/docs/foundry/action-types/action-log/)（action log）：为某类操作打开之后，它记录每次成功的操作，带用户和时间，还能把决策的背景（比如理由）存进你选定的字段。这是我们的日志没有记下的。同一页面说，操作日志不记录失败，失败由另一个功能「操作指标」跟踪。它还提到第三个功能「编辑历史」，用于查看一个对象的全部编辑历史。
+
+不管用哪个，都拿双名测试试一遍。结果既取决于产品，也取决于智能体怎么接入：我们的通过与否，就只差在这一点上。
+
+## 它解决不了的事
+
+- **它不记录为什么**。记录写了谁、什么时候、从多少改成多少。Priya 对助手说了什么，不在里面。如果你需要理由，就在记录上加一个必填字段。
+- **它不能证明 Priya 真有此意**。「代表 Priya」说明她授权了这个助手，不说明她批准了这次修改。那需要审批步骤，见[谁批准了这笔采购](/zh-Hans/blog/who-approved-this-purchase-can-you-prove-it/)。
+- **它不能让你自动合规**。审计日志只是多种证据中的一种，见[欧盟 AI 法案的审计准备](/zh-Hans/blog/eu-ai-act-runtime-audit/)。
+- **我们只测了一种环境**。一种记录类型、一个字段，每次改一条记录，在本地开发服务器上，用 SQLite 数据库。三条智能体路径走的是同一个入口，人的修改走的是另一个。我们没有测批量修改、删除、审批、由自动化或自定义操作做的修改、产品内置的助手、直接写进数据库的记录修改，以及托管版本。我们也没有考察日志保留多久。
+
+## 把你的智能体指向它
+
+在给智能体写权限之前，让它做一件事：通过授权接入，而不是用个人密钥；替一个指名的人改一个无关紧要的字段；然后把那条审计记录拿给你看。如果上面只有一个名字，先把接入方式改好。[把你的智能体指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) 讲了怎么设置，术语表里有[审计轨迹](/zh-Hans/glossary/audit-trail/)和[本体](/zh-Hans/glossary/ontology/)。
+
+{/* the-proof */}
+## 证据
+
+除了最后的封存检查，这里的一切都是 2026-12-21（UTC）在 ObjectStack **19.0.0** 上测得的。响应只保留了相关字段，`…` 表示有删节。密码、密钥和令牌都已略去。每次调用都由脚本发出，没有模型参与。
+
+```text
+$ npx -y create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 应用
+
+在 Starter 应用上加了一种记录类型（图标、描述和备注字段在这里省略）：
+
+```typescript
+export const CreditAccount = ObjectSchema.create({
+  name: 'credit_desk_account',
+  sharingModel: 'private',              // a person sees only the accounts they own
+  label: 'Credit Account',
+  enable: { trackHistory: true },       // the "Changes" filter on the record page
+  fields: {
+    name: Field.text({ label: 'Customer', required: true, searchable: true, maxLength: 200 }),
+    credit_limit: Field.currency({ label: 'Credit limit', required: true, min: 0, … }),
+    …
+  },
+  validations: [{
+    name: 'credit_limit_cap',
+    type: 'script',
+    condition: P`record.credit_limit > 100000`,
+    message: 'Credit limits above 100,000 are set by the credit committee',
+    severity: 'error',
+    events: ['insert', 'update'],
+  }],
+});
+```
+
+里面没有任何审计设置。`trackHistory` 只影响记录页面显示什么，[每次写入无论如何都会被记录](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L94)。应用的成员权限集允许人们读取、创建和编辑信用账户。另一个权限集给审核智能体用，允许它读取和编辑全部信用账户。
+
+### 三种接入方式
+
+[文档在这里](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L59-L94)，我们的设置如下：
+
+```text
+personal key      POST /api/v1/keys                               as Priya
+authorization     POST /api/v1/auth/oauth2/register               client_name "Test Assistant"
+                  GET  /api/v1/auth/oauth2/authorize              scope data:read data:write offline_access
+                  POST /api/v1/auth/oauth2/consent                as Priya, {"accept":true,…}
+                  POST /api/v1/auth/oauth2/token
+service account   POST /api/v1/auth/service-account/register      as the administrator, owner Priya
+                  POST /api/v1/auth/service-account/create-key
+```
+
+### 调用
+
+Priya 自己的修改用她已登录的会话，走应用的数据接口，也就是应用界面所用的接口。另外三次走应用的 MCP 端点（MCP，即 Model Context Protocol，是智能体调用系统工具的标准方式），是同一个调用，换了凭证和数字：
+
+```text
+PATCH /api/v1/data/credit_desk_account/qG10wk…   {"credit_limit":25000}
+POST  /api/v1/mcp   {… "name":"update_record","arguments":{"objectName":"credit_desk_account",
+                       "recordId":"qG10wk…","data":{"credit_limit":40000}}}
+```
+
+### 审计日志
+
+由管理员从 `/api/v1/data/sys_audit_log` 读取，按这种记录类型筛选。共六条：两条是创建账户，未列出；其余是这四条。
+
+```text
+time          action  user_id   old_value               new_value               metadata
+23:12:42.426  update  1drOmK…   {"credit_limit":20000}  {"credit_limit":25000}  null
+23:12:43.987  update  1drOmK…   {"credit_limit":25000}  {"credit_limit":40000}  null
+23:12:45.580  update  1drOmK…   {"credit_limit":40000}  {"credit_limit":60000}  {"performed_by":"WoIdBM…","on_behalf_of":"1drOmK…"}
+23:12:47.142  update  hpmobM…   {"credit_limit":60000}  {"credit_limit":75000}  null
+```
+
+`1drOmK…` 是 Priya，`hpmobM…` 是 Credit Review Agent，`WoIdBM…` 是客户端标识符，在已注册应用的列表里显示为「Test Assistant」。前两行只在各自的 id、时间和数值上不同，其他完全一样。
+
+另外还有凭证记录，每个凭证首次使用时一条：
+
+```text
+time          action          user_id   object_name        ip_address  metadata
+23:12:43.946  credential_use  1drOmK…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+23:12:45.529  credential_use  1drOmK…   sys_oauth_consent  127.0.0.1   {"credential_kind":"oauth_access_token",…,"client_id":"WoIdBM…"}
+23:12:47.104  credential_use  hpmobM…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+```
+
+每小时最多一条的限制来自[源代码](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/src/credential-use-audit.ts#L19-L51)，我们没有等一小时去测。
+
+### 拒绝
+
+```text
+credit_limit 150000 on Priya's customer
+{"error":{"code":"VALIDATION_FAILED","message":"Credit limits above 100,000 are set by the credit committee"}}
+
+credit_limit 60000 on a colleague's customer
+{"error":{"code":"RECORD_NOT_FOUND",…,"userMessage":"This record does not exist, or you do not have access to it."}}
+
+audit entries before the two refused calls: 6
+audit entries after:                        6
+```
+
+以上计数只针对信用账户。两次拒绝之后，所有类型里最新的一条记录仍然是第四次修改，时间 23:12:47.142。
+
+服务器日志为这两次留下的唯一一行，按开发服务器的默认级别：
+
+```text
+WARN Update operation failed {"object":"credit_desk_account","operation":"update","fields":[{"field":"_record","code":"rule_violation"}],"reason":"Credit limits above 100,000 are set by the credit committee"}
+```
+
+文档中写明的这一限制，见[审计插件的 README](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L340-L344)。以 Priya 的身份读日志，以及以管理员的身份改一条日志：
+
+```text
+GET   /api/v1/data/sys_audit_log?…           as Priya
+{"error":"You do not have permission to perform this action. …","code":"PERMISSION_DENIED",…}
+
+PATCH /api/v1/data/sys_audit_log/…           as the administrator
+{"error":"API operation 'update' is not allowed on object 'sys_audit_log'",…,"allowed":["get","list","aggregate","search","export"]}
+```
+
+### 封存
+
+记录在[每小时结束十分钟后](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L229-L238)封存。检查在次日 00:11 UTC 运行，此前服务器在同一个数据库上重启过一次。这 64 条是那一小时里记下的全部内容，包括登录和准备工作。对应用自己的数据库运行 `os audit verify`：
+
+```text
+$ npx os audit verify
+  …
+  sys_audit_log deployment: 1 checkpoint(s), 32 unmodified
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 32 unmodified
+
+  ✓ The sealed ledger verifies: 64 unmodified, 0 late, 0 redacted, 0 expired, every link and signature under a trusted key.
+  …
+exit 0
+```
+
+然后在一份副本上，对助手那条记录执行了一条 SQL 语句：
+
+```text
+UPDATE sys_audit_log SET metadata = NULL WHERE id = 'F7mjUF…'
+
+$ npx os audit verify --database-url file:…/copy.db
+  …
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 31 unmodified, 1 modified
+
+  Rows that are not unmodified:
+    modified  sys_audit_log org:org_mxxw3x… F7mjUF… (checkpoint 0)
+
+  ✗ The sealed ledger does NOT verify: 1 modified, 0 missing, 0 late and unsealed, 0 chain fault(s).
+  …
+exit 1
+```
+
+`modified` 是封存检查的用词，指一条记录与签名时不同。我们没有测试在封存前改动记录、删除记录，或者篡改封存本身。
