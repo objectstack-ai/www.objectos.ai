@@ -7,6 +7,12 @@ category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
 channels: []
+duration: 66
+video:
+  url: https://media.objectos.ai/build-views/zh-Hans/58c00b0ba3-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 72104554
 ---
 
 采购要看明细，经理要看进度，还得盯着哪天要用。数据只有一份，看法可以有好几种。
@@ -30,7 +36,7 @@ channels: []
 
 再添加一个日历。哪天要用，一眼看到。
 
-录入的页面也能调，常填的放前面。
+录入页面也能调整，常用的放前面。
 
 数据只有一份，看法随你换。
 
