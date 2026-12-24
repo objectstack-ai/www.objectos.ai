@@ -57,7 +57,17 @@ export async function drawFilmCover({ hook, label, color, locale, picture, out, 
 
   const whole = titleUnits(hook, locale).join('');
   let title;
-  for (const size of HOOK.sizes) {
+  // Chinese breaks between any two characters, so a question in two halves gets one line for each where they fit.
+  const halves = locale.startsWith('zh') ? whole.split(/(?<=[，。？！])(?=.)/u) : [];
+  if (halves.length === 2) {
+    for (const size of HOOK.sizes) {
+      const widths = await Promise.all(halves.map(async (half) => (await text(half, size)).info.width));
+      if (Math.max(...widths) > HOOK.width) continue;
+      title = await text(halves.join('\n'), size);
+      break;
+    }
+  }
+  for (const size of title ? [] : HOOK.sizes) {
     const drawn = await text(whole, size, { width: HOOK.width });
     // A closing mark never stands on a line of its own: the next size down takes it back.
     if (/\p{P}$/u.test(whole)) {

@@ -1,0 +1,34 @@
+---
+title: "A website form that becomes a lead"
+description: "A visitor fills in a public form. It becomes a lead, goes to a sales rep, and comes with a deadline."
+hook: "Someone filled in your website form. Who follows up?"
+status: draft
+category: business
+voice: ai
+recordedWith: HotCRM 7.1.0
+cover: ./cover.en.jpg
+channels: []
+---
+
+Inquiries from a website often sit in a shared mailbox. Here a visitor sends a public form, and moments later a sales rep has the lead, with a reminder to follow up within three days.
+
+## What you will see
+
+- A public form that needs no sign-in
+- The inquiry saved as a lead, with its source
+- A sales rep assigned and notified by the system
+- The rule behind it, drawn as a flow
+
+## Transcript
+
+Someone filled in your website form. Who follows up?
+
+This is a public form. Visitors don't need to sign in. They enter a name, a company, and what they need, then click Submit.
+
+Now it's a lead in the system, with the source filled in.
+
+The system assigns it to a sales rep, with a reminder to follow up within three days.
+
+Who gets the reminder, and how soon they follow up, is all in this flow.
+
+ObjectOS. You set the rules. The system follows them.
