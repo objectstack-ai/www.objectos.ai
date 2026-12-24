@@ -8,6 +8,12 @@ voice: ai
 recordedWith: ObjectOS Enterprise 19.0.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 69
+video:
+  url: https://media.objectos.ai/ai-build-app/zh-Hans/6d1b4171b9-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 60365154
 ---
 
 行政想管一下设备借用，用表格嫌乱，找开发又太小。这支短片看管理员怎么从一个空白应用开始，让 AI 起草，自己审过再发布。
