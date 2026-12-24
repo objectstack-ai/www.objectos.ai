@@ -8,6 +8,12 @@ voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 68
+video:
+  url: https://media.objectos.ai/build-permissions/zh-Hans/dafa52df8c-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 58471540
 ---
 
 成交价比较敏感，不该人人都看到。这一课设好采购员和申请人两种权限，再用两个账号打开同一条申请，对比一下。开始前，给采购申请加了一个「成交价」字段，做法和第一课一样。
