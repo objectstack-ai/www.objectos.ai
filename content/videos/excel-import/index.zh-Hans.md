@@ -8,6 +8,12 @@ voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 43
+video:
+  url: https://media.objectos.ai/excel-import/zh-Hans/58c68f9ff5-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 60435258
 ---
 
 展会回来，名单在 Excel 里，线索要进系统。这支短片把五个人的名单导进来，中间还有一行漏填了公司。

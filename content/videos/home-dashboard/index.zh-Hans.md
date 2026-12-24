@@ -8,6 +8,12 @@ voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 45
+video:
+  url: https://media.objectos.ai/home-dashboard/zh-Hans/318bdf2215-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 47386168
 ---
 
 每次开会前都要有人导数据、做表格、画图。这支短片里，经理打开首页，数字已经在了。
