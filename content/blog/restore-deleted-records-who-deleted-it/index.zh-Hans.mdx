@@ -1,0 +1,310 @@
+---
+title: "误删数据恢复：谁删的，还能找回来吗？"
+description: "误删数据恢复实测：被删的客户连同两份合同一起找回，审计日志写明了是谁删的、谁恢复的。"
+author: ObjectStack Team
+date: 2027-01-04
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 回收站
+  - 审计轨迹
+  - 数据恢复
+  - AI Agent
+---
+
+**简短的回答**。 能，前提是系统会把被删的数据留下来。我们用脚本做了两次删除：一次是登录的同事删掉一个客户，另一次是按 AI Agent 的方式删掉另一个客户。两个客户都连同合同一起进了回收站。同事撤销了自己的删除，第二个由数据管理员恢复。两个客户都带着合同回来了，系统自己的日志写明了谁删的、谁恢复的。要你来定的是：谁能删除、谁能撤销、谁能彻底删除，这是三项不同的权限，请分开授予。
+
+*2026 年 12 月 21 日基于 ObjectStack 19.0.0 实测，用的是开源 Starter 示例应用，加了一种合同记录类型。所有调用由脚本发送，浏览器也由脚本操作，没有 AI 模型参与。所有请求和响应见[证据](#证据)。*
+
+## 我们做了什么，得到了什么
+
+我们在 Starter 应用里放了两个客户。Harbour Foods 有两份合同、两个联系人；Lakeside Clinic 有一份合同、一个联系人。合同属于客户，所以删客户时合同一起删。联系人只是关联到客户，所以会留下，关联被清空。
+
+四位测试用户共用这个应用。他们都能查看和编辑每一家公司，但对被删记录的权限各不相同：
+
+- **Rita** 和 **Omar** 是销售。他们能删除，也能恢复自己删掉的记录。
+- **Theo** 是临时员工。他能删除，仅此而已。
+- **Dana** 是数据管理员。她能看到回收站，能恢复任何人删掉的记录，也能彻底删除。
+
+Omar 还创建了一把访问密钥，也就是给软件用的长密码。用它连接的 Agent 以 Omar 的身份行事。我们的脚本代替了 Agent：下文的「Omar 的 Agent」指的是用 Omar 的密钥、经应用内置的 MCP 端点（连接地址）发送 Agent 调用的那个脚本。MCP 即 Model Context Protocol（模型上下文协议），是 AI Agent 调用一个系统的工具的标准方式。
+
+| 我们做了什么 | 系统怎么回答 | 对你意味着什么 |
+|:--|:--|:--|
+| Rita 删除 Harbour Foods | 它和两份合同都从应用里消失。两个联系人留下，公司一栏变空。回收站里的一个条目装着全部**三条记录**。 | 一次点击删掉的可能不止一条记录。回收站把它们放在一起。 |
+| Omar 的 Agent 要求删除 Lakeside Clinic | 调用没有带确认时**被拒绝**，带上确认后删除成功。条目上写的删除人是 Omar。 | Agent 的删除进入同一个回收站，记在它所代表的人名下。 |
+| Omar 的 Agent 试图删除 Rita 名下的一家公司 | **被拒绝**。 | 在这个应用里，人只能删自己名下的记录，他们的 Agent 也一样。 |
+| Rita 试图恢复 Omar 删掉的记录 | **被拒绝**：`You can restore only the records you deleted.`（你只能恢复自己删除的记录。） | 能撤销自己的失误，不等于能撤销所有人的。 |
+| Theo 删掉自己的一家公司，再试图撤销 | 删除成功，撤销**被拒绝**。 | 有删除权，不会自动带来撤销权。 |
+| Rita 恢复 Harbour Foods | 三条记录都以原来的身份回来。一个联系人重新关联上；另一个在此期间被 Rita 转到了别的公司，**仍留在她放的地方**。 | 恢复会修好它断开的关联，但不会覆盖更新的改动。 |
+| Dana 恢复 Lakeside Clinic | 公司和合同都回来了，联系人也重新关联上。 | 权限更宽的人，可以补救别人或 Agent 的删除。 |
+| Dana 彻底删除第三家公司 | 再也恢复不了，她自己也不行。 | 这是唯一没有撤销的一步，而且审计日志没有记下是谁做的。只给极少数人。 |
+
+## 删除、撤销、彻底删除，是三项权限
+
+很多权限表对删除只写一行：这个人能删，或者不能删。我们的测试说明这样太粗。缺的那一行，我们称为**撤销权**：谁可以把被删的记录找回来，要单独授予，绝不能因为有删除权就默认拥有。
+
+在 ObjectStack 里，这三项按记录类型分别授予。[文档](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105)写明，恢复自己所删记录的权利不会随删除权而来，Theo 就是证明。落到配置上，我们的销售是这样：
+
+```typescript
+customer_desk_company: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true,
+                         allowRestoreOwnDeleted: true },
+```
+
+去掉最后一行，就是 Theo。换成 `manageRecycleBin: true`，就是 Dana，她还能清空回收站。
+
+对多数公司，一个合理的默认做法是：凡是能删除的人，都给他撤销自己删除的权利；每个业务领域指定一两位数据管理员；把「彻底删除」当作系统管理员的工作。
+
+## 在界面上怎么撤销
+
+我们还以 Rita 的身份登录网页应用，又删了一次。应用先要求确认，并提醒相关合同会一起删除。删除之后，一条提示说公司已移到回收站（`moved to the recycle bin`），旁边有 **Undo**（撤销）按钮。点一下，公司就回来了。
+
+这条提示是 Rita 的捷径。回收站页面告诉她 `You don't manage the recycle bin of any object`（你不管理任何对象的回收站），所以提示一消失，她就没有一份自己删过什么的清单可查，只能去找 Dana。Dana 的页面列出她管理范围内每一条被删的记录：谁删的、什么时候删的、保留到哪一天，每一行都有恢复按钮。
+
+## 如果是 AI Agent 删的
+
+我们的脚本像 Agent 那样用 Omar 的密钥连接，受到的限制也和 Omar 一样：能删他名下的记录，删不了 Rita 的。如果你打算让 Agent 处理真实数据，有三个细节要注意。
+
+**它必须声明删除已获确认**。第一次调用被拒绝，什么也没删。拒绝信息告诉 Agent 哪些情况必须先问人。但这个确认是 Agent 自己的声明，不是对真人的核验。我们的脚本直接带上它，删除就执行了。
+
+**批量删除会先报数量**。要求删除某个职位的所有联系人时，工具什么也没删，先回答匹配到三条，并列出它们的编号。带确认再调用一次，三条都删了，每条在回收站里各有一个条目。
+
+**它自己撤销不了**。连接提供的 20 个工具里，没有一个能恢复记录，删除工具自己的说明也这么写。必须由人来恢复。这样分工是合理的：犯错的软件，不该由它自己悄悄收拾干净。
+
+如果 Agent 的权力远大于此，会发生什么，见[当 AI Agent 删掉生产数据库](/zh-Hans/blog/when-ai-agent-deletes-production-database/)。
+
+## 怎么查到误删的业务数据是谁删的
+
+条目还在回收站里时，回收站就能回答。审计日志是系统对「谁改了什么」的持续记录，条目没了之后它也能回答。
+
+对表中 Harbour Foods 的那次删除，它有六行：三行删除、三行恢复，每条记录各一行，都写着 Rita 和时间。对 Lakeside Clinic，它有两行 Omar 名下的删除，和两行 Dana 名下的恢复。每一行恢复还指向它来自哪个回收站条目。
+
+有三处限制。删除那一行写的是 Omar，行里没有任何内容说明是 Agent 做的。查看日志本身是一项单独的权限：Rita 和 Dana 都被拒绝，测试中我们是以管理员身份查看的。日志里也没有「彻底删除」这种记录：Dana 做这一步时，审计日志既没记下是谁，也没记下时间。[我们已经上报这个缺口](https://github.com/objectstack-ai/objectstack/issues/42681)。
+
+看过和删过是两个问题。要查谁打开过一条记录，见[记录查看审计](/zh-Hans/blog/prove-who-opened-a-customer-record-view-auditing/)。
+
+## 什么时候恢复会被拒绝
+
+恢复也可能因为正当理由被拒绝。按文档，此时什么都不会写回。我们触发了三种：
+
+- **编号已被占用**。被删公司的客户编号必须唯一，而另一家公司后来用了它。回答是 `another record now holds a value it must keep unique ('Customer Number')`（另一条记录现在占用了必须唯一的值）。得有人决定编号归谁。
+- **上级还在回收站里**。先删了一份合同，再删它所属的公司。单独恢复合同时，回答是 `Restore that record first.`（请先恢复那条记录。）
+- **上级已被彻底删除**。Dana 彻底删除那家公司之后，这份合同就再也回不来了。
+
+## 你有多长时间
+
+三十天，除非你改了设置。测试中每个条目都标着 30 天后的截止日期。随后我们把期限改成 90 天并重启：新的删除标的是 90 天后，而原有条目仍是 30 天。期限在删除那一刻就定下了，所以事后延长，救不了已经在回收站里的东西。
+
+我们只读了日期，没有等到某个条目真正过期。
+
+## 找回被删记录的其他办法
+
+回收站不是 ObjectStack 独有的，你可能已经有一个。
+
+- **Microsoft Dataverse，Dynamics 365 背后的数据库**。微软的[文档](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records)说明，可以把被删记录保留 1 到 90 天并恢复。（Dynamics 365 [把数据存在 Dataverse 里](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-intro)。）管理员必须先打开这个设置，打开之前删掉的记录无法恢复。如果你的业务跑在 Dynamics 365 上，今天就去看看这个设置。
+- **数据库备份**。不管还有什么，备份都得有。它能应付回收站管不了的情况：服务器丢失，或者一次错误的更新改坏了许多记录。但备份是把整个数据库退回到更早的时刻，用它找回一个客户，要么有人手工把这个客户挑出来，要么丢掉之后做的所有工作。
+- **定制系统里的「已删除」标记**。记录留在原处，只是标成已删除，每个页面、每张报表都得记得跳过它。做法简单，只要没人忘记，就一直管用。
+
+定制系统有没有回收站，取决于当初有没有人提出来。可以拿下面五个问题去问供应商，或者自己的团队：
+
+1. 我现在删掉一个客户，它去了哪里，能留多久？
+2. 它的合同和关联会不会一起回来？
+3. 谁能撤销我的删除，我自己行不行？
+4. 你能不能给我看，是谁删的、谁恢复的？
+5. AI Agent 的删除走的是同一条路吗？
+
+## 它解决不了什么
+
+- **它不会留住一切**。按[文档](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806)，平台自己的记录（比如用户账号）不进回收站；只给条件（「凡是匹配的都删」）而不指明具体记录的删除，也不进。Agent 的批量工具接受这种条件，但它是逐条删除的，所以测试中确实进了回收站；另外两种一次删除一批指定记录的调用也是如此：每条记录一个条目。请问清楚你的应用里各种清理任务是怎么删的。
+- **它不是倒带**。恢复会带回被删的记录，并重新接上之后没人动过的关联。Rita 转走的联系人 Ben，仍留在新公司。
+- **它不会撤销编辑**。Agent 清空了一个字段或改了一个金额，并没有删除任何东西，所以回收站里什么也没有。
+- **彻底删除没有在审计日志里留下记录**。Dana 彻底删除了一个条目，后来又清空了公司的整个回收站。审计日志里有最初的删除，但这两步一行都没有。在[这个缺口](https://github.com/objectstack-ai/objectstack/issues/42681)补上之前，这又是一个只把这项权限给极少数人的理由。
+- **彻底删除不等于为保护隐私而清除数据**。彻底删除之后，审计日志里仍有那家公司的名称和客户编号。[文档的说法](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L392-L405)也一样。
+- **等待审批的记录要小心**。一份针对 19.0.0 的[公开报告](https://github.com/objectstack-ai/objectstack/issues/41580)描述了这样的情况：记录在审批未决时被删，恢复后状态仍是「已提交」，审批却已取消，于是没有人会被要求审批它。这种情况我们没有测。
+- **我们只测了一种环境**。本地开发服务器上的一个组织、三种记录类型、少量记录。Omar 有权撤销自己的删除，但我们没有测试由他来恢复用他的密钥所做的那次删除。附件、自动化流程、多个组织共用一个系统、大批量删除和托管（云端）版本也都没有测。Dana 是用网址打开回收站页面的：它的菜单项在 Setup（系统设置）区域，而她的职位打不开那里。
+
+**开发中**。针对审批那种情况的修复会直接拒绝恢复，它在 19.0.0 之后[已合并](https://github.com/objectstack-ai/objectstack/pull/42006)，我们测试时还没有进入任何发布版本。
+
+## 让你的 Agent 指向它
+
+如果由 Agent 来搭建你的应用，请对每种记录类型告诉它：谁能删除、谁能撤销、谁能彻底删除，然后审阅它写下的那几行。怎么开始，见[让你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)（英文）。Agent 为什么应该在某个人的权限之内工作，见 [AI Agent 如何守在企业权限边界之内](/zh-Hans/blog/ai-agent-business-data-security-boundaries/)。相关术语见词汇表：[审计轨迹](/zh-Hans/glossary/audit-trail/)和 [MCP](/zh-Hans/glossary/mcp/)。
+
+{/* the-proof */}
+## 证据
+
+以上内容均于 2026-12-21 在 ObjectStack **19.0.0** 上测得。`…` 表示有删节，`$B` 是 `http://localhost:3495`，尖括号里的名字代表记录编号。每次调用都由脚本用 `fetch` 发送，这里写成方法加路径的形式。没有模型参与。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx create-objectstack@19.0.0 customer-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 准备
+
+Starter 自带的公司和联系人，公司上加一个唯一的 `customer_number` 文本字段，再加一种新的记录类型。`masterDetail` 表示「属于」：合同跟着公司走。Starter 的联系人用普通的 `lookup` 指向公司。
+
+```typescript
+export const Contract = ObjectSchema.create({
+  name: 'customer_desk_contract',
+  sharingModel: 'controlled_by_parent',
+  …
+  fields: {
+    name: Field.text({ label: 'Contract', required: true, maxLength: 120 }),
+    company: Field.masterDetail('customer_desk_company', { label: 'Company', required: true }),
+    yearly_value: Field.number({ label: 'Yearly Value' }),
+  },
+});
+```
+
+三个权限集，各由一个同名职位分发。每个权限集对公司、联系人和合同重复同样的一行：
+
+```typescript
+const work = { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true };
+
+customer_desk_company: { ...work, allowRestoreOwnDeleted: true },  // Sales Rep: Rita, Omar
+customer_desk_company: work,                                       // Temp: Theo
+customer_desk_company: { ...work, manageRecycleBin: true },        // Records Manager: Dana
+```
+
+### 1. Rita 删除 Harbour Foods，Ben 换公司
+
+```text
+# as RITA
+DELETE $B/api/v1/data/customer_desk_company/<harbour>
+200 {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO","success":true,"recycleBinEntryId":"B-593kudD3odk5Le"}
+
+GET …/customer_desk_contract/<support-2027>   404 {… "code":"RECORD_NOT_FOUND" …}
+GET …/customer_desk_contact/<ana>             200 {… "name":"Ana Ruiz","company":null …}
+PATCH …/customer_desk_contact/<ben>  {"company":"7xUkRsQMNpyKEHER"}   200
+```
+
+### 2. Omar 的 Agent 经 MCP 删除 Lakeside Clinic
+
+```text
+# delete_record on Rita's company Orchard Hotels, with confirm: true
+"code": "PERMISSION_DENIED", … "status": 403
+
+# delete_record {"objectName":"customer_desk_company","recordId":"B9uYtCkaQmFcsaAQ"}
+"code": "ACTION_CONFIRMATION_REQUIRED",
+"message": "delete_record on 'customer_desk_company' record 'B9uYtCkaQmFcsaAQ' carries no confirmation — nothing was deleted.
+  Deleting is destructive even where the recycle bin keeps the record. When the human's request named exactly this one record,
+  that request is the approval: retry this call with 'confirm': true on the request. When the name matched more than one record,
+  or the request is a bulk delete, ask the human first, then retry.",
+"status": 428, …
+
+# the same call with "confirm": true
+{ "object": "customer_desk_company", "id": "B9uYtCkaQmFcsaAQ", "success": true, "recycleBinEntryId": "mNKKrzEAlJzFEzd6" }
+
+# delete_records {"objectName":"customer_desk_contact","where":{"title":"bulk-mcp"}}, then the same with "confirm": true
+"code": "ACTION_CONFIRMATION_REQUIRED", … "preview": { … "matched": 3, "wouldAttempt": 3, "cap": 200, … }
+{ … "matched": 3, "attempted": 3, "deleted": 3, "recycleBinEntries": [ … 3 entries … ], "refused": 0, … }
+```
+
+### 3. 谁能查看列表，谁能恢复
+
+```text
+GET …/customer_desk_company/recycle-bin
+RITA, OMAR, THEO  403 "Listing the recycle bin of this object needs the recycle-bin manager permission on it."
+DANA              200
+  {"id":"mNKKrzEAlJzFEzd6", … "recordCount":2,"deletedBy":"<omar>","deletedAt":"2026-12-21T22:56:33.006Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:33.006Z","rows":[ …Lakeside Clinic…, …Equipment lease… ]}
+  {"id":"B-593kudD3odk5Le", … "recordCount":3,"deletedBy":"<rita>","deletedAt":"2026-12-21T22:56:32.470Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:32.470Z","rows":[ …Harbour Foods…, …Support 2027…, …Installation… ]}
+
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore       (Omar's deletion)
+RITA  403 "You can restore only the records you deleted. Restoring a record someone else deleted needs
+           the recycle-bin manager permission on this object."
+THEO  403 "You do not have permission to perform this action. Contact your administrator if you need access."
+THEO, on the entry of his own deletion: the same 403
+```
+
+### 4. 恢复
+
+```text
+# as RITA
+POST …/customer_desk_company/recycle-bin/B-593kudD3odk5Le/restore
+200 {"success":true,"data":{… "recordId":"yJmoQ7AA7NttVOaO","rows":[
+      {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO"},
+      {"object":"customer_desk_contract","id":"KQ2Z60-4CSQZ8rn-"},
+      {"object":"customer_desk_contract","id":"BCc-OMeyp2IFVqbZ"}],"relinked":1}}
+GET <harbour>  "created_at":"2026-12-21T22:56:32.023Z" … "customer_number":"C-1001"   identical to before the delete
+GET <ana>      "company":"yJmoQ7AA7NttVOaO"     linked again
+GET <ben>      "company":"7xUkRsQMNpyKEHER"     left at Orchard Hotels
+
+# as DANA
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore
+200 … rows: the company and its contract, "relinked":1
+```
+
+### 5. 被拒绝的恢复，以及彻底删除
+
+```text
+409 RESTORE_UNIQUE_VALUE_TAKEN      "This record cannot be restored: another record now holds a value it must keep unique ('Customer Number')."
+409 RESTORE_PARENT_IN_RECYCLE_BIN   "This record cannot be restored yet: the record it belongs to is in the recycle bin. Restore that record first."
+409 RESTORE_PARENT_PURGED           "This record cannot be restored: the record it belongs to was deleted for good."
+
+DELETE …/customer_desk_company/recycle-bin/<pine-dental-entry>
+RITA  403
+DANA  200 {"success":true,"data":{… "purged":true}}
+DANA, restoring it afterwards: 404 RECORD_NOT_FOUND
+```
+
+### 6. 以管理员身份读取的审计日志
+
+`GET …/sys_audit_log`，只保留四列，编号换成了名字。Rita 和 Dana 各得到 `403`。
+
+```text
+22:56:32.454  delete   Rita  customer_desk_contract  Installation
+22:56:32.466  delete   Rita  customer_desk_contract  Support 2027
+22:56:32.480  delete   Rita  customer_desk_company   Harbour Foods
+22:56:32.997  delete   Omar  customer_desk_contract  Equipment lease
+22:56:33.010  delete   Omar  customer_desk_company   Lakeside Clinic
+…
+22:56:33.375  restore  Rita  customer_desk_company   Harbour Foods    {"event":"recycle_bin.restore","entry_id":"B-593kudD3odk5Le"}
+22:56:33.377  restore  Rita  customer_desk_contract  Support 2027     …
+22:56:33.378  restore  Rita  customer_desk_contract  Installation     …
+22:56:33.593  restore  Dana  customer_desk_company   Lakeside Clinic  {"event":"recycle_bin.restore","entry_id":"mNKKrzEAlJzFEzd6"}
+22:56:33.594  restore  Dana  customer_desk_contract  Equipment lease  …
+```
+
+Dana 彻底删除之后，日志共 99 行；她清空公司回收站之后（`DELETE …/customer_desk_company/recycle-bin`，`"removed":3`），共 118 行。两次读取里都没有任何一行记录彻底删除或清空回收站。被彻底删除的那家公司，其删除行的 `old_value` 里仍带着 `"customer_number":"C-2002","name":"Pine Dental"`。
+
+### 7. 保留期限
+
+以 `OS_RECYCLE_BIN_RETENTION_DAYS=90` 重启服务器，然后 Rita 再次删除 Harbour Foods：
+
+```text
+Harbour Foods   retentionDays 90   deleted 2026-12-21T22:59:32.339Z   purgeAfter 2027-03-21T22:59:32.339Z
+Quay Logistics  retentionDays 30   deleted 2026-12-21T22:56:33.765Z   purgeAfter 2027-01-20T22:56:33.765Z
+```
+
+### 8. 网页应用，由脚本操作浏览器
+
+```text
+# as RITA
+dialog  Delete Company "Orchard Hotels"?  Are you sure you want to delete this record?
+        This also deletes their related records in: Contract.
+notice  Company "Orchard Hotels" moved to the recycle bin   [Undo]
+click   POST …/customer_desk_company/recycle-bin/_UcbZCrYCNvSpmwk/restore
+then    GET …/customer_desk_company/<orchard>  200
+
+# the recycle bin page
+RITA    No recycle bin to manage. You don't manage the recycle bin of any object. An administrator grants it per object.
+DANA    Record | Object | Deleted by | Deleted | Kept until
+        Mill Bakery | Company | Theo | 12/21/2026, 10:56:33 PM | 1/20/2027 | [Restore]
+        … 9 rows
+```
+
+### 来源（19.0.0 标签）
+
+- [回收站的各个调用、谁能使用，以及拒绝的情况](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L833)。
+- [回收站的两项授权](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105)。
+- [Agent 的删除工具及其确认要求](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L815-L851)。
+- [为什么删除以记录的所有者为准](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/sharing-rules.mdx#L104-L108)。
+- 微软，[Restore deleted Microsoft Dataverse table records](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records)，阅读于 2026-12-21。

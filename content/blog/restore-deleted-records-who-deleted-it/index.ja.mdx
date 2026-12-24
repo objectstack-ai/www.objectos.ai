@@ -1,0 +1,310 @@
+---
+title: 削除したレコードを復元：誰が消したのか、元に戻せるのか
+description: 削除したレコードの復元を実測：削除した顧客が契約 2 件とともに戻り、監査ログには誰が削除し誰が復元したかが残った。
+author: ObjectStack Team
+date: 2027-01-04
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - ごみ箱
+  - 監査証跡
+  - データ復元
+  - AI エージェント
+---
+
+**短い答え**。 はい、削除されたものを残すように作られたシステムなら戻せます。私たちはスクリプトで 2 件の削除を行いました。1 件はログインした同僚による顧客の削除、もう 1 件は AI エージェントと同じやり方での別の顧客の削除です。どちらも契約ごとごみ箱に入りました。同僚は自分の削除を取り消し、2 件目はデータ管理者が復元しました。どちらも契約とともに戻り、システム自身のログには誰が削除し、誰が復元したかが残りました。決めるべきことは、誰が削除でき、誰が取り消せ、誰が完全に削除できるかです。これらは 3 つの別々の権限なので、別々に与えてください。
+
+*2026 年 12 月 21 日に ObjectStack 19.0.0 で測定。オープンソースのスターターアプリに契約のレコード型を 1 つ追加して使いました。すべての呼び出しはスクリプトが送り、ブラウザもスクリプトが操作しました。AI モデルは関与していません。すべてのリクエストとレスポンスは[証拠](#証拠)にあります。*
+
+## 何をして、何が返ってきたか
+
+スターターアプリに顧客を 2 社入れました。Harbour Foods には契約 2 件と連絡先 2 件、Lakeside Clinic には契約 1 件と連絡先 1 件があります。契約は顧客に属するので、顧客を削除すると契約も削除されます。連絡先は顧客にリンクしているだけなので残り、リンクが空になります。
+
+4 人のテストユーザーがこのアプリを共有します。全員がすべての会社を閲覧・編集できますが、削除されたレコードに対する権限はそれぞれ違います。
+
+- **Rita** と **Omar** は営業担当です。削除でき、自分が削除したものは復元できます。
+- **Theo** は臨時スタッフです。削除はできますが、それだけです。
+- **Dana** はデータ管理者です。ごみ箱を見られ、誰の削除でも復元でき、完全に削除することもできます。
+
+Omar はアクセスキーも作成しました。これはソフトウェア用の長いパスワードです。このキーで接続したエージェントは Omar として動きます。今回はスクリプトがエージェントの代役です。以下で「Omar のエージェント」と書くときは、Omar のキーを使い、アプリ内蔵の MCP エンドポイント（接続先）を通じてエージェントの呼び出しを送るスクリプトを指します。MCP（Model Context Protocol）は、AI エージェントがシステムのツールを呼び出す標準的な方法です。
+
+| 何をしたか | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| Rita が Harbour Foods を削除 | 契約 2 件とともにアプリから消えた。連絡先 2 件は残り、会社へのリンクが空になった。ごみ箱の 1 つのエントリに **3 件のレコード**がすべて入っていた。 | 1 回のクリックで複数のレコードが消えることがある。ごみ箱はそれらをまとめて保管する。 |
+| Omar のエージェントが Lakeside Clinic の削除を要求 | 確認を付けるまで**拒否**され、付けると削除された。エントリには削除者として Omar の名前がある。 | エージェントの削除も同じごみ箱に入り、その仕事を任せた人の名前で残る。 |
+| Omar のエージェントが Rita の所有する会社を削除しようとした | **拒否**された。 | このアプリでは、人は自分が所有するレコードしか削除できず、エージェントも同じ。 |
+| Rita が Omar の削除を復元しようとした | **拒否**された：`You can restore only the records you deleted.`（復元できるのは自分が削除したレコードだけです。） | 自分のミスを取り消せることは、全員のミスを取り消せることではない。 |
+| Theo が自分の会社を削除し、取り消そうとした | 削除はできたが、取り消しは**拒否**された。 | 削除の権限に、取り消しの権限は付いてこない。 |
+| Rita が Harbour Foods を復元 | 3 件とも元の ID のまま戻った。連絡先の 1 人は再びリンクされ、その間に Rita が別の会社へ移したもう 1 人は**移した先に残った**。 | 復元は自分が切ったリンクを直すが、より新しい変更は上書きしない。 |
+| Dana が Lakeside Clinic を復元 | 会社と契約が戻り、連絡先も再びリンクされた。 | より広い権限を持つ人は、他の人やエージェントの削除を直せる。 |
+| Dana が 3 社目を完全に削除 | Dana 自身も含め、もう復元できなかった。 | 取り消しのない唯一の操作で、しかも誰が行ったかは監査ログに残らなかった。ごく少数の人だけに与える。 |
+
+## 削除、取り消し、完全な削除は 3 つの権限
+
+多くの権限表では、削除の行は 1 つだけです。この人は削除できる、またはできない。今回のテストは、それでは粗すぎることを示しています。欠けている行を、私たちは**取り消し権**と呼びます。削除されたレコードを誰が戻せるかという権限で、単独で与えるものであり、削除の権限があるからといって当然に持つものではありません。
+
+ObjectStack では、3 つの権限をレコード型ごとに与えます。[ドキュメント](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105)には、自分の削除を復元する権限は削除の権限に含まれないと書かれており、Theo がその証拠です。設定で見ると、営業担当は次のとおりです。
+
+```typescript
+customer_desk_company: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true,
+                         allowRestoreOwnDeleted: true },
+```
+
+最後の行を外すと Theo になります。`manageRecycleBin: true` に置き換えると Dana になり、ごみ箱を空にすることもできます。
+
+多くの会社にとって妥当な初期設定はこうです。削除できる人全員に自分の削除を取り消す権限を与え、業務領域ごとに 1、2 人のデータ管理者を決め、「完全な削除」はシステム管理者の仕事として扱います。
+
+## 画面での取り消し方
+
+Rita としてログインし、Web アプリでも削除を試しました。アプリはまず確認を求め、関連する契約も削除されると警告しました。削除後、会社をごみ箱に移したという通知（`moved to the recycle bin`）が出て、**Undo**（元に戻す）ボタンが表示されました。1 回のクリックで会社は戻りました。
+
+この通知は Rita にとっての近道です。ごみ箱のページは彼女に `You don't manage the recycle bin of any object`（どのオブジェクトのごみ箱も管理していません）と表示しました。つまり通知が消えると、自分が削除したものの一覧はなく、Dana に頼むことになります。Dana のページには、管理する範囲で削除されたすべてのレコードが、誰がいつ削除したか、いつまで保管されるかとともに並び、各行に復元ボタンがあります。
+
+## AI エージェントが削除した場合
+
+エージェントと同じように Omar のキーで接続したスクリプトには、Omar と同じ制限がかかりました。Omar のレコードは削除でき、Rita のレコードは削除できませんでした。エージェントに実データを扱わせるなら、次の 3 点が重要です。
+
+**削除が確認済みだと申告する必要がある**。 最初の呼び出しは拒否され、何も削除されませんでした。拒否のメッセージは、どんなときに先に人へ尋ねるべきかをエージェントに伝えます。ただし確認はエージェントの申告であり、人が同意したかどうかの検査ではありません。スクリプトは単にそれを付けて送り、削除は実行されました。
+
+**一括削除は先に件数を示す**。 特定の役職の連絡先をすべて削除するよう求めると、ツールは何も削除せず、3 件が該当すると答えて ID を示しました。確認を付けた呼び出しで 3 件すべてを削除し、それぞれがごみ箱に自分のエントリを持ちました。
+
+**自分では取り消せない**。 接続が提供した 20 個のツールの中に、レコードを復元するものはなく、削除ツール自身の説明にもそう書かれています。復元するのは人です。これは理にかなった分担です。ミスをしたソフトウェアが、自分でこっそり片付けることはできません。
+
+これよりはるかに強い権限をエージェントが持つ場合については、[AI エージェントが本番データベースを削除したら](/ja/blog/when-ai-agent-deletes-production-database/)をご覧ください。
+
+## 誰がレコードを削除したかを調べる
+
+エントリが残っている間は、ごみ箱が答えてくれます。監査ログは、誰が何を変更したかをシステムが記録し続けるもので、その後も答えてくれます。
+
+表の Harbour Foods の削除については、6 行あります。削除 3 行と復元 3 行で、レコードごとに 1 行ずつ、すべてに Rita の名前と時刻があります。Lakeside Clinic については、Omar の名前で削除が 2 行、Dana の名前で復元が 2 行です。復元の各行は、元になったごみ箱のエントリも示します。
+
+限界は 3 つあります。削除の行に書かれているのは Omar で、エージェントが行ったことを示すものはその行にありません。ログの閲覧は別の権限で、Rita と Dana はどちらも拒否されました。今回は管理者として閲覧しました。そして、完全な削除を示す行はありません。Dana が実行したとき、監査ログは誰が行ったかも、いつ行ったかも記録しませんでした。[この不足は報告済みです](https://github.com/objectstack-ai/objectstack/issues/42681)。
+
+閲覧と削除は別の問題です。誰がレコードを開いたかを調べるには、[レコード閲覧の監査](/ja/blog/prove-who-opened-a-customer-record-view-auditing/)をご覧ください。
+
+## 復元が拒否されるとき
+
+正当な理由で復元が拒否されることもあります。ドキュメントによれば、その場合は何も書き戻されません。今回は 3 つの拒否を起こしました。
+
+- **番号が使われている**。 削除した会社の顧客番号は一意でなければなりませんが、その後、別の会社に付けられていました。答えは `another record now holds a value it must keep unique ('Customer Number')`（一意でなければならない値を、今は別のレコードが持っています）でした。どちらが番号を持つかは、人が決める必要があります。
+- **親がまだごみ箱にある**。 契約を削除し、次にその会社を削除しました。契約だけを復元しようとすると、答えは `Restore that record first.`（先にそのレコードを復元してください。）でした。
+- **親が完全に削除されている**。 Dana がその会社を完全に削除した後は、契約はもう戻せませんでした。
+
+## 猶予はどれくらいか
+
+変更しない限り 30 日です。テストのどのエントリにも、30 日後の期限が付いていました。次に期限を 90 日に設定して再起動すると、新しい削除には 90 日後の期限が付き、以前のエントリは 30 日のままでした。期限は削除の時点で決まるため、後から延ばしても、すでにごみ箱にあるものは救えません。
+
+私たちは日付を読んだだけで、エントリが期限切れになるまで待ってはいません。
+
+## 削除したレコードを戻すほかの方法
+
+ごみ箱は ObjectStack だけのものではなく、すでにお持ちかもしれません。
+
+- **Microsoft Dataverse（Dynamics 365 を支えるデータベース）**。 Microsoft の[ドキュメント](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records)は、削除されたレコードを 1 日から 90 日保管し、復元する方法を説明しています。（Dynamics 365 は[データを Dataverse に保存します](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-intro)。）先に管理者が設定を有効にする必要があり、それより前に削除されたレコードは復元できません。Dynamics 365 で業務を動かしているなら、今日この設定を確認してください。
+- **データベースのバックアップ**。 ほかに何があっても、バックアップは必要です。サーバーの喪失や、多数のレコードへの誤った更新など、ごみ箱では対応できない事態に備えられます。ただしバックアップはデータベース全体を過去の時点に戻すものです。1 社の顧客だけを取り戻すには、誰かが手作業で抜き出すか、それ以降の作業を失うことになります。
+- **自社開発システムの「削除済み」フラグ**。 レコードはその場に残り、削除済みの印が付くので、すべての画面とレポートがそれを読み飛ばすことを覚えていなければなりません。単純で、誰も忘れない限り機能します。
+
+自社開発のシステムにごみ箱があるのは、誰かが求めた場合だけです。ベンダーや自社のチームに、次の 5 つを尋ねてください。
+
+1. 今この顧客を削除したら、どこへ行き、どれくらい残りますか。
+2. 契約とリンクも一緒に戻りますか。
+3. 私の削除を取り消せるのは誰ですか。私自身はできますか。
+4. 誰が削除し、誰が復元したかを見せてもらえますか。
+5. AI エージェントによる削除も同じ経路を通りますか。
+
+## これで解決しないこと
+
+- **すべてが残るわけではない**。 [ドキュメント](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806)によれば、ユーザーアカウントなどプラットフォーム自身のレコードはごみ箱に入りません。レコードそのものではなく条件（「該当するものすべて」）を指定する削除も同じです。エージェントの一括ツールはそうした条件を受け取りますが、1 件ずつ削除するため、今回はごみ箱に入りました。レコードの一覧をまとめて削除する 2 種類の呼び出しも同様で、レコードごとに 1 エントリでした。お使いのアプリの整理用ジョブがどう削除するかを確認してください。
+- **巻き戻しではない**。 復元は削除されたレコードを戻し、その後誰も触れていないリンクをつなぎ直します。Rita が移した連絡先 Ben は、新しい会社に残りました。
+- **編集は取り消せない**。 項目を空にしたり金額を変えたりしたエージェントは、何も削除していないので、ごみ箱には何もありません。
+- **完全な削除は監査ログに 1 行も残らなかった**。 Dana は 1 つのエントリを完全に削除し、後で会社のごみ箱全体を空にしました。監査ログには最初の削除はありますが、この 2 つの操作の行はありません。[この不足](https://github.com/objectstack-ai/objectstack/issues/42681)が解消されるまで、この権限をごく少数に絞る理由がもう 1 つ増えます。
+- **完全な削除は、プライバシー保護のためのデータ消去ではない**。 完全に削除した後も、監査ログには会社名と顧客番号の写しが残っていました。ドキュメントにも[同じことが書かれています](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L392-L405)。
+- **承認待ちのレコードには注意が必要**。 19.0.0 に関する[公開の報告](https://github.com/objectstack-ai/objectstack/issues/41580)に、承認待ちの間に削除されたレコードの例があります。復元すると「提出済み」のままでしたが、承認は取り消されていたため、誰にも判断が求められません。私たちはこのケースをテストしていません。
+- **測定した環境は 1 つ**。 ローカルの開発サーバー上の 1 組織、レコード型 3 つ、少数のレコードです。Omar には自分の削除を取り消す権限がありますが、自分のキーによる削除を Omar が復元することはテストしていません。添付ファイル、自動化、1 つのシステムを共有する複数の組織、大量の削除、ホスト型（クラウド）エディションもテストしていません。Dana はごみ箱のページをアドレスで開きました。メニュー項目は Setup（システム設定）の領域にあり、彼女の役職では開けなかったためです。
+
+**開発中**。 承認のケースで復元を拒否する修正は、19.0.0 の後に[マージされました](https://github.com/objectstack-ai/objectstack/pull/42006)が、測定時点ではどのリリースにも含まれていませんでした。
+
+## あなたのエージェントをここに向ける
+
+エージェントがアプリを作るなら、レコード型ごとに、誰が削除でき、誰が取り消せ、誰が完全に削除できるかを伝え、書かれた数行をレビューしてください。始め方は[エージェントを ObjectStack に向ける](/en/blog/how-to-point-your-agent-at-objectstack/)（英語）にあります。そもそもエージェントがなぜ人の権限の範囲で動くべきかは、[AI エージェントはどう企業の権限境界の内側にとどまるか](/ja/blog/ai-agent-business-data-security-boundaries/)をご覧ください。用語は英語版用語集の[監査証跡](/en/glossary/audit-trail/)と[MCP](/en/glossary/mcp/)にあります。
+
+{/* the-proof */}
+## 証拠
+
+ここまでの内容はすべて 2026-12-21 に ObjectStack **19.0.0** で測定しました。`…` は省略を示し、`$B` は `http://localhost:3495`、山かっこ内の名前はレコードの ID を表します。すべての呼び出しはスクリプトが `fetch` で送り、ここではメソッドとパスで示しています。モデルは関与していません。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx create-objectstack@19.0.0 customer-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 準備
+
+スターターの会社と連絡先、会社に追加した一意のテキスト項目 `customer_number`、そして新しいレコード型 1 つです。`masterDetail` は「属する」という意味で、契約は会社とともに消えます。スターターの連絡先は、通常の `lookup` で会社を参照します。
+
+```typescript
+export const Contract = ObjectSchema.create({
+  name: 'customer_desk_contract',
+  sharingModel: 'controlled_by_parent',
+  …
+  fields: {
+    name: Field.text({ label: 'Contract', required: true, maxLength: 120 }),
+    company: Field.masterDetail('customer_desk_company', { label: 'Company', required: true }),
+    yearly_value: Field.number({ label: 'Yearly Value' }),
+  },
+});
+```
+
+権限セットは 3 つで、それぞれ同名の役職を通じて付与されます。各セットは、会社、連絡先、契約に同じ行を繰り返します。
+
+```typescript
+const work = { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true };
+
+customer_desk_company: { ...work, allowRestoreOwnDeleted: true },  // Sales Rep: Rita, Omar
+customer_desk_company: work,                                       // Temp: Theo
+customer_desk_company: { ...work, manageRecycleBin: true },        // Records Manager: Dana
+```
+
+### 1. Rita が Harbour Foods を削除し、Ben は別の会社へ
+
+```text
+# as RITA
+DELETE $B/api/v1/data/customer_desk_company/<harbour>
+200 {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO","success":true,"recycleBinEntryId":"B-593kudD3odk5Le"}
+
+GET …/customer_desk_contract/<support-2027>   404 {… "code":"RECORD_NOT_FOUND" …}
+GET …/customer_desk_contact/<ana>             200 {… "name":"Ana Ruiz","company":null …}
+PATCH …/customer_desk_contact/<ben>  {"company":"7xUkRsQMNpyKEHER"}   200
+```
+
+### 2. Omar のエージェントが MCP 経由で Lakeside Clinic を削除
+
+```text
+# delete_record on Rita's company Orchard Hotels, with confirm: true
+"code": "PERMISSION_DENIED", … "status": 403
+
+# delete_record {"objectName":"customer_desk_company","recordId":"B9uYtCkaQmFcsaAQ"}
+"code": "ACTION_CONFIRMATION_REQUIRED",
+"message": "delete_record on 'customer_desk_company' record 'B9uYtCkaQmFcsaAQ' carries no confirmation — nothing was deleted.
+  Deleting is destructive even where the recycle bin keeps the record. When the human's request named exactly this one record,
+  that request is the approval: retry this call with 'confirm': true on the request. When the name matched more than one record,
+  or the request is a bulk delete, ask the human first, then retry.",
+"status": 428, …
+
+# the same call with "confirm": true
+{ "object": "customer_desk_company", "id": "B9uYtCkaQmFcsaAQ", "success": true, "recycleBinEntryId": "mNKKrzEAlJzFEzd6" }
+
+# delete_records {"objectName":"customer_desk_contact","where":{"title":"bulk-mcp"}}, then the same with "confirm": true
+"code": "ACTION_CONFIRMATION_REQUIRED", … "preview": { … "matched": 3, "wouldAttempt": 3, "cap": 200, … }
+{ … "matched": 3, "attempted": 3, "deleted": 3, "recycleBinEntries": [ … 3 entries … ], "refused": 0, … }
+```
+
+### 3. 誰が一覧を見られ、誰が復元できるか
+
+```text
+GET …/customer_desk_company/recycle-bin
+RITA, OMAR, THEO  403 "Listing the recycle bin of this object needs the recycle-bin manager permission on it."
+DANA              200
+  {"id":"mNKKrzEAlJzFEzd6", … "recordCount":2,"deletedBy":"<omar>","deletedAt":"2026-12-21T22:56:33.006Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:33.006Z","rows":[ …Lakeside Clinic…, …Equipment lease… ]}
+  {"id":"B-593kudD3odk5Le", … "recordCount":3,"deletedBy":"<rita>","deletedAt":"2026-12-21T22:56:32.470Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:32.470Z","rows":[ …Harbour Foods…, …Support 2027…, …Installation… ]}
+
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore       (Omar's deletion)
+RITA  403 "You can restore only the records you deleted. Restoring a record someone else deleted needs
+           the recycle-bin manager permission on this object."
+THEO  403 "You do not have permission to perform this action. Contact your administrator if you need access."
+THEO, on the entry of his own deletion: the same 403
+```
+
+### 4. 復元
+
+```text
+# as RITA
+POST …/customer_desk_company/recycle-bin/B-593kudD3odk5Le/restore
+200 {"success":true,"data":{… "recordId":"yJmoQ7AA7NttVOaO","rows":[
+      {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO"},
+      {"object":"customer_desk_contract","id":"KQ2Z60-4CSQZ8rn-"},
+      {"object":"customer_desk_contract","id":"BCc-OMeyp2IFVqbZ"}],"relinked":1}}
+GET <harbour>  "created_at":"2026-12-21T22:56:32.023Z" … "customer_number":"C-1001"   identical to before the delete
+GET <ana>      "company":"yJmoQ7AA7NttVOaO"     linked again
+GET <ben>      "company":"7xUkRsQMNpyKEHER"     left at Orchard Hotels
+
+# as DANA
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore
+200 … rows: the company and its contract, "relinked":1
+```
+
+### 5. 拒否された復元と、完全な削除
+
+```text
+409 RESTORE_UNIQUE_VALUE_TAKEN      "This record cannot be restored: another record now holds a value it must keep unique ('Customer Number')."
+409 RESTORE_PARENT_IN_RECYCLE_BIN   "This record cannot be restored yet: the record it belongs to is in the recycle bin. Restore that record first."
+409 RESTORE_PARENT_PURGED           "This record cannot be restored: the record it belongs to was deleted for good."
+
+DELETE …/customer_desk_company/recycle-bin/<pine-dental-entry>
+RITA  403
+DANA  200 {"success":true,"data":{… "purged":true}}
+DANA, restoring it afterwards: 404 RECORD_NOT_FOUND
+```
+
+### 6. 管理者として読んだ監査ログ
+
+`GET …/sys_audit_log` を 4 列に絞り、ID を名前に置き換えました。Rita と Dana にはそれぞれ `403` が返りました。
+
+```text
+22:56:32.454  delete   Rita  customer_desk_contract  Installation
+22:56:32.466  delete   Rita  customer_desk_contract  Support 2027
+22:56:32.480  delete   Rita  customer_desk_company   Harbour Foods
+22:56:32.997  delete   Omar  customer_desk_contract  Equipment lease
+22:56:33.010  delete   Omar  customer_desk_company   Lakeside Clinic
+…
+22:56:33.375  restore  Rita  customer_desk_company   Harbour Foods    {"event":"recycle_bin.restore","entry_id":"B-593kudD3odk5Le"}
+22:56:33.377  restore  Rita  customer_desk_contract  Support 2027     …
+22:56:33.378  restore  Rita  customer_desk_contract  Installation     …
+22:56:33.593  restore  Dana  customer_desk_company   Lakeside Clinic  {"event":"recycle_bin.restore","entry_id":"mNKKrzEAlJzFEzd6"}
+22:56:33.594  restore  Dana  customer_desk_contract  Equipment lease  …
+```
+
+Dana の完全な削除の後、ログは 99 行でした。会社のごみ箱を空にした後（`DELETE …/customer_desk_company/recycle-bin`、`"removed":3`）は 118 行でした。どちらの読み取りにも、完全な削除やごみ箱を空にした操作を記録する行はありません。完全に削除された会社の削除行は、`old_value` に `"customer_number":"C-2002","name":"Pine Dental"` を今も持っています。
+
+### 7. 保管期間
+
+`OS_RECYCLE_BIN_RETENTION_DAYS=90` でサーバーを再起動し、Rita が Harbour Foods をもう一度削除しました。
+
+```text
+Harbour Foods   retentionDays 90   deleted 2026-12-21T22:59:32.339Z   purgeAfter 2027-03-21T22:59:32.339Z
+Quay Logistics  retentionDays 30   deleted 2026-12-21T22:56:33.765Z   purgeAfter 2027-01-20T22:56:33.765Z
+```
+
+### 8. スクリプトで操作したブラウザでの Web アプリ
+
+```text
+# as RITA
+dialog  Delete Company "Orchard Hotels"?  Are you sure you want to delete this record?
+        This also deletes their related records in: Contract.
+notice  Company "Orchard Hotels" moved to the recycle bin   [Undo]
+click   POST …/customer_desk_company/recycle-bin/_UcbZCrYCNvSpmwk/restore
+then    GET …/customer_desk_company/<orchard>  200
+
+# the recycle bin page
+RITA    No recycle bin to manage. You don't manage the recycle bin of any object. An administrator grants it per object.
+DANA    Record | Object | Deleted by | Deleted | Kept until
+        Mill Bakery | Company | Theo | 12/21/2026, 10:56:33 PM | 1/20/2027 | [Restore]
+        … 9 rows
+```
+
+### 出典（19.0.0 タグ）
+
+- [ごみ箱の呼び出し、実行できる人、拒否の種類](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L833)
+- [ごみ箱の 2 つの権限](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105)
+- [エージェントの削除ツールと確認](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L815-L851)
+- [削除がレコードの所有者に従う理由](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/sharing-rules.mdx#L104-L108)
+- Microsoft、[Restore deleted Microsoft Dataverse table records](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records)（2026-12-21 閲覧）

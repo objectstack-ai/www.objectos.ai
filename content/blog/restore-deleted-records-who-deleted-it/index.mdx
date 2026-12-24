@@ -1,0 +1,310 @@
+---
+title: "Restore Deleted Records: Who Deleted It, and Can You Get It Back?"
+description: "Restore deleted records, measured: a deleted customer came back with both its contracts, and the audit log named who deleted it and who restored it."
+author: ObjectStack Team
+date: 2027-01-04
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Recycle bin
+  - Audit trail
+  - Data recovery
+  - AI agents
+---
+
+**The short answer.** Yes, if the system was built to keep what people delete. We scripted two deletions: a customer removed by a signed-in colleague, and another removed the way an AI agent would. Each went to a recycle bin with its contracts. The colleague undid hers. A records manager restored the second. Both came back with their contracts, and the system's own log named who deleted and who restored. The decision for you: who may delete, who may undo, and who may delete for good are three separate permissions. Hand them out separately.
+
+*Measured on ObjectStack 19.0.0 on 21 December 2026, on the open-source starter app with one contract record type added. Scripts sent every call and drove the browser; no AI model was involved. Every request and response is in [The proof](#the-proof).*
+
+## What we did, and what came back
+
+We gave the starter app two customers. Harbour Foods had two contracts and two contacts. Lakeside Clinic had one contract and one contact. A contract belongs to its customer, so deleting the customer deletes it too. A contact is only linked to its customer, so it stays behind with the link emptied.
+
+Four test users share this app. They can all see and edit every company, and each holds different rights over deleted records:
+
+- **Rita** and **Omar** are sales reps. They may delete, and may restore what they themselves deleted.
+- **Theo** is a temp. He may delete, and that is all.
+- **Dana** is the records manager. She sees the recycle bin, may restore anyone's deletion, and may delete for good.
+
+Omar also created an access key, a long password for software. An agent that connects with it acts as Omar. Our script stood in for the agent: "Omar's agent" below means the script sending an agent's calls with Omar's key, through the app's built-in MCP endpoint. MCP, the Model Context Protocol, is the standard way an AI agent calls a system's tools.
+
+| What we did | What the system answered | What it means for you |
+|:--|:--|:--|
+| Rita deleted Harbour Foods | Gone from the app, with both contracts. The two contacts stayed, their link to the company empty. One recycle bin entry held all **three records**. | One click can remove more than one record. The bin keeps them together. |
+| Omar's agent asked to delete Lakeside Clinic | **Refused** until the call carried a confirmation, then deleted. The entry named Omar as the person who deleted it. | An agent's deletion lands in the same bin, under the name of the person it works for. |
+| Omar's agent tried to delete a company Rita owns | **Refused.** | In this app people delete only records they own, and so do their agents. |
+| Rita tried to restore Omar's deletion | **Refused**: "You can restore only the records you deleted." | Undoing your own mistake is not a right to undo everyone's. |
+| Theo deleted his own company and tried to undo it | Deleted, then the undo was **refused**. | The right to delete does not bring the right to undo. |
+| Rita restored Harbour Foods | All three records returned under their original identities. One contact was linked again; the other, whom Rita had moved to another company in the meantime, **stayed where she put him**. | A restore repairs the links it broke and does not overwrite newer work. |
+| Dana restored Lakeside Clinic | The company and its contract returned, and its contact was linked again. | Someone with the wider right can repair another person's, or an agent's, deletion. |
+| Dana deleted a third company for good | It could not be restored, by her either. | This is the one step without an undo, and the audit log did not record who took it. Give it to very few people. |
+
+## Delete, undo and delete for good are three rights
+
+Many access lists have one line for deletion: this person may delete, or may not. Our run shows why that is too coarse. We call the missing line **the undo right**: who may bring a deleted record back, granted on its own and never assumed from the right to delete.
+
+In ObjectStack each of the three is granted per record type. The [documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105) states that the right to restore your own deletions does not come with the right to delete, and Theo is the proof. In plain settings, our sales reps have:
+
+```typescript
+customer_desk_company: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true,
+                         allowRestoreOwnDeleted: true },
+```
+
+Take the last line away and you have Theo. Replace it with `manageRecycleBin: true` and you have Dana, who can also empty the bin.
+
+A sensible default for most companies: give everyone who may delete the right to undo their own deletions, name one or two records managers per area, and treat "delete for good" as an administrator's task.
+
+## How the undo looks on screen
+
+We also repeated a deletion in the web app, signed in as Rita. The app first asked for confirmation and warned that related contracts would go too. After the deletion, a notice said the company had "moved to the recycle bin" and offered an **Undo** button. One click brought it back.
+
+That notice is Rita's shortcut. The recycle bin page told her "You don't manage the recycle bin of any object", so once the notice is gone she has no list of her own deletions to go back to, and she asks Dana. Dana's page lists every deleted record in the areas she manages, with who deleted it, when, and the date it will be kept until, and a Restore button on each row.
+
+## When an AI agent does the deleting
+
+Our script, connecting with Omar's key as an agent would, had Omar's limits. It could delete his records and could not delete Rita's. Three details matter if you let agents work on real data.
+
+**It has to say the deletion is confirmed.** The first call was refused with nothing deleted. The refusal tells the agent when it must ask a person first. But the confirmation is a statement by the agent, not a check on a human. Our script simply sent it, and the deletion went through.
+
+**A bulk deletion shows a count first.** Asked to delete every contact with a certain job title, the tool deleted nothing, answered that three records matched, and listed their ids. On the confirmed call it deleted all three, and each got its own entry in the bin.
+
+**It cannot undo.** Among the 20 tools the connection offered, none restores a record, and the delete tool's own description says so. A person has to do it. That is a reasonable split: the software that made the mistake does not get to tidy it away.
+
+For the case where an agent has far wider powers than this, see [what happens when an AI agent deletes a production database](/en/blog/when-ai-agent-deletes-production-database/).
+
+## How to know who deleted a record
+
+The recycle bin answers this while the entry is there. The audit log, the system's running record of who changed what, answers it afterwards as well.
+
+For the Harbour Foods deletion in the table it holds six lines: three deletions and three restores, one for each record, each naming Rita and the time. For Lakeside Clinic it holds two deletions under Omar's name and two restores under Dana's. Each restore line also points to the recycle bin entry it came from.
+
+Three limits. The deletion line names Omar, and nothing in that line says an agent did it. Reading the log is its own permission: Rita and Dana were both refused, and in our run we read it as the administrator. And the log has no line for deleting for good: when Dana did it, the audit log recorded neither who nor when. We have [reported that gap](https://github.com/objectstack-ai/objectstack/issues/42681).
+
+Reading is a separate question from deleting. To find out who opened a record, see [record-view auditing](/en/blog/prove-who-opened-a-customer-record-view-auditing/).
+
+## When a restore is refused
+
+A restore can also be refused for a good reason. By the documentation it then writes nothing back. We triggered three refusals:
+
+- **The number is taken.** Another company had since been given the deleted company's customer number, which must be unique. Answer: "another record now holds a value it must keep unique ('Customer Number')". Someone has to decide which record keeps the number.
+- **The parent is still in the bin.** A contract was deleted, then its company. Restoring the contract alone answered "Restore that record first."
+- **The parent is gone for good.** After Dana permanently deleted that company, the contract could not come back at all.
+
+## How long you have
+
+Thirty days, unless you change it. Every entry in our run was stamped with an end date 30 days ahead. We then set the limit to 90 days and restarted: a new deletion was stamped 90 days ahead, while the older entry kept its 30. The period is fixed at the moment of deletion, so extending it later does not save something already in the bin.
+
+We read the dates; we did not wait for an entry to expire.
+
+## Other ways to get deleted records back
+
+A recycle bin is not unique to ObjectStack, and you may already have one.
+
+- **Microsoft Dataverse, the database behind Dynamics 365.** Microsoft's [documentation](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records) describes keeping deleted records for 1 to 90 days and restoring them. (Dynamics 365 [stores its data in Dataverse](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-intro).) An administrator has to turn the setting on first, and records deleted before that cannot be restored. If your business runs on Dynamics 365, check that setting today.
+- **A database backup.** You need backups whatever else you have. They cover what a recycle bin does not: a lost server, or a bad update across many records. But a backup returns a whole database to an earlier moment, so using one to recover a single customer means someone has to extract that customer by hand or lose the work done since.
+- **A "deleted" flag in a custom-built system.** The record stays in place, marked as deleted, and every screen and report has to remember to skip it. It is simple, and it works for as long as nobody forgets.
+
+A custom-built system has a recycle bin only if somebody asked for one. Five questions to put to your vendor or your own team:
+
+1. If I delete a customer now, where does it go, and for how long?
+2. Do its contracts and links come back with it?
+3. Who can undo my deletion, and can I?
+4. Can you show me who deleted it and who restored it?
+5. Do deletions by an AI agent follow the same path?
+
+## What this does not solve
+
+- **It does not keep everything.** By the [documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806), the platform's own records, such as user accounts, skip the bin, and so does a deletion that names a condition ("everything that matches") instead of the records themselves. The agent's bulk tool takes such a condition but deletes record by record, and it did fill the bin in our run, as did two calls that delete a list of records at once: one entry per record. Ask how any clean-up job in your app deletes.
+- **It does not rewind.** A restore returns the deleted records and re-links what nobody has touched since. The contact Rita had moved, Ben, stayed at his new company.
+- **It does not undo edits.** An agent that empties a field or changes an amount has deleted nothing, so there is nothing in the bin.
+- **Deleting for good left no line in the audit log.** Dana permanently deleted one entry, and later emptied the whole company bin. The audit log has the original deletions, but no line for either of these steps. Until [that gap](https://github.com/objectstack-ai/objectstack/issues/42681) is closed, it is one more reason to give this right to very few people.
+- **Deleting for good is not a privacy erasure.** After the permanent deletion, the audit log still held a copy of the company's name and customer number. The documentation [says the same](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L392-L405).
+- **Records waiting for approval need care.** A [public report](https://github.com/objectstack-ai/objectstack/issues/41580) on 19.0.0 describes a record deleted while its approval was pending. It was restored still reading "Submitted", though its approval had been cancelled, so nobody would be asked to decide it. We did not test this case.
+- **We measured one setup.** One organization on a local development server, three record types, a handful of records. Omar holds the right to undo his own deletions, but we did not test him restoring the one made with his key. Nor did we test attached files, automations, several organizations sharing a system, a large deletion, or the hosted (cloud) edition. Dana reached the recycle bin page by its address: its menu entry is in the Setup area, which her role did not open.
+
+**In development.** A fix for the approval case, which refuses the restore, was [merged](https://github.com/objectstack-ai/objectstack/pull/42006) after 19.0.0 and was in no release when we measured.
+
+## Point your agent at it
+
+If an agent is building your app, tell it who may delete, who may undo and who may delete for good, for each record type, and review the few lines it writes. [Point your agent at ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) shows how to start. For why an agent should work under a person's own rights at all, see [how AI agents stay inside enterprise permission boundaries](/en/blog/ai-agent-business-data-security-boundaries/). The vocabulary is in the glossary under [audit trail](/en/glossary/audit-trail/) and [MCP](/en/glossary/mcp/).
+
+{/* the-proof */}
+## The proof
+
+Everything above was measured on 2026-12-21 against ObjectStack **19.0.0**. `…` marks a cut, `$B` is `http://localhost:3495`, and names in angle brackets stand for record ids. Every call was sent by a script using `fetch`; the calls are shown as method and path. No model was in the loop.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx create-objectstack@19.0.0 customer-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### Setup
+
+The starter's company and contact, a unique `customer_number` text field on the company, and one new record type. `masterDetail` means "belongs to": the contract goes with its company. The starter's contact points at its company with a plain `lookup`.
+
+```typescript
+export const Contract = ObjectSchema.create({
+  name: 'customer_desk_contract',
+  sharingModel: 'controlled_by_parent',
+  …
+  fields: {
+    name: Field.text({ label: 'Contract', required: true, maxLength: 120 }),
+    company: Field.masterDetail('customer_desk_company', { label: 'Company', required: true }),
+    yearly_value: Field.number({ label: 'Yearly Value' }),
+  },
+});
+```
+
+Three permission sets, each handed out by a position of the same name. Each set repeats its line for the company, the contact and the contract:
+
+```typescript
+const work = { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true };
+
+customer_desk_company: { ...work, allowRestoreOwnDeleted: true },  // Sales Rep: Rita, Omar
+customer_desk_company: work,                                       // Temp: Theo
+customer_desk_company: { ...work, manageRecycleBin: true },        // Records Manager: Dana
+```
+
+### 1. Rita deletes Harbour Foods; Ben moves
+
+```text
+# as RITA
+DELETE $B/api/v1/data/customer_desk_company/<harbour>
+200 {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO","success":true,"recycleBinEntryId":"B-593kudD3odk5Le"}
+
+GET …/customer_desk_contract/<support-2027>   404 {… "code":"RECORD_NOT_FOUND" …}
+GET …/customer_desk_contact/<ana>             200 {… "name":"Ana Ruiz","company":null …}
+PATCH …/customer_desk_contact/<ben>  {"company":"7xUkRsQMNpyKEHER"}   200
+```
+
+### 2. Omar's agent deletes Lakeside Clinic over MCP
+
+```text
+# delete_record on Rita's company Orchard Hotels, with confirm: true
+"code": "PERMISSION_DENIED", … "status": 403
+
+# delete_record {"objectName":"customer_desk_company","recordId":"B9uYtCkaQmFcsaAQ"}
+"code": "ACTION_CONFIRMATION_REQUIRED",
+"message": "delete_record on 'customer_desk_company' record 'B9uYtCkaQmFcsaAQ' carries no confirmation — nothing was deleted.
+  Deleting is destructive even where the recycle bin keeps the record. When the human's request named exactly this one record,
+  that request is the approval: retry this call with 'confirm': true on the request. When the name matched more than one record,
+  or the request is a bulk delete, ask the human first, then retry.",
+"status": 428, …
+
+# the same call with "confirm": true
+{ "object": "customer_desk_company", "id": "B9uYtCkaQmFcsaAQ", "success": true, "recycleBinEntryId": "mNKKrzEAlJzFEzd6" }
+
+# delete_records {"objectName":"customer_desk_contact","where":{"title":"bulk-mcp"}}, then the same with "confirm": true
+"code": "ACTION_CONFIRMATION_REQUIRED", … "preview": { … "matched": 3, "wouldAttempt": 3, "cap": 200, … }
+{ … "matched": 3, "attempted": 3, "deleted": 3, "recycleBinEntries": [ … 3 entries … ], "refused": 0, … }
+```
+
+### 3. Who may list and who may restore
+
+```text
+GET …/customer_desk_company/recycle-bin
+RITA, OMAR, THEO  403 "Listing the recycle bin of this object needs the recycle-bin manager permission on it."
+DANA              200
+  {"id":"mNKKrzEAlJzFEzd6", … "recordCount":2,"deletedBy":"<omar>","deletedAt":"2026-12-21T22:56:33.006Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:33.006Z","rows":[ …Lakeside Clinic…, …Equipment lease… ]}
+  {"id":"B-593kudD3odk5Le", … "recordCount":3,"deletedBy":"<rita>","deletedAt":"2026-12-21T22:56:32.470Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:32.470Z","rows":[ …Harbour Foods…, …Support 2027…, …Installation… ]}
+
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore       (Omar's deletion)
+RITA  403 "You can restore only the records you deleted. Restoring a record someone else deleted needs
+           the recycle-bin manager permission on this object."
+THEO  403 "You do not have permission to perform this action. Contact your administrator if you need access."
+THEO, on the entry of his own deletion: the same 403
+```
+
+### 4. The restores
+
+```text
+# as RITA
+POST …/customer_desk_company/recycle-bin/B-593kudD3odk5Le/restore
+200 {"success":true,"data":{… "recordId":"yJmoQ7AA7NttVOaO","rows":[
+      {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO"},
+      {"object":"customer_desk_contract","id":"KQ2Z60-4CSQZ8rn-"},
+      {"object":"customer_desk_contract","id":"BCc-OMeyp2IFVqbZ"}],"relinked":1}}
+GET <harbour>  "created_at":"2026-12-21T22:56:32.023Z" … "customer_number":"C-1001"   identical to before the delete
+GET <ana>      "company":"yJmoQ7AA7NttVOaO"     linked again
+GET <ben>      "company":"7xUkRsQMNpyKEHER"     left at Orchard Hotels
+
+# as DANA
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore
+200 … rows: the company and its contract, "relinked":1
+```
+
+### 5. Refused restores, and deleting for good
+
+```text
+409 RESTORE_UNIQUE_VALUE_TAKEN      "This record cannot be restored: another record now holds a value it must keep unique ('Customer Number')."
+409 RESTORE_PARENT_IN_RECYCLE_BIN   "This record cannot be restored yet: the record it belongs to is in the recycle bin. Restore that record first."
+409 RESTORE_PARENT_PURGED           "This record cannot be restored: the record it belongs to was deleted for good."
+
+DELETE …/customer_desk_company/recycle-bin/<pine-dental-entry>
+RITA  403
+DANA  200 {"success":true,"data":{… "purged":true}}
+DANA, restoring it afterwards: 404 RECORD_NOT_FOUND
+```
+
+### 6. The audit log, read as the administrator
+
+`GET …/sys_audit_log`, reduced to four columns, with names in place of ids. Rita and Dana each got `403`.
+
+```text
+22:56:32.454  delete   Rita  customer_desk_contract  Installation
+22:56:32.466  delete   Rita  customer_desk_contract  Support 2027
+22:56:32.480  delete   Rita  customer_desk_company   Harbour Foods
+22:56:32.997  delete   Omar  customer_desk_contract  Equipment lease
+22:56:33.010  delete   Omar  customer_desk_company   Lakeside Clinic
+…
+22:56:33.375  restore  Rita  customer_desk_company   Harbour Foods    {"event":"recycle_bin.restore","entry_id":"B-593kudD3odk5Le"}
+22:56:33.377  restore  Rita  customer_desk_contract  Support 2027     …
+22:56:33.378  restore  Rita  customer_desk_contract  Installation     …
+22:56:33.593  restore  Dana  customer_desk_company   Lakeside Clinic  {"event":"recycle_bin.restore","entry_id":"mNKKrzEAlJzFEzd6"}
+22:56:33.594  restore  Dana  customer_desk_contract  Equipment lease  …
+```
+
+After Dana's permanent deletion the log held 99 lines; after she emptied the company bin (`DELETE …/customer_desk_company/recycle-bin`, `"removed":3`) it held 118. No line in either read records a permanent deletion or the emptying of a bin. The deletion line of the purged company still carries `"customer_number":"C-2002","name":"Pine Dental"` in its `old_value`.
+
+### 7. Retention
+
+The server restarted with `OS_RECYCLE_BIN_RETENTION_DAYS=90`, then Rita deleted Harbour Foods again:
+
+```text
+Harbour Foods   retentionDays 90   deleted 2026-12-21T22:59:32.339Z   purgeAfter 2027-03-21T22:59:32.339Z
+Quay Logistics  retentionDays 30   deleted 2026-12-21T22:56:33.765Z   purgeAfter 2027-01-20T22:56:33.765Z
+```
+
+### 8. The web app, driven by a scripted browser
+
+```text
+# as RITA
+dialog  Delete Company "Orchard Hotels"?  Are you sure you want to delete this record?
+        This also deletes their related records in: Contract.
+notice  Company "Orchard Hotels" moved to the recycle bin   [Undo]
+click   POST …/customer_desk_company/recycle-bin/_UcbZCrYCNvSpmwk/restore
+then    GET …/customer_desk_company/<orchard>  200
+
+# the recycle bin page
+RITA    No recycle bin to manage. You don't manage the recycle bin of any object. An administrator grants it per object.
+DANA    Record | Object | Deleted by | Deleted | Kept until
+        Mill Bakery | Company | Theo | 12/21/2026, 10:56:33 PM | 1/20/2027 | [Restore]
+        … 9 rows
+```
+
+### Sources, at the 19.0.0 tag
+
+- [The recycle bin's calls, who may make them, and its refusals](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L833).
+- [The two recycle bin grants](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105).
+- [The agent's delete tools and their confirmation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L815-L851).
+- [Why a deletion follows the record's owner](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/sharing-rules.mdx#L104-L108).
+- Microsoft, [Restore deleted Microsoft Dataverse table records](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records), read on 2026-12-21.

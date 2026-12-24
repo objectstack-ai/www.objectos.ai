@@ -1,0 +1,310 @@
+---
+title: "Enregistrements supprimés : qui a supprimé, et peut-on restaurer ?"
+description: "Restaurer des enregistrements supprimés, mesuré : un client est revenu avec ses deux contrats, et le journal d'audit a nommé qui a supprimé et qui a restauré."
+author: ObjectStack Team
+date: 2027-01-04
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Corbeille
+  - Piste d'audit
+  - Récupération de données
+  - Agents IA
+---
+
+**La réponse courte.** Oui, si le système a été conçu pour garder ce que les gens suppriment. Nous avons exécuté deux suppressions par script : un client supprimé par une collègue connectée, un autre supprimé comme le ferait un agent IA. Tous deux sont allés dans une corbeille avec leurs contrats. La collègue a annulé la sienne, et une gestionnaire des données a restauré le second. Les deux sont revenus avec leurs contrats, et le journal du système a nommé qui a supprimé et qui a restauré. À vous de décider : qui peut supprimer, qui peut annuler et qui peut supprimer définitivement sont trois permissions distinctes. Accordez-les séparément.
+
+*Mesuré sur ObjectStack 19.0.0 le 21 décembre 2026, sur l'application de démarrage open source avec un type d'enregistrement « contrat » ajouté. Des scripts ont envoyé chaque appel et piloté le navigateur ; aucun modèle d'IA n'est intervenu. Chaque requête et chaque réponse figure dans [La preuve](#la-preuve).*
+
+## Ce que nous avons fait, et ce qui est revenu
+
+Nous avons créé deux clients dans l'application de démarrage. Harbour Foods avait deux contrats et deux contacts ; Lakeside Clinic, un contrat et un contact. Un contrat appartient à son client : supprimer le client le supprime aussi. Un contact est seulement relié à son client : il reste, avec un lien vidé.
+
+Quatre utilisateurs de test partagent cette application. Tous peuvent voir et modifier chaque entreprise, et chacun a des droits différents sur les enregistrements supprimés :
+
+- **Rita** et **Omar** sont commerciaux. Ils peuvent supprimer, et restaurer ce qu'ils ont eux-mêmes supprimé.
+- **Theo** est intérimaire. Il peut supprimer, et rien de plus.
+- **Dana** est gestionnaire des données. Elle voit la corbeille, peut restaurer la suppression de n'importe qui et peut supprimer définitivement.
+
+Omar a aussi créé une clé d'accès, un long mot de passe destiné à un logiciel. Un agent qui se connecte avec elle agit en tant qu'Omar. Notre script a joué le rôle de l'agent : « l'agent d'Omar » désigne ici le script qui envoie les appels d'un agent avec la clé d'Omar, par le point de connexion MCP intégré à l'application. MCP, le Model Context Protocol, est la manière standard dont un agent IA appelle les outils d'un système.
+
+| Ce que nous avons fait | Ce que le système a répondu | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| Rita a supprimé Harbour Foods | Disparu de l'application, avec les deux contrats. Les deux contacts sont restés, leur lien vers l'entreprise vide. Une seule entrée de la corbeille contenait les **trois enregistrements**. | Un clic peut retirer plus d'un enregistrement. La corbeille les garde ensemble. |
+| L'agent d'Omar a demandé la suppression de Lakeside Clinic | **Refusé** tant que l'appel ne portait pas de confirmation, puis supprimé. L'entrée nommait Omar comme auteur de la suppression. | La suppression d'un agent arrive dans la même corbeille, au nom de la personne pour qui il travaille. |
+| L'agent d'Omar a tenté de supprimer une entreprise appartenant à Rita | **Refusé.** | Dans cette application, chacun ne supprime que les enregistrements qui lui appartiennent, et son agent aussi. |
+| Rita a tenté de restaurer la suppression d'Omar | **Refusé** : `You can restore only the records you deleted.` (Vous ne pouvez restaurer que les enregistrements que vous avez supprimés.) | Annuler sa propre erreur n'est pas un droit d'annuler celles de tous. |
+| Theo a supprimé sa propre entreprise et tenté d'annuler | Supprimée, puis l'annulation a été **refusée**. | Le droit de supprimer n'apporte pas le droit d'annuler. |
+| Rita a restauré Harbour Foods | Les trois enregistrements sont revenus sous leur identité d'origine. Un contact a été relié à nouveau ; l'autre, que Rita avait entre-temps rattaché à une autre entreprise, **est resté là où elle l'avait mis**. | Une restauration répare les liens qu'elle a rompus et n'écrase pas un travail plus récent. |
+| Dana a restauré Lakeside Clinic | L'entreprise et son contrat sont revenus, et son contact a été relié à nouveau. | Une personne au droit plus large peut réparer la suppression d'une autre, ou d'un agent. |
+| Dana a supprimé définitivement une troisième entreprise | Impossible à restaurer, même par elle. | C'est la seule étape sans retour, et le journal d'audit n'a pas noté qui l'a franchie. Donnez-la à très peu de personnes. |
+
+## Supprimer, annuler et supprimer définitivement sont trois droits
+
+Beaucoup de listes d'accès n'ont qu'une ligne pour la suppression : cette personne peut supprimer, ou non. Notre essai montre pourquoi c'est trop grossier. La ligne manquante, nous l'appelons **le droit d'annuler** : qui peut faire revenir un enregistrement supprimé, accordé à part et jamais déduit du droit de supprimer.
+
+Dans ObjectStack, chacun des trois s'accorde par type d'enregistrement. La [documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105) indique que le droit de restaurer ses propres suppressions ne vient pas avec le droit de supprimer, et Theo en est la preuve. Dans la configuration, nos commerciaux ont :
+
+```typescript
+customer_desk_company: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true,
+                         allowRestoreOwnDeleted: true },
+```
+
+Retirez la dernière ligne et vous avez Theo. Remplacez-la par `manageRecycleBin: true` et vous avez Dana, qui peut aussi vider la corbeille.
+
+Un réglage raisonnable pour la plupart des entreprises : donnez à toute personne qui peut supprimer le droit d'annuler ses propres suppressions, nommez un ou deux gestionnaires des données par domaine, et traitez « supprimer définitivement » comme une tâche d'administration.
+
+## L'annulation à l'écran
+
+Nous avons aussi refait une suppression dans l'application web, connectés en tant que Rita. L'application a d'abord demandé une confirmation et averti que les contrats liés partiraient aussi. Ensuite, un message a indiqué que l'entreprise était dans la corbeille (`moved to the recycle bin`) et proposé un bouton **Undo** (annuler). Un clic l'a fait revenir.
+
+Ce message est le raccourci de Rita. La page de la corbeille lui a dit `You don't manage the recycle bin of any object` (vous ne gérez la corbeille d'aucun objet) : une fois le message parti, elle n'a pas de liste de ses propres suppressions, et s'adresse à Dana. La page de Dana liste chaque enregistrement supprimé dans les domaines qu'elle gère, avec qui l'a supprimé, quand, et la date jusqu'à laquelle il est gardé, et un bouton pour restaurer sur chaque ligne.
+
+## Quand c'est un agent IA qui supprime
+
+Notre script, connecté avec la clé d'Omar comme le ferait un agent, avait les limites d'Omar. Il pouvait supprimer ses enregistrements, pas ceux de Rita. Trois détails comptent si vous laissez des agents travailler sur des données réelles.
+
+**Il doit déclarer que la suppression est confirmée.** Le premier appel a été refusé et rien n'a été supprimé. Le refus dit à l'agent quand il doit d'abord demander à une personne. Mais la confirmation est une déclaration de l'agent, pas une vérification qu'un humain a accepté. Notre script l'a simplement envoyée, et la suppression a eu lieu.
+
+**Une suppression en masse annonce d'abord le nombre.** Invité à supprimer tous les contacts ayant un certain intitulé de poste, l'outil n'a rien supprimé, a répondu que trois enregistrements correspondaient et a donné leurs identifiants. À l'appel confirmé, il a supprimé les trois, chacun avec sa propre entrée dans la corbeille.
+
+**Il ne peut pas annuler.** Parmi les 20 outils que proposait la connexion, aucun ne restaure un enregistrement, et la description de l'outil de suppression le dit elle-même. C'est à une personne de le faire. Ce partage est raisonnable : le logiciel qui a commis l'erreur ne peut pas l'effacer discrètement.
+
+Pour un agent aux pouvoirs bien plus larges, voyez [ce qui se passe quand un agent IA supprime une base de données de production](/fr/blog/when-ai-agent-deletes-production-database/).
+
+## Comment savoir qui a supprimé un enregistrement
+
+La corbeille répond tant que l'entrée y est. Le journal d'audit, la trace continue que tient le système de qui a changé quoi, répond aussi après.
+
+Pour la suppression de Harbour Foods du tableau, il contient six lignes : trois suppressions et trois restaurations, une par enregistrement, chacune avec Rita et l'heure. Pour Lakeside Clinic, il contient deux suppressions au nom d'Omar et deux restaurations au nom de Dana. Chaque ligne de restauration renvoie aussi à l'entrée de la corbeille d'où elle vient.
+
+Trois limites. La ligne de suppression nomme Omar, et rien dans cette ligne ne dit qu'un agent l'a faite. Lire le journal est une permission à part : Rita et Dana ont été refusées, et dans notre essai nous l'avons lu en tant qu'administrateur. Et le journal n'a pas de ligne pour la suppression définitive : quand Dana l'a faite, le journal d'audit n'a noté ni qui ni quand. [Nous avons signalé cette lacune](https://github.com/objectstack-ai/objectstack/issues/42681).
+
+Lire est une autre question que supprimer. Pour savoir qui a ouvert un enregistrement, voyez [l'audit des consultations](/fr/blog/prove-who-opened-a-customer-record-view-auditing/).
+
+## Quand une restauration est refusée
+
+Une restauration peut aussi être refusée pour une bonne raison. D'après la documentation, elle n'écrit alors rien. Nous avons provoqué trois refus :
+
+- **Le numéro est pris.** Une autre entreprise avait reçu entre-temps le numéro client de l'entreprise supprimée, qui doit être unique. Réponse : `another record now holds a value it must keep unique ('Customer Number')` (un autre enregistrement détient maintenant une valeur qui doit être unique). Quelqu'un doit décider quel enregistrement garde le numéro.
+- **L'enregistrement parent est encore dans la corbeille.** Un contrat a été supprimé, puis son entreprise. Restaurer le contrat seul a donné `Restore that record first.` (Restaurez d'abord cet enregistrement.)
+- **Le parent est supprimé définitivement.** Après la suppression définitive de cette entreprise par Dana, le contrat ne pouvait plus revenir du tout.
+
+## De combien de temps vous disposez
+
+Trente jours, sauf si vous changez ce réglage. Chaque entrée de notre essai portait une date limite à 30 jours. Nous avons ensuite fixé la durée à 90 jours et redémarré : une nouvelle suppression a été datée à 90 jours, tandis que l'entrée plus ancienne gardait ses 30. La durée est fixée au moment de la suppression ; l'allonger plus tard ne sauve pas ce qui est déjà dans la corbeille.
+
+Nous avons lu les dates ; nous n'avons pas attendu l'expiration d'une entrée.
+
+## D'autres moyens de récupérer des enregistrements supprimés
+
+La corbeille n'est pas propre à ObjectStack, et vous en avez peut-être déjà une.
+
+- **Microsoft Dataverse, la base de données derrière Dynamics 365.** La [documentation](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records) de Microsoft décrit comment garder les enregistrements supprimés de 1 à 90 jours et les restaurer. (Dynamics 365 [stocke ses données dans Dataverse](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-intro).) Un administrateur doit d'abord activer ce réglage, et ce qui a été supprimé avant ne peut pas être restauré. Si votre activité tourne sur Dynamics 365, vérifiez ce réglage aujourd'hui.
+- **Une sauvegarde de base de données.** Il vous en faut de toute façon. Elle couvre ce qu'une corbeille ne couvre pas : un serveur perdu, ou une mauvaise mise à jour sur de nombreux enregistrements. Mais une sauvegarde ramène toute la base à un moment antérieur. Pour récupérer un seul client, quelqu'un doit l'extraire à la main, ou bien vous perdez le travail fait depuis.
+- **Un marqueur « supprimé » dans un système sur mesure.** L'enregistrement reste en place, marqué comme supprimé, et chaque écran et chaque rapport doit penser à l'ignorer. C'est simple, et cela marche tant que personne n'oublie.
+
+Un système sur mesure n'a une corbeille que si quelqu'un l'a demandée. Cinq questions à poser à votre fournisseur ou à votre équipe :
+
+1. Si je supprime un client maintenant, où va-t-il, et pour combien de temps ?
+2. Ses contrats et ses liens reviennent-ils avec lui ?
+3. Qui peut annuler ma suppression, et puis-je le faire moi-même ?
+4. Pouvez-vous me montrer qui l'a supprimé et qui l'a restauré ?
+5. Les suppressions d'un agent IA suivent-elles le même chemin ?
+
+## Ce que cela ne résout pas
+
+- **Tout n'est pas gardé.** D'après la [documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806), les enregistrements propres à la plateforme, comme les comptes utilisateurs, ne passent pas par la corbeille, ni une suppression qui donne une condition (« tout ce qui correspond ») au lieu des enregistrements eux-mêmes. L'outil de masse de l'agent accepte une telle condition mais supprime enregistrement par enregistrement, et il a bien rempli la corbeille dans notre essai, comme deux appels qui suppriment une liste d'enregistrements d'un coup : une entrée par enregistrement. Demandez comment suppriment les tâches de nettoyage de votre application.
+- **Ce n'est pas un retour en arrière.** Une restauration ramène les enregistrements supprimés et rétablit les liens que personne n'a touchés depuis. Ben, le contact que Rita avait déplacé, est resté dans sa nouvelle entreprise.
+- **Les modifications ne sont pas annulées.** Un agent qui vide un champ ou change un montant n'a rien supprimé : il n'y a donc rien dans la corbeille.
+- **La suppression définitive n'a laissé aucune ligne dans le journal d'audit.** Dana a supprimé définitivement une entrée, puis a vidé toute la corbeille des entreprises. Le journal contient les suppressions d'origine, mais aucune ligne pour ces deux étapes. Tant que [cette lacune](https://github.com/objectstack-ai/objectstack/issues/42681) n'est pas comblée, c'est une raison de plus de donner ce droit à très peu de personnes.
+- **La suppression définitive n'est pas un effacement au sens de la vie privée.** Après elle, le journal d'audit gardait encore une copie du nom de l'entreprise et de son numéro client. La documentation [dit la même chose](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L392-L405).
+- **Attention aux enregistrements en attente d'approbation.** Un [signalement public](https://github.com/objectstack-ai/objectstack/issues/41580) sur la 19.0.0 décrit un enregistrement supprimé pendant que son approbation était en cours. Restauré, il était toujours au statut « Soumis » alors que son approbation avait été annulée : personne ne serait donc invité à trancher. Nous n'avons pas testé ce cas.
+- **Nous avons mesuré une seule configuration.** Une organisation sur un serveur de développement local, trois types d'enregistrement, une poignée d'enregistrements. Omar a le droit d'annuler ses propres suppressions, mais nous n'avons pas testé qu'il restaure celle faite avec sa clé. Nous n'avons pas testé non plus les fichiers joints, les automatisations, plusieurs organisations dans un même système, une grande suppression ni l'édition hébergée (cloud). Dana a atteint la page de la corbeille par son adresse : son entrée de menu est dans l'espace Setup (configuration), que son poste n'ouvrait pas.
+
+**En développement.** Une correction pour le cas des approbations, qui refuse la restauration, a été [fusionnée](https://github.com/objectstack-ai/objectstack/pull/42006) après la 19.0.0 et n'était dans aucune version publiée au moment de la mesure.
+
+## Pointez votre agent dessus
+
+Si un agent construit votre application, dites-lui, pour chaque type d'enregistrement, qui peut supprimer, qui peut annuler et qui peut supprimer définitivement, puis relisez les quelques lignes qu'il écrit. [Pointez votre agent sur ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) (en anglais) montre par où commencer. Pourquoi un agent devrait travailler avec les droits d'une personne : voyez [comment les agents IA restent dans les limites de permissions de l'entreprise](/fr/blog/ai-agent-business-data-security-boundaries/). Le vocabulaire est dans le glossaire en anglais, à [audit trail](/en/glossary/audit-trail/) et [MCP](/en/glossary/mcp/).
+
+{/* the-proof */}
+## La preuve
+
+Tout ce qui précède a été mesuré le 2026-12-21 sur ObjectStack **19.0.0**. `…` marque une coupe, `$B` vaut `http://localhost:3495`, et les noms entre chevrons représentent des identifiants d'enregistrement. Chaque appel a été envoyé par un script avec `fetch` ; les appels sont présentés par méthode et chemin. Aucun modèle n'est intervenu.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx create-objectstack@19.0.0 customer-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### Mise en place
+
+L'entreprise et le contact de l'application de démarrage, un champ texte unique `customer_number` sur l'entreprise, et un nouveau type d'enregistrement. `masterDetail` signifie « appartient à » : le contrat part avec son entreprise. Le contact de l'application de démarrage pointe vers son entreprise par un simple `lookup`.
+
+```typescript
+export const Contract = ObjectSchema.create({
+  name: 'customer_desk_contract',
+  sharingModel: 'controlled_by_parent',
+  …
+  fields: {
+    name: Field.text({ label: 'Contract', required: true, maxLength: 120 }),
+    company: Field.masterDetail('customer_desk_company', { label: 'Company', required: true }),
+    yearly_value: Field.number({ label: 'Yearly Value' }),
+  },
+});
+```
+
+Trois ensembles de permissions, chacun attribué par un poste du même nom. Chaque ensemble répète sa ligne pour l'entreprise, le contact et le contrat :
+
+```typescript
+const work = { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true };
+
+customer_desk_company: { ...work, allowRestoreOwnDeleted: true },  // Sales Rep: Rita, Omar
+customer_desk_company: work,                                       // Temp: Theo
+customer_desk_company: { ...work, manageRecycleBin: true },        // Records Manager: Dana
+```
+
+### 1. Rita supprime Harbour Foods ; Ben change d'entreprise
+
+```text
+# as RITA
+DELETE $B/api/v1/data/customer_desk_company/<harbour>
+200 {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO","success":true,"recycleBinEntryId":"B-593kudD3odk5Le"}
+
+GET …/customer_desk_contract/<support-2027>   404 {… "code":"RECORD_NOT_FOUND" …}
+GET …/customer_desk_contact/<ana>             200 {… "name":"Ana Ruiz","company":null …}
+PATCH …/customer_desk_contact/<ben>  {"company":"7xUkRsQMNpyKEHER"}   200
+```
+
+### 2. L'agent d'Omar supprime Lakeside Clinic par MCP
+
+```text
+# delete_record on Rita's company Orchard Hotels, with confirm: true
+"code": "PERMISSION_DENIED", … "status": 403
+
+# delete_record {"objectName":"customer_desk_company","recordId":"B9uYtCkaQmFcsaAQ"}
+"code": "ACTION_CONFIRMATION_REQUIRED",
+"message": "delete_record on 'customer_desk_company' record 'B9uYtCkaQmFcsaAQ' carries no confirmation — nothing was deleted.
+  Deleting is destructive even where the recycle bin keeps the record. When the human's request named exactly this one record,
+  that request is the approval: retry this call with 'confirm': true on the request. When the name matched more than one record,
+  or the request is a bulk delete, ask the human first, then retry.",
+"status": 428, …
+
+# the same call with "confirm": true
+{ "object": "customer_desk_company", "id": "B9uYtCkaQmFcsaAQ", "success": true, "recycleBinEntryId": "mNKKrzEAlJzFEzd6" }
+
+# delete_records {"objectName":"customer_desk_contact","where":{"title":"bulk-mcp"}}, then the same with "confirm": true
+"code": "ACTION_CONFIRMATION_REQUIRED", … "preview": { … "matched": 3, "wouldAttempt": 3, "cap": 200, … }
+{ … "matched": 3, "attempted": 3, "deleted": 3, "recycleBinEntries": [ … 3 entries … ], "refused": 0, … }
+```
+
+### 3. Qui peut lister et qui peut restaurer
+
+```text
+GET …/customer_desk_company/recycle-bin
+RITA, OMAR, THEO  403 "Listing the recycle bin of this object needs the recycle-bin manager permission on it."
+DANA              200
+  {"id":"mNKKrzEAlJzFEzd6", … "recordCount":2,"deletedBy":"<omar>","deletedAt":"2026-12-21T22:56:33.006Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:33.006Z","rows":[ …Lakeside Clinic…, …Equipment lease… ]}
+  {"id":"B-593kudD3odk5Le", … "recordCount":3,"deletedBy":"<rita>","deletedAt":"2026-12-21T22:56:32.470Z",
+   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:32.470Z","rows":[ …Harbour Foods…, …Support 2027…, …Installation… ]}
+
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore       (Omar's deletion)
+RITA  403 "You can restore only the records you deleted. Restoring a record someone else deleted needs
+           the recycle-bin manager permission on this object."
+THEO  403 "You do not have permission to perform this action. Contact your administrator if you need access."
+THEO, on the entry of his own deletion: the same 403
+```
+
+### 4. Les restaurations
+
+```text
+# as RITA
+POST …/customer_desk_company/recycle-bin/B-593kudD3odk5Le/restore
+200 {"success":true,"data":{… "recordId":"yJmoQ7AA7NttVOaO","rows":[
+      {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO"},
+      {"object":"customer_desk_contract","id":"KQ2Z60-4CSQZ8rn-"},
+      {"object":"customer_desk_contract","id":"BCc-OMeyp2IFVqbZ"}],"relinked":1}}
+GET <harbour>  "created_at":"2026-12-21T22:56:32.023Z" … "customer_number":"C-1001"   identical to before the delete
+GET <ana>      "company":"yJmoQ7AA7NttVOaO"     linked again
+GET <ben>      "company":"7xUkRsQMNpyKEHER"     left at Orchard Hotels
+
+# as DANA
+POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore
+200 … rows: the company and its contract, "relinked":1
+```
+
+### 5. Restaurations refusées et suppression définitive
+
+```text
+409 RESTORE_UNIQUE_VALUE_TAKEN      "This record cannot be restored: another record now holds a value it must keep unique ('Customer Number')."
+409 RESTORE_PARENT_IN_RECYCLE_BIN   "This record cannot be restored yet: the record it belongs to is in the recycle bin. Restore that record first."
+409 RESTORE_PARENT_PURGED           "This record cannot be restored: the record it belongs to was deleted for good."
+
+DELETE …/customer_desk_company/recycle-bin/<pine-dental-entry>
+RITA  403
+DANA  200 {"success":true,"data":{… "purged":true}}
+DANA, restoring it afterwards: 404 RECORD_NOT_FOUND
+```
+
+### 6. Le journal d'audit, lu en tant qu'administrateur
+
+`GET …/sys_audit_log`, réduit à quatre colonnes, avec des noms à la place des identifiants. Rita et Dana ont chacune reçu `403`.
+
+```text
+22:56:32.454  delete   Rita  customer_desk_contract  Installation
+22:56:32.466  delete   Rita  customer_desk_contract  Support 2027
+22:56:32.480  delete   Rita  customer_desk_company   Harbour Foods
+22:56:32.997  delete   Omar  customer_desk_contract  Equipment lease
+22:56:33.010  delete   Omar  customer_desk_company   Lakeside Clinic
+…
+22:56:33.375  restore  Rita  customer_desk_company   Harbour Foods    {"event":"recycle_bin.restore","entry_id":"B-593kudD3odk5Le"}
+22:56:33.377  restore  Rita  customer_desk_contract  Support 2027     …
+22:56:33.378  restore  Rita  customer_desk_contract  Installation     …
+22:56:33.593  restore  Dana  customer_desk_company   Lakeside Clinic  {"event":"recycle_bin.restore","entry_id":"mNKKrzEAlJzFEzd6"}
+22:56:33.594  restore  Dana  customer_desk_contract  Equipment lease  …
+```
+
+Après la suppression définitive par Dana, le journal comptait 99 lignes ; après qu'elle a vidé la corbeille des entreprises (`DELETE …/customer_desk_company/recycle-bin`, `"removed":3`), il en comptait 118. Aucune ligne des deux lectures ne note une suppression définitive ni le vidage d'une corbeille. La ligne de suppression de l'entreprise définitivement supprimée porte toujours `"customer_number":"C-2002","name":"Pine Dental"` dans son `old_value`.
+
+### 7. Durée de conservation
+
+Le serveur a redémarré avec `OS_RECYCLE_BIN_RETENTION_DAYS=90`, puis Rita a de nouveau supprimé Harbour Foods :
+
+```text
+Harbour Foods   retentionDays 90   deleted 2026-12-21T22:59:32.339Z   purgeAfter 2027-03-21T22:59:32.339Z
+Quay Logistics  retentionDays 30   deleted 2026-12-21T22:56:33.765Z   purgeAfter 2027-01-20T22:56:33.765Z
+```
+
+### 8. L'application web, pilotée par un navigateur scripté
+
+```text
+# as RITA
+dialog  Delete Company "Orchard Hotels"?  Are you sure you want to delete this record?
+        This also deletes their related records in: Contract.
+notice  Company "Orchard Hotels" moved to the recycle bin   [Undo]
+click   POST …/customer_desk_company/recycle-bin/_UcbZCrYCNvSpmwk/restore
+then    GET …/customer_desk_company/<orchard>  200
+
+# the recycle bin page
+RITA    No recycle bin to manage. You don't manage the recycle bin of any object. An administrator grants it per object.
+DANA    Record | Object | Deleted by | Deleted | Kept until
+        Mill Bakery | Company | Theo | 12/21/2026, 10:56:33 PM | 1/20/2027 | [Restore]
+        … 9 rows
+```
+
+### Sources, au tag 19.0.0
+
+- [Les appels de la corbeille, qui peut les faire, et ses refus](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L833).
+- [Les deux permissions de la corbeille](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105).
+- [Les outils de suppression de l'agent et leur confirmation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L815-L851).
+- [Pourquoi une suppression suit le propriétaire de l'enregistrement](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/sharing-rules.mdx#L104-L108).
+- Microsoft, [Restore deleted Microsoft Dataverse table records](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records), consulté le 2026-12-21.
