@@ -1,13 +1,20 @@
 ---
-title: "One set of deals, every view you need"
-description: "Drag a deal on the board, and the list has the new stage. See the same deals on a calendar, and your contracts on a Gantt chart."
-hook: "How many copies of the same data do you keep?"
-status: draft
+title: One set of deals, every view you need
+description: Drag a deal on the board, and the list has the new stage. See the same deals on a calendar, and your contracts on a Gantt chart.
+hook: How many copies of the same data do you keep?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 44
+video:
+  url: https://media.objectos.ai/data-views/en/9cad549246-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 47648420
+date: 2026-12-24
 ---
 
 One sheet for the pipeline, one for the calendar, one for the boss. In this short there is one set of deals, and the board, the list and the calendar are ways to look at it.

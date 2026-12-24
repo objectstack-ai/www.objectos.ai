@@ -1,13 +1,20 @@
 ---
-title: "A website form that becomes a lead"
-description: "A visitor fills in a public form. It becomes a lead, goes to a sales rep, and comes with a deadline."
-hook: "Someone filled in your website form. Who follows up?"
-status: draft
+title: A website form that becomes a lead
+description: A visitor fills in a public form. It becomes a lead, goes to a sales rep, and comes with a deadline.
+hook: Someone filled in your website form. Who follows up?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 43
+video:
+  url: https://media.objectos.ai/lead-form/en/f84be728c0-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 46649189
+date: 2026-12-24
 ---
 
 Inquiries from a website often sit in a shared mailbox. Here a visitor sends a public form, and moments later a sales rep has the lead, with a reminder to follow up within three days.
