@@ -6,6 +6,7 @@ status: draft
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
+cover: ./cover.zh-Hans.jpg
 channels: []
 ---
 

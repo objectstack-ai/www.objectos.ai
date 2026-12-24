@@ -1,15 +1,22 @@
 ---
-title: 工单一到严重，马上升级
+title: 工单标成严重，马上升级
 description: 把工单优先级改成严重，系统马上换服务经理接手，给客户负责人建紧急任务，并通知原来的客服。
-hook: 系统停了，工单还在排队？
+hook: 客户那边停机了，工单还在排队？
 status: draft
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
+cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 40
+video:
+  url: https://media.objectos.ai/critical-case/zh-Hans/6db6282fce-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 38805401
 ---
 
-客户的系统停了，最怕工单还排在队里，没人知道该找谁。这支短片看一张工单被改成“严重”之后，系统接着做了哪几件事。
+客户那边停机了，最怕工单还排在队里，没人知道该找谁。这支短片看一张工单被改成“严重”之后，系统接着做了哪几件事。
 
 ## 你会看到
 
@@ -20,9 +27,9 @@ channels: []
 
 ## 文字稿
 
-客户系统停了，工单还在排队？
+客户那边停机了，工单还在排队？
 
-客服打开工单，把优先级从中改成严重，点更新。
+客服打开工单，把优先级改成严重，点更新。
 
 工单马上升级，负责人换成服务经理，四小时内要解决。
 
