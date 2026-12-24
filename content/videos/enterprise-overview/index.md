@@ -1,13 +1,20 @@
 ---
-title: "ObjectOS Enterprise: AI on your own servers"
+title: 'ObjectOS Enterprise: AI on your own servers'
 description: Runs on your own servers. Access follows your org chart, and every AI call is on the record.
 hook: Can you use AI when your data can't leave the building?
-status: draft
+status: published
 category: enterprise
 voice: ai
 recordedWith: ObjectOS Enterprise (image built locally, test license)
 cover: ./cover.en.jpg
 channels: []
+duration: 69
+video:
+  url: https://media.objectos.ai/enterprise-overview/en/ddab9dd4e8-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 75698841
+date: 2026-12-24
 ---
 
 Some data is not allowed outside the company, and people still want to use AI on it. This film shows how ObjectOS Enterprise handles both.

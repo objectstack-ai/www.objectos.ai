@@ -2,12 +2,19 @@
 title: Ask HotCRM a question, get a number you can check
 description: Ask about your business data in one sentence. You get the total, a chart and where the number came from, counted only from records you can see.
 hook: How many reports does it take to answer one question?
-status: draft
+status: published
 category: ai
 voice: ai
 recordedWith: HotCRM 7.1.0 on ObjectOS Enterprise (built locally)
 cover: ./cover.en.jpg
 channels: []
+duration: 73
+video:
+  url: https://media.objectos.ai/ask-data/en/b3421075aa-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 79947110
+date: 2026-12-24
 ---
 
 Someone needs a number now, and the usual way is to open a few reports and add things up. This film asks for it in one sentence in HotCRM, then opens the answer to see how the number was computed.
