@@ -6,7 +6,14 @@ status: draft
 category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
+cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 60
+video:
+  url: https://media.objectos.ai/build-flow/zh-Hans/2e72c7fe88-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 50087054
 ---
 
 申请提了没人知道，事情就耽误了。这一课画出第一张流程图，让系统去提醒。
