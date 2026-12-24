@@ -20,8 +20,8 @@ const page = {
     heroTitle: 'Five things it is weighed against. It is none of them.',
     lead:
       `The word ontology covers several different kinds of thing in 2026, and the products that use it solve different problems. This page sets ObjectStack beside the five a reader is most likely to weigh it against — three that use the word and two that answer the same question without it — then says where each of them is stronger and where ObjectStack is not a fit today. What it is instead: ${p.t2}`,
-    primary: { label: 'Point your agent at ObjectStack', href: '/en/agent-developer/' },
-    secondary: { label: 'What the ontology is', href: '/en/ontology/' },
+    primary: { label: 'Book a demo', href: '/en/contact/' },
+    secondary: { label: 'Point your agent at ObjectStack', href: '/en/agent-developer/' },
     metrics: [
       { value: '5 kinds', label: 'of thing it is weighed against — three that use the word ontology, and two that answer the same question without it' },
       { value: '4 places', label: 'where another category is stronger, stated on this page: existing data estates, reasoning, algorithm-heavy work, ecosystem maturity' },

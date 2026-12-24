@@ -109,13 +109,11 @@ export async function navMenus(locale: Locale, pathname: string): Promise<NavMen
       more: [
         plain('platform', page('platform')),
         plain('tour', page('product-tour')),
-        plain('compare', page('compare')),
         plain('security', securityPath(locale)),
       ],
       footer: [
         plain('dataModeling', page('data-modeling')),
         plain('appUi', page('app-ui')),
-        plain('approvals', page('approvals')),
         plain('trustCenter', page('trust-center')),
       ],
     },
@@ -162,8 +160,8 @@ export async function navMenus(locale: Locale, pathname: string): Promise<NavMen
           entries: [entry('objectstack', OBJECTSTACK_URL), entry('github', GITHUB_REPO_URL), entry('ontology', page('ontology'))],
         },
       ],
-      card: filmCard('ai-build-app', 'claude-code-tutorial', 'objectstack-overview'),
-      more: [],
+      card: filmCard('claude-code-tutorial', 'objectstack-overview', 'ai-build-app'),
+      more: [plain('compare', page('compare'))],
       footer: [
         plain('aiNative', clusterPath(locale, 'ai-native-app-platform')),
         plain('fde', page('forward-deployed-engineers')),

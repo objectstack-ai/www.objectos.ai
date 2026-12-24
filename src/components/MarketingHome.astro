@@ -1,7 +1,8 @@
 ---
 import type { ImageMetadata } from 'astro';
-import { Image } from 'astro:assets';
+import FaqList from './FaqList.astro';
 import FilmTile from './FilmTile.astro';
+import HomeShot from './HomeShot.astro';
 import { marketingPagePath } from '../content-pages/registry';
 import { CONTACT_URL } from '../lib/contact';
 import { HOME_FILMS, introduced } from '../lib/film-copy';
@@ -28,16 +29,23 @@ const ph = (text: string): string => clauseHtml(text, locale);
 // every other language shows the English one, and its alt texts say so.
 const SHOTS = import.meta.glob<ImageMetadata>('../assets/home/*.webp', { eager: true, import: 'default' });
 const interfaceLanguage = locale === 'zh-Hans' || locale === 'zh-Hant' ? 'zh' : 'en';
-const shot = (name: string): ImageMetadata => {
-  const found = SHOTS[`../assets/home/${name}-${interfaceLanguage}.webp`];
-  if (!found) throw new Error(`MarketingHome: no picture src/assets/home/${name}-${interfaceLanguage}.webp`);
-  return found;
+const picture = (name: string): ImageMetadata | undefined => SHOTS[`../assets/home/${name}-${interfaceLanguage}.webp`];
+interface Picture {
+  src: ImageMetadata;
+  phone?: ImageMetadata;
+  /** Left out on a phone, where its words would be too small to read. */
+  wideOnly?: boolean;
+}
+const shot = (name: string): Picture => {
+  const src = picture(name);
+  if (!src) throw new Error(`MarketingHome: no picture src/assets/home/${name}-${interfaceLanguage}.webp`);
+  return { src, phone: picture(`${name}-phone`) };
 };
 
 const heroShots = [shot('rule'), shot('approval')];
 // In the order of `homeCopy.steps`.
-const steps = [
-  { href: page('ai'), shots: [shot('ai-request'), shot('ai-board')] },
+const steps: { href: string; shots: Picture[] }[] = [
+  { href: page('ai'), shots: [{ ...shot('ai-request'), wideOnly: true }, shot('ai-board')] },
   { href: page('permissions'), shots: [shot('ai-refused')] },
   { href: page('permissions'), shots: [shot('list-manager'), shot('list-own')] },
   { href: page('analytics'), shots: [shot('ask')] },
@@ -73,8 +81,8 @@ const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
               <strong>{caption.title}</strong>
               {caption.line}
             </figcaption>
-            <Image
-              src={heroShots[index]}
+            <HomeShot
+              {...heroShots[index]}
               alt={caption.alt}
               widths={[480, 800, 1200, 1600]}
               sizes="(max-width: 860px) 92vw, 560px"
@@ -100,8 +108,8 @@ const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
           </div>
           <div class="pad">
             {step.shots.map(({ alt }, at) => (
-              <div class="shot">
-                <Image src={steps[index].shots[at]} {alt} widths={[480, 800, 1200, 1500]} sizes="(max-width: 860px) 88vw, 650px" loading="lazy" />
+              <div class:list={['shot', { 'wide-only': steps[index].shots[at].wideOnly }]}>
+                <HomeShot src={steps[index].shots[at].src} phone={steps[index].shots[at].phone} {alt} widths={[480, 800, 1200, 1500]} sizes="(max-width: 860px) 88vw, 650px" loading="lazy" />
               </div>
             ))}
           </div>
@@ -149,16 +157,7 @@ const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
 
   <section class="band faq" aria-labelledby="faq-title">
     <h2 id="faq-title">{copy.faqTitle}</h2>
-    <div>
-      {
-        copy.faqs.map((faq, index) => (
-          <details open={index === 0}>
-            <summary>{faq.question}</summary>
-            <p>{faq.answer}</p>
-          </details>
-        ))
-      }
-    </div>
+    <FaqList faqs={copy.faqs} />
   </section>
 
   <section class="band closing on-field" aria-labelledby="closing-title">
@@ -281,11 +280,6 @@ const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
     background: #fff;
     box-shadow: 0 22px 50px -18px rgb(11 18 64 / 40%);
   }
-  .shot img {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
   figcaption {
     padding: 0.85rem 1.2rem;
     border-bottom: 1px solid #e3e6f0;
@@ -386,22 +380,10 @@ const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
 
   .faq {
     --ground: var(--brand-soft);
+    --faq-line: color-mix(in srgb, var(--brand) 22%, transparent);
     display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    grid-template-columns: minmax(max-content, 4fr) minmax(0, 8fr);
     gap: clamp(1.25rem, 4vw, 3.75rem);
-  }
-  details {
-    border-bottom: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
-  }
-  summary {
-    min-height: 44px;
-    padding: 1.05rem 0;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  details p {
-    padding-bottom: 1.25rem;
-    color: var(--ink-soft);
   }
 
   .closing {
@@ -438,6 +420,9 @@ const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
     }
     .films ul {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .wide-only {
+      display: none;
     }
   }
 </style>
