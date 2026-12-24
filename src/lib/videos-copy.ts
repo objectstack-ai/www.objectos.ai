@@ -12,6 +12,8 @@ export interface VideosCopy {
   courses: string;
   course: string;
   lessons: (n: number) => string;
+  /** On the large card: the button to the film. */
+  watch: string;
   startCourse: string;
   soon: string;
   aiVoice: string;
@@ -35,6 +37,7 @@ const zhHans: VideosCopy = {
   courses: '系列课程',
   course: '课程',
   lessons: (n) => `${n} 节`,
+  watch: '播放视频',
   startCourse: '开始学习',
   soon: '即将上线',
   aiVoice: '配音由 AI 合成',
@@ -64,6 +67,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     courses: 'Courses',
     course: 'Course',
     lessons: (n) => (n === 1 ? '1 lesson' : `${n} lessons`),
+    watch: 'Watch the video',
     startCourse: 'Start the course',
     soon: 'Coming soon',
     aiVoice: 'AI-generated voice',
@@ -87,6 +91,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     courses: 'コース',
     course: 'コース',
     lessons: (n) => `全 ${n} 回`,
+    watch: '動画を再生',
     startCourse: 'コースを始める',
     soon: '近日公開',
     aiVoice: 'AI による合成音声',
@@ -108,6 +113,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     courses: 'Kurse',
     course: 'Kurs',
     lessons: (n) => (n === 1 ? '1 Lektion' : `${n} Lektionen`),
+    watch: 'Video ansehen',
     startCourse: 'Kurs starten',
     soon: 'Demnächst',
     aiVoice: 'KI-generierte Stimme',
@@ -129,6 +135,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     courses: 'Cursos',
     course: 'Curso',
     lessons: (n) => (n === 1 ? '1 lección' : `${n} lecciones`),
+    watch: 'Ver el vídeo',
     startCourse: 'Empezar el curso',
     soon: 'Próximamente',
     aiVoice: 'Voz generada con IA',
@@ -150,6 +157,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     courses: 'Cours',
     course: 'Cours',
     lessons: (n) => (n === 1 ? '1 leçon' : `${n} leçons`),
+    watch: 'Regarder la vidéo',
     startCourse: 'Commencer le cours',
     soon: 'Bientôt disponible',
     aiVoice: 'Voix générée par IA',
@@ -171,6 +179,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     courses: '강좌',
     course: '강좌',
     lessons: (n) => `${n}강`,
+    watch: '동영상 재생',
     startCourse: '강좌 시작',
     soon: '공개 예정',
     aiVoice: 'AI 합성 음성',
