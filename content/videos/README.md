@@ -13,6 +13,8 @@ content/videos/
     notes.zh-Hans.md       只在仓库里用：分镜、备注、视频号等平台的文案
 content/courses/
   <课程>/index.zh-Hans.md  课程：章节，以及每章有哪几支片子
+content/topics/
+  <专题>/index.zh-Hans.md  专题：围绕一件事挑几支片子，按 `films` 的顺序排
 ```
 
 ## 地址
@@ -22,6 +24,7 @@ content/courses/
 | 视频总览 | `/zh-Hans/videos/` |
 | 一个分类 | `/zh-Hans/videos/topics/build/` |
 | 一支片子 | `/zh-Hans/videos/discount-approval/` |
+| 一个专题 | `/zh-Hans/videos/series/sales/` |
 | 一门课程 | `/zh-Hans/courses/build-first-app/` |
 | 成片文件 | `media.objectos.ai/<片子>/<语言>/<版本>-2160p.mp4` |
 
@@ -37,6 +40,10 @@ content/courses/
 | `build` | 后台开发 | 建表、流程、权限、接口 |
 | `enterprise` | 企业部署 | 自己的服务器、模型和审计 |
 | `stories` | 业务故事 | 一笔生意从头到尾 |
+
+## 专题
+
+想把几支短片放在一起发，就做一个专题，不剪合集。一支片子可以进好几个专题。没上线的片子不会显示，专题里至少有一支上线后，专题页才出现，所以可以先把后面的片子写进 `films`。
 
 ## 语言
 

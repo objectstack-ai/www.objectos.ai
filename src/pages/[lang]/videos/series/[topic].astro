@@ -1,0 +1,97 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import FilmCard from '../../../../components/FilmCard.astro';
+import { LOCALES, htmlLang, segToLocale, videosPath, type Locale } from '../../../../lib/i18n';
+import { hubRoutes, topicPath, topicsIn, videosCopy } from '../../../../lib/videos';
+
+export async function getStaticPaths() {
+  const bySlug = new Map<string, Map<Locale, number>>();
+  for (const locale of LOCALES) {
+    for (const topic of await topicsIn(locale)) {
+      bySlug.set(topic.slug, (bySlug.get(topic.slug) ?? new Map()).set(locale, topic.textLocale === locale ? 1 : 0));
+    }
+  }
+  return [...bySlug].flatMap(([slug, own]) => {
+    const { locales, noindex, alternates, navAlternates } = hubRoutes(own, (l) => topicPath(l, slug));
+    return locales.map((locale) => ({
+      params: { lang: locale, topic: slug },
+      props: { noindex: noindex(locale), canonical: topicPath(noindex(locale) ? 'en' : locale, slug), alternates, navAlternates },
+    }));
+  });
+}
+
+const locale = segToLocale(Astro.params.lang!)!;
+const copy = videosCopy[locale];
+const topic = (await topicsIn(locale)).find(({ slug }) => slug === Astro.params.topic)!;
+const text = topic.textLocale === locale ? undefined : htmlLang(topic.textLocale);
+---
+
+<Base title={`${topic.title} · ${copy.title}`} description={topic.description} {locale} {...Astro.props}>
+  <nav class="crumbs" aria-label={copy.breadcrumb}>
+    <a href={videosPath(locale)}>{copy.title}</a>
+    <span aria-hidden="true">/</span>
+    <span>{copy.topics}</span>
+  </nav>
+  <header lang={text}>
+    <h1>{topic.title}</h1>
+    <div class="text" set:html={topic.html} />
+  </header>
+  <p class="count">{copy.films(topic.films.length)}</p>
+  <ol>
+    {
+      topic.films.map((film) => (
+        <li>
+          <FilmCard {film} {locale} showCategory={false} />
+        </li>
+      ))
+    }
+  </ol>
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+    color: var(--muted);
+    font-size: var(--fs-14);
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .crumbs a:hover {
+    color: var(--ink);
+  }
+  h1 {
+    margin: 0 0 var(--sp-4);
+    font-family: var(--font-display);
+    font-size: var(--fs-h1);
+    line-height: var(--lh-display);
+    text-wrap: balance;
+  }
+  .text {
+    max-width: var(--measure-prose);
+    color: var(--ink-soft);
+    font-size: var(--fs-17);
+    line-height: var(--lh-prose);
+  }
+  .count {
+    margin: var(--sp-6) 0 var(--sp-4);
+    color: var(--muted);
+    font-size: var(--fs-14);
+  }
+  ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+    gap: var(--sp-7) var(--sp-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+</style>
