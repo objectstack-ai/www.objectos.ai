@@ -1,5 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
-import type { Locale } from './i18n';
+import type { Locale, PillStatus } from './i18n';
+import { isLive } from './release';
 import {
   TERMS,
   termBySlug,
@@ -15,18 +16,29 @@ export interface PostGroup {
 }
 
 type PostData = CollectionEntry<'blog'>['data'];
-type StatusKey = PostData['status'];
 
-const PUBLIC_STATUSES: StatusKey[] = ['published'];
-const includeArchived =
-  import.meta.env.DEV || import.meta.env.CONTENT_INCLUDE_ARCHIVED === 'true';
+const includeArchived = import.meta.env.CONTENT_INCLUDE_ARCHIVED === 'true';
 
+/** Published, and its `date` has come (src/lib/release.ts). */
 export function isPublicPost(data: PostData): boolean {
-  return PUBLIC_STATUSES.includes(data.status);
+  return data.status === 'published' && isLive(data);
 }
 
+/**
+ * Whether a post gets pages and listings at all. Every list, feed, sitemap and
+ * route reads posts through `getPostGroups`, so a post this refuses is nowhere
+ * on the site. `astro dev` shows everything, with a pill on what is not live.
+ */
 export function shouldExposePost(data: PostData): boolean {
-  return includeArchived || isPublicPost(data);
+  return (
+    import.meta.env.DEV || isPublicPost(data) || (includeArchived && data.status === 'archived')
+  );
+}
+
+/** The pill for a post that is not live; `undefined` for one that is. */
+export function pillStatus(data: PostData): PillStatus | undefined {
+  if (data.status !== 'published') return data.status;
+  return isLive(data) ? undefined : 'scheduled';
 }
 
 /** Split an entry id like "my-post.zh-Hans" into { slug, locale }. */

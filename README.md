@@ -2,10 +2,18 @@
 
 ## Content publishing
 
-Blog posts default to `status: published`. The writing and confirmation happen
-in the conversation before the file lands here, so production builds treat
-published posts as ready to index. Use `status: archived` only when a post should
-be kept in the repository but removed from public blog routes and sitemaps.
+A post goes live on its `date`, not when it is merged. `status` says whether it
+may:
+
+- `published` (the default): live from 00:00 UTC (08:00 Beijing) on its `date`.
+  Merged earlier, it waits: no page, no listing, no feed or sitemap entry. The
+  deploy workflow rebuilds the site every day at 02:07 UTC to publish what is due.
+- `draft`: never built. `pnpm dev` shows drafts and waiting posts with a pill.
+- `archived`: was live; kept in the repository, off the site.
+
+`pnpm content:lint` lists every post that is not live yet, with its day. To see
+the site as it will be on a given day: `RELEASE_AS_OF=2027-01-18 pnpm build`.
+This repository is public, so a merged post can be read on GitHub before its day.
 
 Useful commands:
 

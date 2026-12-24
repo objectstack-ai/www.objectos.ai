@@ -41,9 +41,11 @@ const blog = defineCollection({
       date: z.coerce.date(),
       updated: z.coerce.date().optional(),
 
-      // Publishing lifecycle — `astro check` fails on an invalid value.
+      // Publishing lifecycle — `astro check` fails on an invalid value. A
+      // `draft` is never built; `published` is built from its `date` on
+      // (src/lib/release.ts), so a finished post can be merged ahead.
       status: z
-        .enum(['published', 'archived'])
+        .enum(['draft', 'published', 'archived'])
         .default('published'),
 
       // Opt-out from the "every published post has an English original" gate in

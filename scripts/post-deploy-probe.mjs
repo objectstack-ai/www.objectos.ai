@@ -27,10 +27,10 @@
 //
 // ─── How the newest post is derived ────────────────────────────────────────
 //
-// From the content collection of the checked-out commit, not from the clock or
-// the live site: `readNewestPost` in scripts/lib/post-dates.mjs picks the
+// From the content collection of the checked-out commit, not from the live
+// site: `readNewestPost` in scripts/lib/post-dates.mjs picks the
 // first item of `/rss.xml` (equally, the first "Latest Articles" card on
-// `/en/blog/`) — English, `status: published`, `date` descending, ties broken
+// `/en/blog/`) — English, live today (src/lib/release.ts), `date` descending, ties broken
 // by slug descending — with the same id derivation the build uses.
 // The job checks out the same SHA the deploy job built, so this is a URL that
 // deploy must have published. When that commit added a post, its 200 also
