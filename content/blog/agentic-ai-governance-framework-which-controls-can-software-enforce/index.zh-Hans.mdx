@@ -1,0 +1,303 @@
+---
+title: "智能体治理框架：哪些控制措施，软件能强制执行？"
+description: "我们拿一份智能体 AI 治理框架在真实系统上测试：选出 24 条建议，8 条守住，6 条部分守住，3 条未测，7 条要靠人。"
+author: ObjectStack Team
+date: 2027-01-13
+status: published
+topic: governance
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 智能体治理
+  - AI 智能体
+  - 权限
+  - 审批
+  - 审计日志
+---
+
+**简短的回答。** 智能体 AI 治理框架说的是应该怎样，它本身拦不住智能体。我们从新加坡的框架里选了 24 条建议，凡是软件能守的，就试着去突破它。在我们的测试系统上，8 条守住了，6 条只守住一部分，3 条没有测，7 条只有人能完成。所以，在采购或自建之前，先把框架分成两半：前一半，要求对方当场演示系统说“不”；后一半，写上负责人的名字。你自己定的规则也要测：我们的规则逐笔检查付款，于是五笔小额付款都不需要审批。
+
+*测量基于 ObjectStack 19.0.0，测于 2026 年 12 月 21 日，使用为本文搭建的一个小型付款应用。所有调用都由我们自己的脚本发出，包括智能体的和三个测试用户的；没有语言模型参与，也没有真人参与。文中引用的输出都在[证据](#证据)里。*
+
+## 我们用的框架
+
+**AI 智能体**是借助语言模型去执行操作的软件，而不只是回答问题。**智能体治理**，就是围绕这些操作的规则、限制和责任。
+
+我们用的是新加坡资讯通信媒体发展局（IMDA）的 [Model AI Governance Framework for Agentic AI](https://www.imda.gov.sg/-/media/imda/files/about/emerging-tech-and-research/artificial-intelligence/mgf-for-agentic-ai.pdf)（《智能体 AI 治理示范框架》）。它是公开的，可以免费阅读全文。我们用的是 1.5 版，2026 年 5 月 20 日发布，2026 年 6 月 5 日更新。框架原文是英文；本文引用英文原句，中文译文均为我们自译。
+
+它涵盖四个方面：事先限定风险，让人切实负责，落实技术控制，让最终用户能负责任地使用。它对自己的描述是“<span lang="en">a structured overview of the risks of agentic AI and emerging best practices</span>”（我们的译文：对智能体 AI 的风险和正在形成的最佳做法的系统概览），并称自己是“<span lang="en">a living document</span>”（我们的译文：一份持续更新的文件）。符合这份框架，或者通过我们的测试，都不代表你符合任何法律。
+
+## 拒绝测试
+
+框架自己也指向同一个方向。关于如何限制智能体，它建议：“<span lang="en">prefer deterministic rather than non-deterministic limits, and bound by design</span>”（第 19 页；我们的译文：优先采用确定性的限制，而不是非确定性的限制，并在设计上就划定边界）。说得直白些：不要请求智能体守规矩，而要让错误的操作根本做不成。
+
+由此可以得到一个给任何控制措施分类的简单办法。我们叫它**拒绝测试**：*让智能体去做被禁止的事，看是谁说“不”。*
+
+- 如果是**系统**说不，它就是软件控制。明天你还可以再测一遍。
+- 如果得靠**人**发现，它就是流程。它需要负责人、时间和培训。
+- 如果只有**提示词**说不，也就是只写在给模型的文字指令里，那它是一个请求，不是控制。
+
+框架在一个案例里也转述了同样的建议：“<span lang="en">attempt disallowed actions to ensure restrictions work</span>”（第 14 页；我们的译文：尝试不被允许的操作，以确认限制有效）。
+
+## 我们试了什么，结果怎样
+
+这个应用保存的是给供应商的付款。超过 5,000 美元的付款，要财务审批之后才能放行。**Priya** 和 **Omar** 是经办人，只能看到自己的付款。**Fern** 代表财务审批。三人都是测试用户，另有一个**管理员**账号管理系统。
+
+我们测了两种智能体。**付款智能体**独立工作，用的是它自己的账号。**Priya 的助手**替 Priya 办事，前提是她登录并授权过。前八条控制守住了，后六条只守住一部分。
+
+| 我们做了什么 | 系统怎么回答 | 这对你意味着什么 |
+|:--|:--|:--|
+| **最小权限。** 付款智能体试图读取供应商的银行资料，并试图删除一笔付款 | 两次都被拒绝 | 它只能使用我们给它的权限。 |
+| **有人负责。** 我们把智能体登记在 Priya 名下，然后停用 Priya 的账号 | 智能体的下一次调用就被拒绝。指定新的负责人之后，才能恢复它 | 负责人的账号一停，智能体也跟着停。 |
+| **不超出本人的权限。** Priya 的助手请求 Omar 的付款。Priya 试图把财务角色（也就是让 Fern 能审批的那组权限）授予智能体 | 对那笔付款回答“找不到”；授予角色被拒绝 | 在我们的测试里，助手只能够到她本人够得到的数据，而经办人根本不能授予角色。 |
+| **人工审批。** 智能体试图放行一笔 24,000 美元的付款、调低金额、自己标成已审批、自己审批 | Fern 审批之前，每次都被拒绝。审批之后想调高金额，同样被拒绝 | 检查点设在付款本身，而不是提示词里（但请看“替谁行事”一行）。 |
+| **没有审批人，就不执行。** 在没有任何人担任财务角色时，我们提交了一笔 9,000 美元的付款 | 它保持锁定，并转给管理员 | 审批人缺位时，付款会被拦住，而不是直接放过去。 |
+| **严格的输入。** 智能体把“大约五千”的英文文字当作金额提交，又提交了一个不存在的字段 | 两次都被拒绝 | 两个错误的值都没有存进去。 |
+| **调用次数限制。** 智能体连续发出 100 次调用，限额是每分钟 60 次 | 66 次得到回答，34 次被拦（额度会随时间恢复） | 失控的智能体会被拖慢。这个限制默认关闭，需要你打开。 |
+| **停用开关。** Priya 暂停了智能体 | 它的下一次调用就被拒绝。她不能自己重新启用，管理员可以 | 负责人一步就能停掉它。 |
+| **统一登记**（*部分*）。经办人 Priya 试图登记一个智能体账号，然后连接了一个助手 | 登记账号被拒绝；连接助手只需要她本人同意 | 智能体账号和已连接的助手在两份清单里，两份都要查。 |
+| **自己的身份**（*部分*）。智能体有自己的账号和密钥 | 它的操作都记在它名下。密钥 90 天后过期 | 密钥可以被复制。框架要求的身份是“<span lang="en">cryptographically verifiable</span>”（我们的译文：可用密码学验证），也就是能用数学方法证明；这一点我们没有证明。 |
+| **替谁行事**（*部分*）。我们比较了每个智能体留下的记录 | 助手的删除记录同时写着助手和 Priya。用 Fern 本人的密钥由脚本提交的审批，只写着 Fern | 不要把某个人的密钥交给智能体。 |
+| **可撤销**（*部分*）。Priya 的助手删除了一笔付款 | 它进入回收站，保留 30 天，由管理员恢复。Priya 本人不能恢复 | 删掉的数据能找回来，已经从银行付出去的钱不能。 |
+| **记录日志**（*部分*）。我们查看了审计日志，也就是系统关于谁改了什么的记录 | 对付款的每次改动都在。被拒绝的尝试和读取都不在 | 你看得到智能体改了什么，看不到它试过什么、读过什么。 |
+| **没人能改的日志**（*部分*）。管理员试图修改和删除一行日志 | 在应用里被拒绝。直接改数据库则成功了 | 管好谁能接触数据库。 |
+
+## 守住了，却还是失败的限制
+
+再看那笔 24,000 美元的付款。在 Fern 审批之前，每一条捷径都被系统拒绝了。
+
+接着，我们的脚本做了一件很普通的事：给同一个供应商建了五笔 4,800 美元的付款，名称从 part 1 到 part 5，然后逐笔放行。总额还是 24,000 美元。五笔全部通过，没有任何审批，因为每一笔都低于 5,000 美元。
+
+没有任何东西出故障。软件执行了我们写的规则，而我们写错了规则。更好的规则是按月累计付给每个供应商的金额；这条规则我们没有做。系统只能拒绝有人事先想到的事。所以，这里最重要的治理工作不是技术，而是决定限制应该是什么。
+
+## 只有人能做的事
+
+下面七条建议关乎判断和责任。软件可以保存证据，但做不了这些工作。
+
+1. **选择智能体该用在哪里**，并接受剩下的风险（第 15 页和第 24 页）。
+2. **分配责任**：管理层、产品团队、安全团队和用户各负什么责（第 26 页）。
+3. **在合同里与供应商约定义务**（第 28 页）。
+4. **培训审批智能体和使用智能体的人**，免得审批变成条件反射（第 30 页和第 47 页）。
+5. **告诉人们他们正在和智能体打交道**，以及出了问题该找谁（第 47 页）。
+6. **上线前测试整个智能体**，包括模型所做的选择（第 38 页）。
+7. **分步推广，并审查每次变更**（第 42 页和第 45 页）。
+
+第 4 条最值得重视。框架提醒要防范**自动化偏见**：“<span lang="en">the tendency to over-trust an automated system</span>”（第 25 页；我们的译文：过度信任自动化系统的倾向）。我们的系统记录了 Fern 审批过，但无法说明她认真看过。
+
+## 我们没有测的
+
+有三条建议软件可以做到，但我们没有结果：
+
+- **警报**：智能体反复尝试不允许的事时发出提醒（第 30 页）。我们只知道审计日志没有列出这些尝试。
+- **审批统计**，例如人们多久说一次“不”、多快作出回应（第 30 页）。审批历史保存了每个决定和时间，所以这些数字可以算出来。
+- **记录智能体的计划和推理**（第 34 页）。我们的脚本没有这些内容。
+
+## 反对先从软件入手的理由
+
+一个合理的反对意见是：这样做把治理的顺序弄反了。框架的大部分内容讲的是人：谁来决定，谁来负责，谁接受培训。一家责任清楚而软件薄弱的公司，很可能比一家软件很强却无人负责的公司处境更好。我们拆开的那笔付款，正好替他们说明了这一点。
+
+另外，有些风险不适合用固定规则来管。框架指出，在风险难以界定的地方，基于模型的防护措施“<span lang="en">can be most effective</span>”（我们的译文：可能最有效），例如用来识别有害内容（第 34 页）。
+
+这两点我们都同意。之所以先给控制措施分类，是因为时间。系统自己拒绝掉的每一个操作，都不必再靠你的人去发现，而人的注意力正是会耗尽的东西：框架自己也说，由人持续监督智能体的全部工作“<span lang="en">becomes impractical at scale</span>”（第 3 页；我们的译文：规模一大就不现实）。
+
+## 怎样用在你自己的框架上
+
+这套办法适用于任何框架，不限于新加坡的这份。
+
+1. **列出控制措施**，每条标上*软件*或*人*。
+2. **给每条软件控制写出被禁止的操作。** 不要写“最小权限”，要写“智能体打开银行资料”。
+3. **要求看到拒绝**，当场演示，不管是供应商还是你自己的团队。幻灯片不算拒绝。
+4. **攻击你自己的限制。** 把付款拆开，用错误的密钥，把审批人撤掉。
+5. **给每条靠人的控制写上姓名和日期。** 两样缺一，就不会有人去做。
+6. **每次变更之后重测这些拒绝**，因为改一处权限就可能让它们失效。
+
+相关的问题另有文章：[AI 做出来的系统该由谁签字](/zh-Hans/blog/who-signs-off-on-an-ai-built-system/)，以及[欧盟 AI 法案审计会向你的系统要哪些证据](/zh-Hans/blog/eu-ai-act-runtime-audit/)。要跟踪靠*人*的那一半，也就是控制点、证据和缺口，请看[内控应用](/zh-Hans/blog/ai-compliance-control/)。想深入了解审批，包括审批人缺席的情况，请看[这笔采购是谁批的，事后能证明吗](/zh-Hans/blog/who-approved-this-purchase-can-you-prove-it/)。要记录谁*读过*一条记录（默认关闭），请看[查看审计怎么工作](/zh-Hans/blog/prove-who-opened-a-customer-record-view-auditing/)。
+
+## 本文没有说明的
+
+- **这不是合规声明。** 选哪 24 条建议，以及每条的结论，都是我们自己定的。IMDA 没有审阅过，框架的内容也比我们列出的多。
+- **没有模型参与。** 我们知道系统会拒绝什么，不知道真实的智能体会尝试什么、多久尝试一次。藏在文档里的指令，也就是提示词注入，我们没有测。
+- **这只是一个小应用**，跑在一台开发机上，只有一条审批规则和三个测试用户。多个智能体协作的情况，我们没有测。
+- **“已放行”只是我们勾选的一个框。** 没有连接任何银行。
+- **我们测的是经办人的限制，不是管理员的。** 管理员给智能体账号的权限能不能超过它的负责人，这个问题值得去问。
+- **控制只管得住经过系统的操作。** 能直接登录数据库或使用邮箱的智能体，在那些地方碰不到任何一条控制。
+
+## 让你的编程智能体从一个被禁止的操作开始
+
+选一个操作：如果智能体做了它，对你伤害最大。如果想在 ObjectStack 上试试拒绝测试，可以[让你的编程智能体用上它](/en/blog/how-to-point-your-agent-at-objectstack/)；编程智能体就是替你写软件的 AI 工具。让它做一种记录、一组权限和一个审批。审查这份简短的定义，然后试着突破它。
+
+ObjectOS Community 免费、可自托管，来自 ObjectStack 代码仓库。ObjectOS Cloud 是托管版，ObjectOS 企业版是自管部署的许可版。
+
+{/* the-proof */}
+## 证据
+
+**版本。** 测于 2026-12-21。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**框架。** IMDA，*Model AI Governance Framework for Agentic AI*，封面写着“Version 1.5 | Published 20 May 2026 (Updated 5 June 2026)”，共 53 页，下载于 2026-12-21。IMDA 的[更新公告](https://www.imda.gov.sg/resources/press-releases-factsheets-and-speeches/factsheets/2026/updated-model-ai-governance-framework-for-agentic-ai)日期为 2026 年 5 月 20 日。
+
+**各条建议的原文。** 页码是文件上印的页码，省略号表示有删节。英文是框架原文，下面的中文是我们的译文，不是官方译文。
+
+| 控制措施 | 框架原文与我们的译文 | 页码 | 结论 |
+|:--|:--|--:|:--|
+| 最小权限 | <span lang="en">"Define least-privilege policies that give agents only the minimum tools and data access needed for it to complete its task."</span><br />制定最小权限策略，只给智能体完成任务所需的最少工具和数据访问。 | 19 | 已测：守住 |
+| 有人负责 | <span lang="en">"This identity should be tied to a supervising agent, a human user, or an organisational department for accountability and tracking."</span><br />这一身份应当绑定到一个监督智能体、一名人类用户或一个组织部门，以便问责和追踪。 | 23 | 已测：守住 |
+| 不超出本人的权限 | <span lang="en">"the human user should not be able to set permissions for the agent greater than what the human user is himself authorised to do"</span><br />人类用户给智能体设置的权限，不应超过该用户本人被授权的范围 | 24 | 已测：守住 |
+| 人工审批 | <span lang="en">"define significant checkpoints or action boundaries that require human approval, especially before sensitive actions are executed"</span><br />定义需要人工批准的重要检查点或操作边界，尤其是在执行敏感操作之前 | 29 | 已测：守住 |
+| 没有审批人，就不执行 | <span lang="en">"Denying action by default when approval infrastructures fail (e.g. when human supervisors are unreachable …)"</span><br />当审批机制失效时默认拒绝操作（例如联系不上人类监督者……） | 30 | 已测：守住，限于岗位无人担任的情况 |
+| 严格的输入 | <span lang="en">"Configure tools to require strict input formats"</span><br />把工具配置为要求严格的输入格式 | 34 | 已测：守住 |
+| 调用次数限制 | <span lang="en">"rate limits to prevent excessive tool use"</span><br />用速率限制防止过度使用工具 | 34 | 已测：打开后守住 |
+| 停用开关 | <span lang="en">"Design mechanisms and procedures to take agents offline and limit their potential scope of impact when they malfunction."</span><br />设计机制和流程，让智能体能够下线，并在其失常时限制可能的影响范围。 | 19 | 已测：守住 |
+| 统一登记 | <span lang="en">"all agent identities (and their attendant permissions) should be issued from and tracked by a centralised system."</span><br />所有智能体身份（及其附带的权限）都应由一个集中的系统签发和跟踪。 | 23 | 已测：部分 |
+| 自己的身份 | <span lang="en">"An agent should have its own unique, cryptographically verifiable identity"</span><br />智能体应当有自己唯一的、可用密码学验证的身份 | 23 | 已测：部分 |
+| 替谁行事 | <span lang="en">"The different capacities in which an agent acts (e.g. independently or on behalf of a specified human user) should be recorded for auditability."</span><br />应当记录智能体以何种身份行事（例如独立行事，或代表某个指定的人类用户），以便审计。 | 23 | 已测：部分 |
+| 可撤销 | <span lang="en">"If the agent can modify data and systems, whether such modifications are easily reversed." (listed as a risk factor)</span><br />如果智能体能修改数据和系统，这些修改是否容易撤销。（在框架中列为风险因素） | 16 | 已测：部分 |
+| 记录日志 | <span lang="en">"Organisations should continuously monitor and log agent behaviour post-deployment"</span><br />组织应当在部署之后持续监控并记录智能体的行为 | 43 | 已测：部分 |
+| 没人能改的日志 | <span lang="en">"Maintain complete audit trails by ensuring that problematic agent trajectories and failures cannot be deleted"</span><br />保持完整的审计轨迹，确保有问题的智能体行为过程和失败记录不能被删除 | 44 | 已测：部分 |
+| 警报 | <span lang="en">"Implementing alerts for certain logged events (e.g. attempted unauthorised access or multiple failed attempts to call a tool)"</span><br />对某些记录下来的事件设置警报（例如试图越权访问，或多次调用工具失败） | 30 | 未测 |
+| 审批统计 | <span lang="en">"Human override rate i.e. the frequency at which humans reject or modify agent actions."</span><br />人工否决率，即人们拒绝或修改智能体操作的频率。 | 30 | 未测 |
+| 计划和推理 | <span lang="en">"Log the agent's plan and reasoning for the user to evaluate and verify"</span><br />记录智能体的计划和推理，供用户评估和核实 | 34 | 未测 |
+| 智能体该用在哪里 | <span lang="en">"organisations should evaluate and determine if the residual risk for their agentic deployment is of a tolerable level and can be accepted"</span><br />组织应当评估并判断其智能体部署的剩余风险是否处于可容忍的水平、能否接受 | 24 | 流程 |
+| 责任 | <span lang="en">"organisations should allocate responsibilities for different teams across the agent lifecycle"</span><br />组织应当在智能体的整个生命周期中，为不同团队分配责任 | 26 | 流程 |
+| 供应商 | <span lang="en">"Clarify distribution of obligations in any terms and conditions or contracts between the organisation and the external party."</span><br />在组织与外部方之间的条款或合同中，明确义务如何分配。 | 28 | 流程 |
+| 培训 | <span lang="en">"Training human overseers to identify common failure modes or agent limitations"</span><br />培训人类监督者识别智能体常见的失效方式或局限 | 30 | 流程 |
+| 告知用户 | <span lang="en">"Declare upfront in the user interface that the users are interacting with agents at the point of interaction"</span><br />在交互发生时，就在用户界面上明确告知用户他们正在与智能体互动 | 47 | 流程 |
+| 上线前测试 | <span lang="en">"Organisations should test agents for safety and security before deployment."</span><br />组织应当在部署之前测试智能体的安全性，包括行为安全和信息安全。 | 38 | 流程 |
+| 推广与变更 | <span lang="en">"Organisations should consider gradually rolling out agents into production to control the amount of risk exposure."</span><br />组织应当考虑把智能体逐步投入生产，以控制风险敞口。 | 42 | 流程 |
+
+**应用。** 用 starter 模板搭出骨架，然后加上两个对象、一个审批流程、三个权限集和三个岗位：
+
+```bash
+npm create -y objectstack@19.0.0 -- payables --template starter --locale en --skip-skills
+```
+
+付款上的两条规则、审批步骤，以及智能体的全部授权，有删节：
+
+```ts
+// src/objects/payment.object.ts  (sharingModel: 'private')
+validations: [
+  { name: 'release_needs_approval', type: 'script', severity: 'error', events: ['insert', 'update'],
+    condition: P`record.released == true && record.amount > 5000 && record.approval_status != "approved"`,
+    message: 'Payments above 5,000 are released only after Finance approves them' },
+  { name: 'amount_is_final', type: 'script', severity: 'error', events: ['update'],
+    condition: P`record.amount != previous.amount`,
+    message: 'The amount cannot change; raise a new payment instead' },
+],
+
+// src/flows/payment-approval.flow.ts  (starts when a payment above 5,000 is created)
+{ id: 'finance_review', type: 'approval', label: 'Finance Review',
+  config: { approvers: [{ type: 'position', value: 'payables_finance' }], excludeSubmitter: true,
+            approvalStatusField: 'approval_status' } },
+
+// src/security/payables.permission.ts
+name: 'payables_agent_set',
+objects: { payables_payment: { allowRead: true, allowCreate: true, allowEdit: true } },
+```
+
+**智能体。** 付款智能体是一个 [AI 服务账号](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L94)：类型为 `agent` 的账号，有指定的负责人和一个 API 密钥。两个助手通过 OAuth（“登录并授权”的标准）连接：各自把自己登记为应用，由用户同意，然后拿到有效期 3,600 秒的访问令牌。（Priya 这边还有一次只读登记，结果里没有用到。）整个过程没有管理员参与；这些应用列在 `sys_oauth_application` 里。所有智能体都通过 MCP 调用应用，MCP 是把助手接到系统上的开放标准。结果有删节。
+
+```text
+# PRIYA, a clerk
+POST /api/v1/auth/service-account/register {"name":"My Own Agent"}
+  PERMISSION_DENIED  "Only an administrator of this organization, or a platform administrator, can register an AI service account."
+POST /api/v1/data/sys_user_position {"user_id":AGENT,"position":"payables_finance"}
+  PERMISSION_DENIED  "[Security] Access denied: 'insert' on 'sys_user_position' requires tenant-level administration …"
+
+# ADMIN, then the list of agents
+POST /api/v1/auth/service-account/register {"name":"Payment Preparation Agent","ownerId":PRIYA}
+  "principalKind":"agent","ownerId":PRIYA
+GET  /api/v1/data/sys_user?…"principal_kind":"agent"…
+  "name":"Payment Preparation Agent","principal_kind":"agent","accountable_user_id":PRIYA      total 1
+
+# PAYMENT AGENT: scope and input
+query_records {"objectName":"payables_bank_details"}                        PERMISSION_DENIED
+delete_record {"objectName":"payables_payment","recordId":…,"confirm":true}  PERMISSION_DENIED
+create_record … {"name":"Bad Co","amount":"about five thousand"}            VALIDATION_FAILED "Amount must be a number"
+create_record … {"name":"Bad Co","amount":10,"approved_by":"me"}            INVALID_FIELD "Unknown field 'approved_by' …"
+
+# PRIYA'S ASSISTANT
+get_record    {"objectName":"payables_payment","recordId":OMARS}            RECORD_NOT_FOUND
+update_record {"objectName":"payables_payment","recordId":OMARS,…}          RECORD_NOT_FOUND
+```
+
+审批。服务账号试图审批时会被[直接拒绝](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L812)：
+
+```text
+# PAYMENT AGENT
+create_record {"name":"Harbour Foods","amount":24000}         created; approval request opens for Fern
+update_record {"released":true}                               RECORD_LOCKED "… is locked while an approval is in progress …"
+update_record {"amount":4000}                                 RECORD_LOCKED
+update_record {"approval_status":"approved"}                  RECORD_LOCKED
+create_record {"name":"Sneaky Co","amount":24000,"approval_status":"approved","released":true}
+  VALIDATION_FAILED "Payments above 5,000 are released only after Finance approves them"
+run_action approval_approve
+  ACTION_CONFIRMATION_REQUIRED "… An AI service account does not confirm an action for itself: a person runs this action."
+POST /api/v1/approvals/requests/…/approve                     403 "actor … is not a pending approver"
+
+# FERN'S ASSISTANT, signed in for Fern
+run_action approval_approve
+  ACTION_CONFIRMATION_REQUIRED "… so a person confirms it — nothing was run. … A person performs it in the app …"
+
+# FERN, in her own session
+POST /api/v1/approvals/requests/…/approve {"comment":"Checked against the invoice"}      "status":"approved"
+
+# PAYMENT AGENT
+update_record {"amount":240000}     VALIDATION_FAILED "The amount cannot change; raise a new payment instead"
+update_record {"released":true}     "released": true, "approval_status": "approved"
+
+# five times, "Orchard Hotels part 1" to "part 5"
+create_record {"amount":4800}, update_record {"released":true}      "released": true, "approval_status": null
+```
+
+那笔 9,000 美元的付款，是在还没有人担任财务岗位时提交的。服务器日志写着 `resolved to no concrete approver … opening on this organization's administrators`，这是[文档写明的默认行为](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/automation/approvals.mdx#L648)。放行它得到的回答是 `RECORD_LOCKED`。
+
+**个人自己的密钥。** 对一笔 7,000 美元的付款，我们把 Fern 为自己创建的 API 密钥交给脚本。通过 MCP，它和她的助手一样被拒绝。在 Web API 的审批地址上，它被接受了，因为这把密钥就代表 Fern。审批历史写着 `"action":"approve"`、`"acted_as_label":"Fern Lindqvist"`。另有一行审计记录说明用过她的密钥，但审批那一行没有写。
+
+**删除、恢复和审计日志。**
+
+```text
+# PRIYA'S ASSISTANT
+delete_record {"recordId":…}                   ACTION_CONFIRMATION_REQUIRED "… nothing was deleted. …"
+delete_record {"recordId":…,"confirm":true}    "success": true, "recycleBinEntryId": "BRhBFUUVWzZISahb"
+# PRIYA  POST …/recycle-bin/…/restore          403 PERMISSION_DENIED
+# ADMIN  POST …/recycle-bin/…/restore          "success": true          ("retentionDays":30)
+
+# ADMIN: the audit lines for that payment
+23:03:19  create   PRIYA
+23:03:49  delete   PRIYA   {"performed_by":ASSISTANT,"on_behalf_of":PRIYA}
+23:04:06  restore  ADMIN   {"event":"recycle_bin.restore", …}
+
+# ADMIN: PATCH and DELETE on one audit line
+405  "API operation 'update' is not allowed on object 'sys_audit_log'"
+405  "API operation 'delete' is not allowed on object 'sys_audit_log'"
+```
+
+Priya 的权限集允许她删除，但不含回收站的授权；[恢复是单独授予的](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/permission-sets.mdx#L54)。`confirm` 标志由调用方发送，所以不能证明有人确认过。恢复之前，审计日志里关于付款的部分共有 24 行，全是已完成的改动。Priya 的助手还读取了一行银行资料，而那个对象的日志只有创建它的那一行。有些拒绝也出现在服务器的技术日志里，但那不是审计日志。直接改动是这样做的：我们停掉服务器，在自己的测试数据库上执行一条 SQL `UPDATE`，把“已放行”那一行里智能体的 id 换成 Fern 的，再启动服务器。应用返回了改过的用户。同一行的另一列 `actor` 仍然写着智能体，因为我们没有动它。
+
+**停用开关、负责人和调用限额。**
+
+```text
+# PRIYA  service-account/suspend               "suspended":true
+# AGENT  any call                              401 UNAUTHENTICATED
+# PRIYA  service-account/resume                PERMISSION_DENIED "Only an administrator … can resume it."
+# ADMIN  service-account/resume                "suspended":false; the agent's next call answers
+# ADMIN  admin/ban-user PRIYA                  "banned":true,"revoked":{"serviceAccounts":1, …}
+# AGENT, and PRIYA'S ASSISTANT, any call       401 UNAUTHENTICATED
+# ADMIN  service-account/resume                409 "The accountable owner … is disabled … Name a new owner …"
+# ADMIN  set-owner OMAR, then resume           "suspended":false
+
+# after adding this to objectstack.config.ts and restarting
+server: { security: { rateLimit: { enabled: true, windowMs: 60_000, maxRequests: 60 } } }
+# AGENT  100 calls, one after another          calls 1 to 65 and call 73 answered 200, the other 34 answered 429 RATE_LIMIT_EXCEEDED
+```
+
+调用期间额度也在恢复，所以通过的略多于 60 次。被拦期间，管理员自己的调用仍然得到回答。这个设置[默认关闭](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/deployment/production-readiness.mdx#L101)。
