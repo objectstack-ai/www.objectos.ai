@@ -1,0 +1,303 @@
+---
+title: "本体语义层：AI 问数和报表，指标口径怎么统一？"
+description: "本体语义层把一个指标只定义一次。实测中，改动一处赢单率公式，Agent 的查询结果和仪表盘一起从 87.5% 变为 97.9%。"
+author: ObjectStack Team
+date: 2027-01-01
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - 语义层
+  - 本体
+  - AI Agent
+  - 仪表盘
+---
+
+**简短的回答**。 本体语义层把每个业务数字只定义一次，定义就写在它所统计的记录之上。AI Agent 和仪表盘都去查这个定义，而不是各算各的。在我们的测试里，Agent 的查询和仪表盘给出的赢单率都是 87.5%。我们在一个地方改了定义，两边都变成 97.9%。选哪个公式仍然是你的事。如果有两个定义同名，系统会让 Agent 先问你指的是哪一个；如果一个定义都没有，系统会让它直接从记录里算，并说明这一点。
+
+*基于 ObjectStack 19.0.0 实测，即 2026 年 12 月 21 日新安装得到的版本；用的是开源 CRM 示例和它自带的十二条商机。没有 AI 模型参与：Agent 会发出的请求由脚本发送，仪表盘由浏览器打开。所有请求和响应见[证据](#证据)。*
+
+## 先把几个词说清楚
+
+- [**本体**](/zh-Hans/glossary/ontology/)是业务记录的共同定义：什么是一条商机，它经过哪些阶段，属于哪个客户。
+- [**语义层**](/zh-Hans/glossary/semantic-layer/)是业务数字的共同定义：「赢单率」是什么意思，可以按什么拆分。
+- **本体语义层**，就是把后者写在前者之上。赢单率用商机和阶段来定义，而不是用数据库的表来定义。
+- **指标**是这一层里的一个数字。它有名称、公式、一段大白话说明，以及大家对它的其他叫法。系统把这样定义出来的数字称为*受治理的指标*（governed metric）。
+
+这两层有什么不同、一个项目需要哪一层，见[另一篇文章](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)。本文只检验一个承诺：报表和 AI 对同一个人给出同一个数字。两边我们用的是同一个管理员账号。能看到的商机不同，两个人得到的数字也会不同，[之前那次销售管道测试](/zh-Hans/blog/can-you-trust-the-ai-pipeline-number/)已经测过。
+
+## 我们做了什么，得到了什么
+
+示例应用里没有赢单率，所以我们写了一个：赢下的商机数除以已有结果的商机数，「已有结果」指赢单或丢单。我们把它放到应用的销售仪表盘上，再通过 AI Agent 使用的连接去查它。
+
+| 我们做了什么 | 系统怎么回答 | 对你意味着什么 |
+|:--|:--|:--|
+| 像 Agent 那样查 `win rate`（赢单率），同时打开仪表盘 | 两处都是 **87.5%** | 一个定义，两个读者，一个数字。 |
+| 查 `close rate`，这是我们给同一指标登记的另一个叫法 | 同一个指标 | 只要有人登记过，销售就可以用自己的说法。 |
+| 不用指标，直接要各阶段的商机数和金额 | 赢单七条，丢单一条，四条仍在进行，并附金额。没有赢单率 | 原料都对，但谁来做除法，谁就在选公式。 |
+| 把定义从数条数改成算金额 | 两处都是 **97.9%**。仪表盘自己的文件没有动 | 只需评审一处改动，我们检查的两个读者都跟着变了。 |
+| 加入另一个团队的第二个「赢单率」 | 没有给数字。给 Agent 的指示是：问用户指的是哪一个 | 团队之间的分歧以一个问题的形式出现，而不是两份报表。 |
+| 查 `conversion rate`（转化率），没有人登记过这个词 | 没有匹配。给 Agent 的指示是：从记录里算出来，并**说明没有使用受治理的指标** | 缺少定义并不会拦下答案，只会给它贴上标签。 |
+| 查 `total pipeline`，它是同一个仪表盘上一张卡片（仪表盘上的一个小方块）的标题 | 没有匹配，尽管卡片上显示 710,000 | 仪表盘上有的数字，Agent 不一定找得到。 |
+
+## 一个问题，四个都站得住的答案
+
+问销售团队赢单率是多少，算起来似乎很简单。可是就这十二条示例商机，同一组正确的原料能支持四种读法：
+
+- **87.5%**：八条有结果的商机赢了七条。
+- **58.3%**：全部十二条商机赢了七条，进行中的也算在内。
+- **97.9%**：有结果的 705,000 里赢下 690,000，算金额而不是条数。
+- **48.8%**：全部 1,415,000 里赢下 690,000，算金额，并把进行中的也算在内。
+
+这里没有一个是算错的。每一个都是公司可能选用的公式，在会上都说得通。所以换一个更好的模型并不能解决问题。能力更强的 Agent 除法会做得更稳，但它无从知道你的销售总监指的是哪一种除法，因为数据里哪儿都没有写。
+
+这四个除法是我们自己做的，数据取自表格第三行的回答。我们没有让模型来选，所以不会说哪种读法被选中的频率有多高。我们只想说明：这些记录对四种读法都成立。如果 Agent 每次都为问题现写一条数据库查询（text-to-SQL），它每次都要重新做一遍这个选择，而且未必会告诉你。
+
+## 改一处，两个读者都跟着变
+
+共同定义有没有用，不看写下它的那天，要看它变更的那天。
+
+我们扮演一位销售总监，决定赢单率应该按金额计算。改动只有一个文件，新增十二行，删除十行，大白话说明也包括在内。仪表盘没有改。应用重新构建之后，仪表盘卡片和 Agent 的查询都给出 97.9%。按客户拆分的结果也同步变化：唯一有丢单的那个客户，两边都从 66.7% 变为 80%。
+
+![同样两张仪表盘卡片在改动前后的样子：赢单率从 87.5% 变为 97.9%，客户 Initech 的柱子从约 67% 升到 80%](./win-rate-before-after.webp)
+
+*左：改动前。右：改动后。仪表盘第二次绘制时客户的顺序变了，请按名称对比：Initech 在左图是第一根柱子，在右图是中间那根。*
+
+之所以能这样，是因为两边都不保存公式。仪表盘卡片说的是「显示赢单率」，Agent 的请求说的是「给我赢单率」，公式只存在于指标里。文档写明了这条规则：报表和仪表盘[按名称选取数字](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L18-L21)。
+
+它也改变了你要评审的东西。说明是定义的一部分，所以这次改动读起来就是一句销售总监可以批准的话：「按商机条数」变成了「按商机金额」。Agent 拿到数字的同时也拿到这句话，因此可以告诉读者这是哪一种赢单率。
+
+这次跳变本身值得提醒一句。赢单率一夜之间涨了十个点，看上去像好消息，其实只是有人改了公式。凡是按名称来查这个指标的读者，系统都会一起更新；但它不会告诉他们，过去是用另一种方法算的。这个通知要由你来发。
+
+## 影子定义：只有仪表盘知道的口径
+
+表格最后一行，值得拿到你自己的系统里查一查。示例的仪表盘上有一张叫 `Total Pipeline`（管道总额）的卡片，显示 710,000。我们像 Agent 那样去查 `total pipeline`，什么也没匹配到。
+
+原因在于规则写在哪里。这张卡片背后的共享指标，是全部商机的总额，赢单和丢单都算在内。「只算进行中的商机」这一条，是[卡片自己身上的筛选条件](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/dashboards/pipeline.dashboard.ts#L44-L53)。我们把它叫作**影子定义**：一条只存在于某张图表里的业务规则，人看得到它的结果，按名称去查却找不到它。这张卡片的问题，我们[已经提交给 ObjectStack 项目](https://github.com/objectstack-ai/objectstack/issues/42681)。
+
+一家已经有语义层的公司，仍然会得到两个数字，原因就在影子定义。人在屏幕上读到 710,000。Agent 找不到叫这个名字的指标，被要求从记录里自己算，于是只能猜「总额」包含什么。单单「pipeline」这个词会引出什么，[那次测试](/zh-Hans/blog/can-you-trust-the-ai-pipeline-number/)里有写。
+
+修起来很小。我们把筛选条件从卡片移到一个新指标里，把 `pipeline` 和 `total pipeline` 登记为它的叫法，再让卡片指向它。卡片仍然显示 710,000，而 Agent 的查询现在能找到这个指标，也回答 710,000。
+
+由此得到一条简单的规则：说明*看哪一块*的筛选（本季度、这个大区）可以留在图表上；说明*这个数字是什么意思*的筛选（只算进行中的商机、不含退款）应当写进指标。
+
+## 两个定义会引出提问，没有定义只会贴标签
+
+人们很容易以为，有了语义层，Agent 只要拿不准就会问。在我们试过的三种情形里，系统只在其中两种让它去问。
+
+**有两个定义时，它会问**。我们以一个虚构的销售运营团队的名义，加了第二个数据集（一组有名称的指标），里面也有一个按金额计算的「赢单率」。查询把两个都列了出来，让 Agent 去问用户指的是哪一个，并且 `compute nothing until they answer`（用户回答之前什么都不要算）。请注意这是在什么时候发现的：是在提问的时候。应用自带的检查让两个定义都通过了，没有就重名发出警告。文档说，指标[在共享数据集中只定义一次，所以两个仪表盘不可能对数字的含义有分歧](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/capabilities/analytics.mdx#L25)。只有一个定义时，这句话成立。在我们的测试里，没有什么能阻止别人再加一个同名的定义；直接查询时，两者分别给出 87.5% 和 97.9%。我们没有为它另建第二个仪表盘。
+
+**差一点就匹配时，它通常会问**。`win rate by value`（按金额的赢单率）没有完全匹配，但系统把我们的指标列为一种可能的读法。它的指示是向用户确认，除非这个问题需要一种该指标给不出的拆分。
+
+**没有定义时，它不会问**。对 `conversion rate`（转化率）、`forecast`（预测）和 `quota attainment`（配额完成率），指示都是从记录里回答，并说明没有使用受治理的指标。这个默认做法是合理的，因为大多数问题并不涉及指标。但有些团队正是把赢单率叫作转化率，而系统没有提示两者有关。这里有两件事能保护你：把大家真正在用的词登记进去；看到「没有使用受治理的指标」时，就把它读作「公式是有人猜的」。
+
+## 支持数据仓库语义层的理由
+
+如果贵公司已经有数据仓库（把各个系统的数据集中存放一份的地方），上面还有语义层，那么做全公司的报表，它是更强的选择，本文并不是让你搬家的理由。
+
+- **它给出同样的承诺，覆盖更多数据**。dbt 是数据团队用来在数据仓库里加工数据的工具。它的文档说，指标定义一旦改变，[凡是用到它的地方都会刷新](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)。它的指标定义在团队于仓库中建好的数据模型之上，而不是在某一个应用里面。
+- **它同样向 Agent 开放**。dbt 提供[面向 AI 工具的连接](https://docs.getdbt.com/docs/dbt-ai/about-mcp)，其中包括查询它的语义层。该页面说，这让 AI 工具能以一致、受治理的方式访问指标。
+- **历史数据在那里有归宿**。公司通常把过去的数据存在仓库里，所以去年的数字可以在那里重新计算。两种做法都不会替你保留旧公式：dbt 的页面说，改过的定义会在各处刷新；在我们的测试里，旧公式也被替换掉了。
+
+本体语义层多出来的，是位置。指标就在产生商机的应用里，用的是实时记录，和「谁能看到这些记录」的规则在同一个地方。这些规则我们这次没有测。这个位置适合运营类问题，比如销售主管问本周的情况，也适合根本没有数据仓库的公司。很多公司会两者并用。这样的话，两层对赢单率的定义必须一致，而这又是一个要由人来做的决定。
+
+## 指标口径怎么统一：先花一小时
+
+1. 列出各团队在会上最常引用的十个数字。
+2. 每个数字找两个人问公式。凡是对不上的，都是你还没有的定义。
+3. 对仪表盘上的每个数字，查清它的规则写在哪里。写在图表里的，就是影子定义。
+4. 每个数字写一个指标，配上负责人愿意签字的说明，以及大家对它的叫法。
+5. 让仪表盘和 Agent 都指向这个指标，再把两边的答案对一次。
+
+## 它解决不了的事
+
+- **它不替你定公式**。系统给出 87.5% 和给出 97.9% 时同样笃定。真正的工作是选择。
+- **它不控制模型**。提问、贴标签、注明来源，都是给 Agent 的指示。模型是否照做，我们没有测。
+- **它拦不住第二个定义**。在我们的测试里，直到有人提问之前，没有任何东西指出两个数据集里有同名指标。
+- **它不会修正数据**。丢了单却没人标记，每一种赢单率都会偏高。
+- **我们测的场景很窄**。一个管理员账号，一类记录，十二条示例商机，一台开发服务器。没有测大数据量、跨多个系统的指标、其他报表工具，也没有测权限更小的第二个用户。
+
+## 把你的 Agent 指向它
+
+这些定义是应用里的纯文本，编码 Agent 可以起草，人可以逐行评审。[把你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)，把第 1 步的清单给它，让它为每个数字写一个指标。先读说明，再读公式。CRM 里的 AI 从哪里起步，见[Agent 如何在现有权限内读取客户数据](/zh-Hans/blog/crm-ai-understands-customers/)。
+
+{/* the-proof */}
+## 证据
+
+2026-12-21 在 ObjectStack **19.0.0** 上测量。所有调用都由脚本发出。响应只保留了相关字段；`…` 表示有删节。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 准备
+
+取自标签 `@objectstack/cli@19.0.0`（提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）的 CRM 示例，把其中的 `workspace:*` 依赖设为 `19.0.0`，并去掉测试。在 `src/datasets/opportunity.dataset.ts` 中加了三个度量：
+
+```typescript
+{
+  name: 'won_deals', label: 'Deals Won', aggregate: 'count',
+  filter: { stage: 'closed_won' },
+  description: 'How many opportunities are Closed Won.',
+},
+{
+  name: 'decided_deals', label: 'Deals Decided', aggregate: 'count',
+  filter: { stage: { $in: ['closed_won', 'closed_lost'] } },
+  description: 'How many opportunities have an outcome: Closed Won or Closed Lost.',
+},
+{
+  name: 'win_rate', label: 'Win Rate', format: '0.0%',
+  derived: { op: 'ratio', of: ['won_deals', 'decided_deals'] },
+  description: 'Deals won divided by deals decided (won plus lost), by number of deals. Open deals are left out.',
+  synonyms: ['close rate', '赢单率'],
+},
+```
+
+在 `src/dashboards/pipeline.dashboard.ts` 中加了两张卡片，都不带公式，也不带筛选：
+
+```typescript
+{ id: 'win_rate', type: 'metric', title: 'Win Rate',
+  dataset: 'crm_opportunity_metrics', values: ['win_rate'], layout: { x: 6, y: 6, w: 6, h: 2 } },
+{ id: 'win_rate_by_account', type: 'bar', title: 'Win Rate by Account',
+  dataset: 'crm_opportunity_metrics', dimensions: ['account'], values: ['win_rate'], layout: { x: 6, y: 8, w: 6, h: 4 } },
+```
+
+然后运行 `npx os dev --fresh -p 3491`，它会写入一个用完即弃的数据库。脚本以开发管理员身份登录，创建访问密钥，再向 `/api/v1/mcp` 发送 JSON-RPC `tools/call` 请求。无界面的 Chromium 用同一账号打开仪表盘。
+
+### 1. 两处同一个数字
+
+```text
+# list_datasets {"terms":["win rate"]}
+"nextStep": { "decision": "one_measure", "terms": ["win rate"],
+  "note": "\"win rate\" equals one measure: Win Rate (dataset: Opportunity Metrics), … Answer with query_dataset
+           using that measure, and cite the answer's sourceLine as its source." }
+
+# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["win_rate"]}}
+"rows": [ { "won_deals": 7, "decided_deals": 8, "win_rate": 0.875 } ], …
+"sourceLine": "Metric: Win Rate (dataset: Opportunity Metrics)"
+
+# the same, with "dimensions":["account"]
+Acme Corp 1 · Globex Ltd 1 · Initech 0.6666666666666666
+
+# text of the dashboard page
+Total Pipeline
+710,000
+…
+Win Rate
+87.5%
+```
+
+`list_datasets {"terms":["close rate"]}` 返回 `one_measure`，是同一个指标。
+
+### 2. 不用指标时拿到的原料
+
+```text
+# aggregate_records {"objectName":"crm_opportunity","groupBy":["stage"],
+#   "aggregations":[{"function":"count","alias":"deals"},{"function":"sum","field":"amount","alias":"amount"}]}
+prospecting     deals 1   amount  80000
+qualification   deals 2   amount 510000
+proposal        deals 1   amount 120000
+closed_won      deals 7   amount 690000
+closed_lost     deals 1   amount  15000
+"line": "Source: Opportunities (crm_opportunity); count, sum of Deal Value; grouped by Stage; 12 records; only records visible to you."
+```
+
+这里把各行排成了表格，实际响应是 JSON。我们做的除法：7/8 = 87.5%，7/12 = 58.3%，690,000/705,000 = 97.9%，690,000/1,415,000 = 48.8%。
+
+### 3. 同一个名称，两个定义
+
+第二个数据集 `crm_sales_ops` 有自己的 `win_rate`，即赢单金额除以有结果的金额。`npx os validate` 以 `✓ Validation passed` 结束，有三条警告，没有一条提到重名。然后：
+
+```text
+# list_datasets {"terms":["win rate"]}
+"nextStep": { "decision": "several_measures", "terms": ["win rate"],
+  "note": "\"win rate\" equals several measures: Win Rate (dataset: Opportunity Metrics); Win Rate (dataset: Sales Ops).
+           Ask the user which one they mean, listing each one's label, dataset label and description; do not pick one,
+           and compute nothing until they answer." }
+```
+
+直接查询时，一个数据集给出 `0.875`，另一个给出 `0.9787234042553191`。进入下一步之前，我们删掉了第二个数据集。
+
+### 4. 改一处
+
+```diff
+-      name: 'won_deals',
+-      label: 'Deals Won',
+-      aggregate: 'count',
++      name: 'won_amount',
++      label: 'Amount Won',
++      aggregate: 'sum',
++      field: 'amount',
+…
+-      derived: { op: 'ratio', of: ['won_deals', 'decided_deals'] },
++      derived: { op: 'ratio', of: ['won_amount', 'decided_amount'] },
+…
+-        'Deals won divided by deals decided (won plus lost), by number of deals. Open deals are left out.',
++        'Amount won divided by amount decided (won plus lost), by deal value. Open deals are left out.',
+```
+
+`git diff --stat`：`1 file changed, 12 insertions(+), 10 deletions(-)`。开发服务器在保存时重新构建，数据库不变。
+
+```text
+# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["win_rate"]}}
+"rows": [ { "won_amount": 690000, "decided_amount": 705000, "win_rate": 0.9787234042553191 } ]
+
+# with "dimensions":["account"]
+Acme Corp 1 · Globex Ltd 1 · Initech 0.8
+
+# text of the dashboard page
+Win Rate
+97.9%
+```
+
+上文的图片来自第二次运行：两个版本各用一个全新的数据库，数字相同。
+
+### 5. 没有定义，以及影子定义
+
+```text
+# list_datasets {"terms":["conversion rate"]}
+"nextStep": { "decision": "no_measure", "terms": ["conversion rate"],
+  "note": "\"conversion rate\" equals no measure and has no possible reading. Answer with the object query tools
+           (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+```
+
+`forecast`、`quota attainment` 和 `total pipeline` 得到同样的回答。`win rate by value` 得到 `candidates_only`，Win Rate 被列为可能的读法。那段提示先要求两项检查（从更长的短语里截下来的词要重新查一次；数据集给不出的拆分要从记录里回答），其余情况则要求 `ask the user which one they mean`（问用户指的是哪一个）。随后，我们把筛选条件从卡片移进指标：
+
+```diff
+# src/dashboards/pipeline.dashboard.ts, tile total_pipeline
+-      filter: { stage: { $nin: ['closed_won', 'closed_lost'] } },
+       dataset: 'crm_opportunity_metrics',
+-      values: ['total_amount'],
++      values: ['open_pipeline'],
+
+# src/datasets/opportunity.dataset.ts
++      name: 'open_pipeline',
++      label: 'Open Pipeline',
++      aggregate: 'sum',
++      field: 'amount',
++      filter: { stage: { $nin: ['closed_won', 'closed_lost'] } },
+…
++      synonyms: ['total pipeline', 'pipeline'],
+```
+
+```text
+# list_datasets {"terms":["total pipeline"]}
+"decision": "one_measure" … "Open Pipeline (dataset: Opportunity Metrics)"
+# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["open_pipeline"]}}
+"rows": [ { "open_pipeline": 710000 } ]
+# text of the dashboard page
+Total Pipeline
+710,000
+```
+
+### 出处
+
+- 19.0.0 标签下的 ObjectStack 文档：[在指标与记录之间如何选择的规则](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)、[数据集参考](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)、[分析功能概览](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/capabilities/analytics.mdx#L25)。
+- dbt 文档，2026-12-21 读取：[dbt Semantic Layer](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)、[About the dbt MCP server](https://docs.getdbt.com/docs/dbt-ai/about-mcp)。

@@ -1,0 +1,303 @@
+---
+title: "オントロジーベースのセマンティックレイヤー：AI とレポートの数字を一つに"
+description: "オントロジーベースのセマンティックレイヤーは指標を一度だけ定義する。テストでは受注率の式を一か所直すと、エージェントの照会とダッシュボードがそろって 87.5% から 97.9% に変わった。"
+author: ObjectStack Team
+date: 2027-01-01
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - セマンティックレイヤー
+  - オントロジー
+  - AI エージェント
+  - ダッシュボード
+---
+
+**短い答え**。 オントロジーベースのセマンティックレイヤーは、業務の数字を、その数字が数えるレコードの上で一度だけ定義します。AI エージェントもダッシュボードも、それぞれが計算するのではなく、その定義を引きに行きます。私たちのテストでは、エージェントの照会もダッシュボードも受注率 87.5% を返しました。定義を一か所だけ変えると、両方が 97.9% になりました。どの式を選ぶかは、これまでどおりあなたの仕事です。同じ名前の定義が二つあれば、システムはどちらのことかをあなたに聞くようエージェントに指示します。一つもなければ、レコードから答えたうえで、そのことを伝えるよう指示します。
+
+*ObjectStack 19.0.0（2026 年 12 月 21 日に新規インストールで入ったバージョン）で測定。オープンソースの CRM サンプルと、付属の商談 12 件を使った。AI モデルは関わっていない。エージェントが送るはずのリクエストはスクリプトが送り、ダッシュボードはブラウザーで開いた。すべてのリクエストとレスポンスは[証拠](#証拠)にある。*
+
+## 用語をやさしく言うと
+
+- [**オントロジー**](/ja/glossary/ontology/)は、業務レコードについての共通の定義です。商談とは何か、どのステージを通るか、どの顧客のものか。
+- [**セマンティックレイヤー**](/ja/glossary/semantic-layer/)は、業務の数字についての共通の定義です。「受注率」とは何を意味し、何で分けてよいか。
+- **オントロジーベース**とは、後者を前者の上に書くことです。受注率は、データベースのテーブルではなく、商談とそのステージを使って定義されます。
+- **指標**は、このレイヤーにある一つの数字です。名前、式、やさしい言葉の説明、そして人々が使う別の呼び方を持ちます。システムは、こうして定義された数字を *governed metric*（管理された指標）と呼びます。
+
+二つのレイヤーの違いと、どちらが必要かは[別の記事](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)にまとめました。この記事が確かめるのは一つの約束だけです。レポートと AI が、同じ人に同じ数字を返すこと。どちらにも同じ管理者アカウントを使いました。見てよい商談が違う二人なら数字も違います。これは[以前のパイプラインのテスト](/ja/blog/can-you-trust-the-ai-pipeline-number/)で測定しました。
+
+## 何をして、何が返ってきたか
+
+サンプルアプリには受注率がなかったので、一つ書きました。受注した商談の数を、結果が出た商談の数で割ったものです。「結果が出た」とは受注または失注のことです。それをアプリの営業ダッシュボードに置き、AI エージェントが使う接続からも照会しました。
+
+| 何をしたか | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| エージェントと同じやり方で `win rate`（受注率）を引き、ダッシュボードも開いた | どちらも **87.5%** | 定義は一つ、読み手は二つ、数字は一つ。 |
+| 同じ指標の別名として登録しておいた `close rate` を引いた | 同じ指標 | 誰かが書いておけば、営業は自分たちの言葉を使える。 |
+| 指標を使わず、ステージ別の件数と金額を求めた | 受注 7 件、失注 1 件、進行中 4 件と、それぞれの金額。受注率はなし | 材料は正しいが、割り算をする側が式を選ぶことになる。 |
+| 件数ではなく金額で数えるよう定義を変えた | どちらも **97.9%**。ダッシュボードのファイルには触れていない | レビューする変更は一つ。確認した読み手は二つともそろって変わった。 |
+| 別のチームの、二つ目の「受注率」を加えた | 数字は返らない。エージェントへの指示は、どちらのことかをユーザーに聞くこと | チーム間の食い違いが、二つのレポートではなく質問として現れる。 |
+| 誰も登録していない `conversion rate`（コンバージョン率）を引いた | 一致なし。エージェントへの指示は、レコードから計算し、**管理された指標は使っていないと伝える**こと | 定義がなくても答えは止まらない。ただし書きが付くだけ。 |
+| 同じダッシュボードにあるタイル（画面上の一つの枠）の題名 `total pipeline` を引いた | 一致なし。タイルには 710,000 と出ているのに | ダッシュボードにある数字を、エージェントが必ず見つけられるわけではない。 |
+
+## 一つの質問に、筋の通る答えが四つ
+
+営業チームに受注率を聞けば、計算は簡単に思えます。ところがサンプルの商談 12 件では、同じ正しい材料から四つの読み方ができます。
+
+- **87.5%**：結果が出た 8 件のうち 7 件を受注。
+- **58.3%**：進行中を含む全 12 件のうち 7 件を受注。
+- **97.9%**：結果が出た 705,000 のうち 690,000 を受注。件数ではなく金額で数える。
+- **48.8%**：1,415,000 のうち 690,000 を受注。金額で数え、進行中も含める。
+
+どれも計算違いではありません。どれも会社が選びうる式で、会議で説明がつきます。だから、モデルを良くしてもこの問題は消えません。有能なエージェントほど割り算は確実になりますが、営業責任者がどの割り算を指しているかは分かりません。データのどこにも書かれていないからです。
+
+四つの割り算は、表の三行目の答えをもとに私たちが行いました。モデルに選ばせてはいないので、どれがどれくらい選ばれるかについては何も主張しません。言えるのは、レコードが四つとも許すということだけです。エージェントが質問のたびにデータベースへのクエリを自分で書く場合（text-to-SQL）、この選択を毎回やり直すことになり、それを伝えないかもしれません。
+
+## 一か所直せば、読み手は二つとも変わる
+
+共通の定義が役に立つかどうかは、書いた日ではなく、変わった日に分かります。
+
+私たちは、受注率を金額で数えると決めた営業責任者の役をしました。変更は一つのファイルで、追加 12 行、削除 10 行。やさしい言葉の説明も含みます。ダッシュボードは編集していません。アプリが再ビルドされると、ダッシュボードのタイルもエージェントの照会も 97.9% を返しました。内訳も同じように動きました。失注が 1 件ある唯一の顧客では、どちらも 66.7% から 80% になりました。
+
+![変更前と変更後の、同じ二つのダッシュボードのタイル。受注率は 87.5% から 97.9% になり、顧客 Initech の棒は約 67% から 80% に伸びる](./win-rate-before-after.webp)
+
+*左が変更前、右が変更後。二回目はダッシュボードが顧客を別の順序で描いたので、名前で見比べてほしい。Initech は左の図では最初の棒、右の図では真ん中の棒。*
+
+こうなるのは、どちらの側も式を持っていないからです。タイルは「受注率を表示」と言い、エージェントのリクエストは「受注率をください」と言うだけです。式は指標の中にあります。ドキュメントにもこのルールが書かれています。レポートとダッシュボードは[数字を名前で選びます](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L18-L21)。
+
+レビューする中身も変わります。説明は定義の一部なので、変更は営業責任者が承認できる一文として読めます。「商談の件数」が「商談の金額」に変わった、と。エージェントは数字と一緒にその文を受け取るので、どの受注率なのかを読み手に伝えられます。
+
+跳ね上がりそのものには注意が必要です。誰かが式を変えたために一晩で 10 ポイント上がった受注率は、良い知らせに見えます。システムは、指標を名前で引く読み手をすべて新しい式に移します。しかし、過去が別の方法で測られていたことは知らせません。それを伝えるのはあなたの役目です。
+
+## シャドー定義：ダッシュボードだけが知っている決まり
+
+表の最後の行は、自社のシステムでも確かめてほしいところです。サンプルのダッシュボードには `Total Pipeline`（パイプライン総額）というタイルがあり、710,000 と表示されています。エージェントと同じやり方で `total pipeline` を引くと、何も一致しませんでした。
+
+理由は、決まりがどこに書かれているかです。このタイルの元になっている共通の指標は、受注と失注も含めた全商談の合計です。「進行中の商談だけ」という部分は、[タイル自身に付いたフィルター](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/dashboards/pipeline.dashboard.ts#L44-L53)でした。私たちはこれを**シャドー定義**と呼びます。一つのグラフの中だけにある業務ルールで、人は結果を見られるのに、名前で引いても見つからないものです。このタイルの件は [ObjectStack プロジェクトに報告しました](https://github.com/objectstack-ai/objectstack/issues/42681)。
+
+セマンティックレイヤーを持つ会社で、なお数字が二つ出るのは、シャドー定義があるからです。人は画面で 710,000 を読みます。エージェントはその名前の指標を見つけられず、レコードから計算するよう指示され、「総額」に何が含まれるかを推測するしかありません。「pipeline」という言葉だけで聞くとどうなるかは、[以前のテスト](/ja/blog/can-you-trust-the-ai-pipeline-number/)にあります。
+
+直すのは簡単でした。フィルターをタイルから新しい指標へ移し、`pipeline` と `total pipeline` をその呼び方として登録し、タイルをその指標に向けました。タイルの表示は 710,000 のままです。エージェントの照会も今は指標を見つけ、710,000 と答えます。
+
+ここから簡単なルールが導けます。*どの範囲を見るか*を決めるフィルター（今四半期、この地域）は、グラフに残してかまいません。*数字が何を意味するか*を決めるフィルター（進行中の商談だけ、返金を除く）は、指標に入れます。
+
+## 定義が二つなら質問、なければただし書き
+
+セマンティックレイヤーがあれば、エージェントは迷うたびに聞いてくれると思いがちです。今回試した三つの状況のうち、システムが聞くよう指示したのは二つでした。
+
+**定義が二つあれば、聞く**。 架空の営業オペレーションチームの名義で、二つ目のデータセット（名前の付いた指標のまとまり）を加えました。そこにも金額で数える「受注率」があります。照会は両方の名前を挙げ、どちらのことかをユーザーに聞き、答えが返るまで何も計算しない（`compute nothing until they answer`）ようエージェントに指示しました。見つかった時点に注意してください。質問した時です。アプリ自身の検査は、名前の重複を警告せずに両方の定義を通しました。ドキュメントには、指標は[共有データセットで一度だけ定義されるので、二つのダッシュボードが数字の意味で食い違うことはない](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/capabilities/analytics.mdx#L25)とあります。定義が一つであるかぎり、そのとおりです。今回のテストでは、同じ名前の定義をもう一つ加えることを妨げるものはなく、直接照会すると、二つは 87.5% と 97.9% を返しました。それを使う二つ目のダッシュボードは作っていません。
+
+**惜しい一致なら、たいてい聞く**。 `win rate by value`（金額での受注率）はどれとも完全には一致しませんでしたが、システムは私たちの指標を、ありうる読み方として示しました。指示は、ユーザーに確認すること。ただし、この指標では出せない内訳が必要な質問は除きます。
+
+**定義がなければ、聞かない**。 `conversion rate`（コンバージョン率）、`forecast`（予測）、`quota attainment`（目標達成率）に対する指示は、レコードから答え、管理された指標は使っていないと伝えることでした。質問の大半は指標についてのものではないので、妥当な既定の動きです。しかし、受注率をコンバージョン率と呼ぶチームもあり、両者のつながりは示されませんでした。身を守る方法は二つあります。人々が実際に使う言葉を登録しておくこと。そして「管理された指標は使っていない」を「誰かが式を推測した」と読むことです。
+
+## データウェアハウスのセマンティックレイヤーを選ぶ理由
+
+すでにデータウェアハウス（全システムのデータを一か所に集めたコピー）があり、その上にセマンティックレイヤーがあるなら、全社のレポートにはそちらのほうが強い選択です。この記事は乗り換える理由にはなりません。
+
+- **同じ約束を、より多くのデータで果たす**。 dbt は、データチームがウェアハウスのデータを整えるために使うツールです。ドキュメントによれば、指標の定義が変わると、[使われているすべての場所で更新されます](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)。指標は、チームがそこに作ったデータモデルの上に定義され、一つのアプリの中に置かれるわけではありません。
+- **エージェントにも開かれている**。 dbt は [AI ツール向けの接続](https://docs.getdbt.com/docs/dbt-ai/about-mcp)を用意しており、セマンティックレイヤーへの照会も含まれます。AI ツールが指標に、一貫した、管理された形でアクセスできるとページは述べています。
+- **過去のデータの置き場所がある**。 会社はふつう過去のデータをウェアハウスに残すので、昨年の数字をそこで計算し直せます。ただし、どちらの方法も古い式を残してはくれません。dbt のページは、変更した定義はあらゆる場所で更新されると述べており、私たちのテストでも古い式は置き換えられました。
+
+オントロジーベースの利点は、置かれている場所です。指標は商談が生まれるアプリの中にあり、生きたレコードを使い、誰がそれを見てよいかのルールと同じ場所にあります。そのルールは今回テストしていません。この場所は、営業リーダーが今週の状況を聞くような日々の質問や、ウェアハウスのない会社に向いています。両方を使う会社も多いでしょう。その場合、受注率の意味を二つのレイヤーで一致させる必要があり、それもまた人が決めることです。
+
+## 一時間で始める
+
+1. 会議で最もよく引用される数字を十個、書き出す。
+2. それぞれの式を二人に聞く。食い違いは、まだ持っていない定義。
+3. ダッシュボードの数字ごとに、決まりがどこにあるかを調べる。グラフの中にあれば、それはシャドー定義。
+4. 数字一つにつき指標を一つ書く。責任者が署名できる説明と、人々が使う言葉を添える。
+5. ダッシュボードとエージェントを指標に向け、二つの答えを一度見比べる。
+
+## これで解決しないこと
+
+- **式は決めてくれない**。 システムは 87.5% も 97.9% も同じ確信をもって返しました。選ぶことこそが仕事です。
+- **モデルは制御しない**。 聞く、ただし書きを付ける、出典を示す、はどれもエージェントへの指示です。モデルが従うかどうかはテストしていません。
+- **二つ目の定義は防げない**。 今回のテストでは、質問されるまで、二つのデータセットに同じ名前の指標があることは何からも知らされませんでした。
+- **データは直さない**。 失注した商談に誰も印を付けていなければ、どの式の受注率も高く出ます。
+- **試したのは狭い構成**。 管理者アカウント一つ、レコードの種類一つ、サンプルの商談 12 件、開発サーバー 1 台。大量のデータ、複数システムにまたがる指標、ほかのレポートツール、より権限の狭い二人目のユーザーは試していません。
+
+## あなたのエージェントをここに向ける
+
+定義はアプリの中のプレーンテキストなので、コーディングエージェントが下書きし、人が一行ずつレビューできます。[エージェントを ObjectStack に向け](/en/blog/how-to-point-your-agent-at-objectstack/)、手順 1 のリストを渡し、数字一つにつき指標を一つ書かせてください。式より先に説明を読みましょう。CRM で AI をどこから始めるかは、[エージェントが既存の権限のまま顧客データを読む方法](/ja/blog/crm-ai-understands-customers/)を参照してください。
+
+{/* the-proof */}
+## 証拠
+
+2026-12-21 に ObjectStack **19.0.0** で測定しました。呼び出しはすべてスクリプトによるものです。レスポンスは必要な項目だけに切り詰めてあり、`…` は省略箇所です。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 準備
+
+タグ `@objectstack/cli@19.0.0`（コミット [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）の CRM サンプル。`workspace:*` の依存関係を `19.0.0` にし、テストは除きました。`src/datasets/opportunity.dataset.ts` にメジャーを三つ追加：
+
+```typescript
+{
+  name: 'won_deals', label: 'Deals Won', aggregate: 'count',
+  filter: { stage: 'closed_won' },
+  description: 'How many opportunities are Closed Won.',
+},
+{
+  name: 'decided_deals', label: 'Deals Decided', aggregate: 'count',
+  filter: { stage: { $in: ['closed_won', 'closed_lost'] } },
+  description: 'How many opportunities have an outcome: Closed Won or Closed Lost.',
+},
+{
+  name: 'win_rate', label: 'Win Rate', format: '0.0%',
+  derived: { op: 'ratio', of: ['won_deals', 'decided_deals'] },
+  description: 'Deals won divided by deals decided (won plus lost), by number of deals. Open deals are left out.',
+  synonyms: ['close rate', '赢单率'],
+},
+```
+
+`src/dashboards/pipeline.dashboard.ts` にタイルを二つ追加。どちらも式やフィルターを持ちません：
+
+```typescript
+{ id: 'win_rate', type: 'metric', title: 'Win Rate',
+  dataset: 'crm_opportunity_metrics', values: ['win_rate'], layout: { x: 6, y: 6, w: 6, h: 2 } },
+{ id: 'win_rate_by_account', type: 'bar', title: 'Win Rate by Account',
+  dataset: 'crm_opportunity_metrics', dimensions: ['account'], values: ['win_rate'], layout: { x: 6, y: 8, w: 6, h: 4 } },
+```
+
+続いて `npx os dev --fresh -p 3491` を実行すると、使い捨てのデータベースにデータが入ります。スクリプトは開発用の管理者としてサインインし、アクセスキーを作り、JSON-RPC の `tools/call` リクエストを `/api/v1/mcp` に送ります。同じアカウントで、画面なしの Chromium がダッシュボードを開きます。
+
+### 1. どちらも同じ数字
+
+```text
+# list_datasets {"terms":["win rate"]}
+"nextStep": { "decision": "one_measure", "terms": ["win rate"],
+  "note": "\"win rate\" equals one measure: Win Rate (dataset: Opportunity Metrics), … Answer with query_dataset
+           using that measure, and cite the answer's sourceLine as its source." }
+
+# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["win_rate"]}}
+"rows": [ { "won_deals": 7, "decided_deals": 8, "win_rate": 0.875 } ], …
+"sourceLine": "Metric: Win Rate (dataset: Opportunity Metrics)"
+
+# the same, with "dimensions":["account"]
+Acme Corp 1 · Globex Ltd 1 · Initech 0.6666666666666666
+
+# text of the dashboard page
+Total Pipeline
+710,000
+…
+Win Rate
+87.5%
+```
+
+`list_datasets {"terms":["close rate"]}` は、同じ指標で `one_measure` を返しました。
+
+### 2. 指標を使わないときの材料
+
+```text
+# aggregate_records {"objectName":"crm_opportunity","groupBy":["stage"],
+#   "aggregations":[{"function":"count","alias":"deals"},{"function":"sum","field":"amount","alias":"amount"}]}
+prospecting     deals 1   amount  80000
+qualification   deals 2   amount 510000
+proposal        deals 1   amount 120000
+closed_won      deals 7   amount 690000
+closed_lost     deals 1   amount  15000
+"line": "Source: Opportunities (crm_opportunity); count, sum of Deal Value; grouped by Stage; 12 records; only records visible to you."
+```
+
+ここでは行を表の形に並べています。実際のレスポンスは JSON です。私たちの割り算：7/8 = 87.5%、7/12 = 58.3%、690,000/705,000 = 97.9%、690,000/1,415,000 = 48.8%。
+
+### 3. 一つの名前に二つの定義
+
+二つ目のデータセット `crm_sales_ops` にも `win_rate` があり、受注金額を、結果が出た金額で割ります。`npx os validate` は `✓ Validation passed` で終わり、警告は三件、名前の重複についてのものはありませんでした。その後：
+
+```text
+# list_datasets {"terms":["win rate"]}
+"nextStep": { "decision": "several_measures", "terms": ["win rate"],
+  "note": "\"win rate\" equals several measures: Win Rate (dataset: Opportunity Metrics); Win Rate (dataset: Sales Ops).
+           Ask the user which one they mean, listing each one's label, dataset label and description; do not pick one,
+           and compute nothing until they answer." }
+```
+
+直接照会すると、一方は `0.875`、もう一方は `0.9787234042553191` でした。二つ目のデータセットは次の手順の前に取り除きました。
+
+### 4. 一か所の変更
+
+```diff
+-      name: 'won_deals',
+-      label: 'Deals Won',
+-      aggregate: 'count',
++      name: 'won_amount',
++      label: 'Amount Won',
++      aggregate: 'sum',
++      field: 'amount',
+…
+-      derived: { op: 'ratio', of: ['won_deals', 'decided_deals'] },
++      derived: { op: 'ratio', of: ['won_amount', 'decided_amount'] },
+…
+-        'Deals won divided by deals decided (won plus lost), by number of deals. Open deals are left out.',
++        'Amount won divided by amount decided (won plus lost), by deal value. Open deals are left out.',
+```
+
+`git diff --stat`：`1 file changed, 12 insertions(+), 10 deletions(-)`。開発サーバーは保存時に再ビルドし、データベースは同じものです。
+
+```text
+# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["win_rate"]}}
+"rows": [ { "won_amount": 690000, "decided_amount": 705000, "win_rate": 0.9787234042553191 } ]
+
+# with "dimensions":["account"]
+Acme Corp 1 · Globex Ltd 1 · Initech 0.8
+
+# text of the dashboard page
+Win Rate
+97.9%
+```
+
+上の画像は、両方の版をそれぞれ新しいデータベースで動かした二回目の実行のものです。数字は同じでした。
+
+### 5. 定義なし、そしてシャドー定義
+
+```text
+# list_datasets {"terms":["conversion rate"]}
+"nextStep": { "decision": "no_measure", "terms": ["conversion rate"],
+  "note": "\"conversion rate\" equals no measure and has no possible reading. Answer with the object query tools
+           (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+```
+
+`forecast`、`quota attainment`、`total pipeline` への答えも同じでした。`win rate by value` は `candidates_only` で、ありうる読み方として Win Rate が示されました。その注記は先に二つの確認を求め（長い言い回しから切り出した語はもう一度引く。データセットで出せない内訳はレコードから答える）、それ以外は `ask the user which one they mean`（どちらのことかをユーザーに聞く）としています。その後、フィルターをタイルから指標へ移しました：
+
+```diff
+# src/dashboards/pipeline.dashboard.ts, tile total_pipeline
+-      filter: { stage: { $nin: ['closed_won', 'closed_lost'] } },
+       dataset: 'crm_opportunity_metrics',
+-      values: ['total_amount'],
++      values: ['open_pipeline'],
+
+# src/datasets/opportunity.dataset.ts
++      name: 'open_pipeline',
++      label: 'Open Pipeline',
++      aggregate: 'sum',
++      field: 'amount',
++      filter: { stage: { $nin: ['closed_won', 'closed_lost'] } },
+…
++      synonyms: ['total pipeline', 'pipeline'],
+```
+
+```text
+# list_datasets {"terms":["total pipeline"]}
+"decision": "one_measure" … "Open Pipeline (dataset: Opportunity Metrics)"
+# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["open_pipeline"]}}
+"rows": [ { "open_pipeline": 710000 } ]
+# text of the dashboard page
+Total Pipeline
+710,000
+```
+
+### 出典
+
+- 19.0.0 タグの ObjectStack ドキュメント：[指標とレコードのどちらを使うかのルール](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)、[データセットのリファレンス](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)、[分析機能の概要](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/capabilities/analytics.mdx#L25)。
+- dbt のドキュメント（2026-12-21 に閲覧）：[dbt Semantic Layer](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)、[About the dbt MCP server](https://docs.getdbt.com/docs/dbt-ai/about-mcp)。
