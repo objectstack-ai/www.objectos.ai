@@ -1,0 +1,312 @@
+---
+title: "Text-to-SQL-Genauigkeit: Warum KI-Zahlen falsch sind"
+description: "Text-to-SQL kann mit gültigem SQL scheitern. Sechs Abfragen, von Hand geschrieben: fünf falsche Summen, eine richtige Summe für die falsche Person."
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - KI-Agenten
+  - Semantische Schicht
+  - Berechtigungen
+  - Datengenauigkeit
+---
+
+**Die kurze Antwort.** Text-to-SQL wird ungenau, wenn eine Abfrage gültig ist, aber eine Geschäftsregel fehlt: Gelöschte und stornierte Rechnungen zählen nicht, Dollar und Euro lassen sich nicht addieren, und nicht jeder darf jede Zeile sehen. Wir haben zu einer Umsatzfrage sechs gültige Abfragen von Hand geschrieben: Fünf lieferten falsche Summen, die sechste gab die richtigen Summen der falschen Person, und keine meldete einen Fehler. Die Lösung: Menschen definieren jede wichtige Kennzahl einmal, die KI ruft diese Definition mit den Rechten der fragenden Person ab, und freies SQL bleibt der Erkundung durch Leute vorbehalten, die die Daten kennen.
+
+*Gemessen mit ObjectStack 19.0.0, der aktuellen Version am 21. Dezember 2026, mit einer kleinen Rechnungs-App, die für diesen Beitrag gebaut wurde. Jede Abfrage haben wir geschrieben und jeden Aufruf per Skript abgesetzt; kein Sprachmodell war beteiligt. Alle Rohausgaben stehen im Abschnitt [Der Beweis](#der-beweis).*
+
+## Was Text-to-SQL ist und was „Genauigkeit“ misst
+
+**Text-to-SQL** heißt: Ein KI-Modell übersetzt eine Frage in Alltagssprache in SQL, die Sprache, in der Datenbanken abgefragt werden, und führt das Ergebnis aus. Aus „Wie hoch war unser Umsatz im letzten Quartal?“ wird eine Abfrage, und die Abfrage liefert eine Zahl.
+
+Eine verbreitete Messgröße ist die **Ausführungsgenauigkeit** (execution accuracy): Man führt die Abfrage der KI aus und prüft, ob das Ergebnis mit dem einer nachweislich richtigen Abfrage übereinstimmt. Der öffentliche [BIRD-Benchmark](https://bird-bench.github.io/) ordnet Systeme so.
+
+Das ist ein fairer Weg, Modelle zu vergleichen. Über Ihr Unternehmen sagt es weniger, denn es setzt voraus, dass jemand die richtige Antwort auf jede Frage schon kennt. Die [Arbeit, die Spider 2.0 vorstellt](https://arxiv.org/abs/2411.07763), einen im November 2024 veröffentlichten Benchmark aus Aufgaben mit Unternehmensdatenbanken, berichtet, dass das getestete System 21,3 % der Aufgaben löste, gegenüber 91,2 % und 73,0 % bei zwei älteren Benchmarks. BIRD selbst nennt externes Wissen, also Fakten, die nicht in der Datenbank stehen, als eine der Schwierigkeiten.
+
+Die Frage für die Auswahl lautet also nicht nur: „Wie genau ist das Modell?“ Sie lautet auch: **Wo steht in dem, was die KI liest, was als Umsatz zählt?** Oft ist die ehrliche Antwort: nirgends.
+
+## Der Test: eine Frage, acht Rechnungen
+
+Die Frage stellt jedes Unternehmen: **Wie hoch war unser Umsatz von Juli bis September 2026?**
+
+Die App enthält acht Rechnungen, die wir erfunden haben, angelegt so, als wären sie aus einem alten Abrechnungssystem übernommen worden. Sie sind gewöhnlich, und genau darum geht es:
+
+- **Fünf zählen.** Drei in Dollar, zwei in Euro.
+- **Eine ist storniert.** Sie wurde ausgestellt und dann aufgehoben.
+- **Eine trägt ein Löschdatum**, wie eine Zeile, die ein altes System als gelöscht markiert, ohne sie zu entfernen. Das nennt man **Soft Delete**. Das Datum haben wir selbst gesetzt, denn eine Löschung in ObjectStack verschiebt die Zeile aus der Tabelle in einen Papierkorb.
+- **Eine stammt aus dem Mai** und liegt außerhalb des Zeitraums.
+
+Jede Rechnung hat außerdem zwei Beträge, die man Umsatz nennen könnte: den Nettobetrag und die Summe einschließlich Steuer. Wir haben festgelegt, dass Umsatz netto bedeutet. Ihre Finanzabteilung entscheidet vielleicht anders; wichtig ist, dass es jemand entscheidet.
+
+Zwei Personen fragen. **Fay** leitet die Finanzen und darf jede Rechnung sehen. **Mia** ist Kundenbetreuerin und darf nur die Rechnungen ihrer eigenen Kunden sehen.
+
+Dann haben wir das SQL von Hand geschrieben. Jede Anweisung ist eine, **die ein Modell unserer Einschätzung nach plausibel schreiben könnte**, allein anhand der Spaltennamen. Keine stammt von einem Modell. Der Test zeigt also, wie solche Abfragen schiefgehen, nicht wie oft.
+
+## Sechs gültige Abfragen: fünf falsche Summen, eine falsche Empfängerin
+
+Alle sechs Abfragen haben wir von Hand geschrieben; kein Modell hat sie erzeugt. Die erste berücksichtigt den Zeitraum und sonst keine Regel. Die nächsten vier machen jeweils alles richtig bis auf eine Sache. Die sechste ist die richtige Abfrage selbst, gestellt für Mia über eine Datenbankverbindung, die wie ein gemeinsamer Login jede Zeile erreicht. Alle sechs liefen ohne Fehler.
+
+| Was wir getan haben | Was das System geantwortet hat | Was das für Sie bedeutet |
+|:--|:--|:--|
+| **Die richtige Antwort.** Alle Regeln angewendet, für Fay gefragt | 100.000 $ und 50.000 €, aus 5 Rechnungen | Zwei Zahlen, weil es zwei Währungen gibt. |
+| **1. Ein kurzer erster Entwurf, wie wir ihn uns vorstellen.** Rechnungssummen im Zeitraum addiert | 206.300, aus 7 Rechnungen | Eine glatte Zahl ohne Währung, und die Fehler 2 bis 5 stecken alle darin. |
+| **2. Rechnung mit Soft Delete mitgezählt** | 118.000 $ statt 100.000 $ | Die Zeile steht noch in der Tabelle, also zählt die Abfrage sie mit. Das Löschdatum kam mit den Daten; eine Löschung in der App selbst entfernt die Zeile. |
+| **3. Stornierte Rechnung mitgezählt** | 115.000 $ statt 100.000 $ | „Storniert“ ist nur ein Wort in einer Spalte, bis jemand sagt, dass es nicht zählt. |
+| **4. Währungen addiert** | 150.000 | Weder Dollar noch Euro. Die Datenbank hat die bloßen Zahlen addiert. |
+| **5. Falsche Spalte für „Umsatz“** | 110.000 $ und 60.000 € | Beide Beträge sehen nach Umsatz aus. Dieser enthält Steuer. |
+| **6. Für Mia gefragt, für alle geantwortet** | 100.000 $ und 50.000 €; Mias eigene Zahlen sind 65.000 $ und 20.000 € | Die Regeln sind alle da, und trotzdem sieht sie Unternehmenssummen, die sie nicht sehen darf. Unsere Verbindung kannte keine Grenzen pro Person; eine Datenbank mit eingerichteter Row-Level Security hätte sie eingeschränkt. |
+| **7. Die definierte Kennzahl, mit Fays Schlüssel abgerufen** | 100.000 $ und 50.000 € | Dasselbe wie die richtige Antwort. |
+| **8. Die definierte Kennzahl, mit Mias Schlüssel abgerufen** | 65.000 $ und 20.000 € | Nur ihre eigenen Rechnungen, ohne dass wir einen Filter ergänzt hätten. |
+| **9. Die Kennzahl, als eine Summe über alle Währungen verlangt** | Abgelehnt, nichts berechnet | Sie sagt Nein, statt Dollar und Euro zu addieren. |
+| **10. Das allgemeine Zählwerkzeug der App, ohne Kennzahl, mit Fays Schlüssel** | 133.000 $ und 50.000 € | Stornierte und gelöschte Rechnungen sind mitgezählt: wieder die Fehler 2 und 3. Ohne Definition ist das Werkzeug nicht klüger als das SQL. |
+
+Sehen Sie sich die Zeilen 2, 3 und 5 an. Die Dollarbeträge liegen 10 bis 18 Prozent zu hoch: zu wenig, um absurd zu wirken, zu viel, um sie dem Vorstand vorzulegen. Keine Zeile kam mit einer Warnung.
+
+## Die ungeschriebene WHERE-Klausel
+
+In SQL heißt der Teil einer Abfrage, der festlegt, welche Zeilen zählen, **WHERE-Klausel**. Alle in Ihrer Finanzabteilung haben eine im Kopf: *nicht storniert, nicht gelöscht, ohne Steuer, eine Währung nach der anderen, nur was man sehen darf.* Niemand hat sie aufgeschrieben, weil alle sie kennen.
+
+Die KI kennt sie nicht. Wir nennen das die **ungeschriebene WHERE-Klausel**: die Geschäftsregeln, die bestimmen, welche Zeilen und welche Beträge zählen, und die in allem fehlen, was die KI lesen kann.
+
+Ein besseres Modell hilft, und das soll man fair sagen. Eine Spalte namens „gelöscht am“ ist ein starker Hinweis, und ein gutes Modell wird ihn womöglich aufgreifen. Aber ein Hinweis ist keine Regel. Nichts in der Tabelle sagt, dass eine stornierte Rechnung kein Umsatz ist oder dass „Umsatz“ die Nettospalte meint. Und wenn das Modell heute richtig rät, sorgt nichts in der Tabelle dafür, dass es morgen wieder so rät.
+
+Das ist nicht nur unsere Ansicht. Snowflake verkauft selbst ein Text-to-SQL-Produkt und schreibt in der [Dokumentation zu Cortex Analyst](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst), dass allgemeine KI-Werkzeuge oft Mühe haben, wenn sie nur das Datenbankschema bekommen, also die Liste der Tabellen und Spalten, denn `schemas lack critical knowledge like business process definitions and metrics handling` (Schemas fehlt entscheidendes Wissen wie Definitionen von Geschäftsprozessen und der Umgang mit Kennzahlen). Auch dort ist die Antwort eine Schicht geschriebener Definitionen; Snowflake nennt sie semantische Sichten.
+
+## Dieselbe Frage auf dem gesteuerten Weg
+
+Dann haben wir ohne SQL noch einmal gefragt. Wir nennen das den gesteuerten Weg: Die KI kann nur Werkzeuge aufrufen, die das System anbietet, und das System wendet bei jedem Aufruf seine eigenen Regeln an. Die App bietet KI-Assistenten einen festen Satz von Werkzeugen über MCP an, einen offenen Standard, um einen Assistenten mit einem System zu verbinden. Zwei davon sind hier wichtig: Eines antwortet aus einer **definierten Kennzahl**, also einer Zahl, die Menschen einmal benannt, beschrieben und freigegeben haben; das andere ist ein allgemeines Zählwerkzeug. Jeder Aufruf läuft im Namen der fragenden Person. „Fay fragte“ bedeutet im Folgenden: Unser Skript setzte den Aufruf mit einem Zugriffsschlüssel ab, der auf Fays Konto erstellt wurde.
+
+Unsere Kennzahl heißt Net Revenue (Nettoumsatz). Sie lässt stornierte und gelöschte Rechnungen weg, nutzt den Nettobetrag und führt „revenue“ (Umsatz) als Wort, das Menschen dafür verwenden.
+
+- **Fay fragte nach dem Umsatz** und bekam 100.000 $ und 50.000 €. Eine handgeschriebene Abfrage mit allen Regeln liefert dieselben Zahlen.
+- **Mia fragte dasselbe** und bekam 65.000 $ und 20.000 €, aus ihren eigenen drei Rechnungen. Niemand musste für sie einen Filter ergänzen.
+- **Nach einer einzigen Summe über alle Währungen gefragt**, lehnte das System ab und nannte den Grund: Die Summe `would combine amounts in different currencies into one number` (würde Beträge in verschiedenen Währungen zu einer Zahl zusammenfassen).
+
+Die richtigen Dollarbeträge hängen an der Kennzahl. Ohne sie zählte das allgemeine Zählwerkzeug derselben App Rechnungen mit, die nicht zählen dürfen: die stornierte und die gelöschte bei Fay (133.000 $), die gelöschte bei Mia (83.000 $, wo ihre Zahl 65.000 $ ist). Der nächste Abschnitt zeigt es.
+
+## Welche Fehler verhindert das System, und welche brauchen einen Menschen?
+
+Diesen Teil sollten Sie ins Anbietergespräch mitnehmen. Die sechs Fehler sind von zweierlei Art.
+
+**Diese kann das System selbst verhindern**, sobald die App ihre Felder und Berechtigungen deklariert:
+
+- **Zeilen, die die fragende Person nicht sehen darf.** Jeder Werkzeugaufruf, den wir für Mia absetzten, umfasste nur ihre Rechnungen.
+- **Addierte Währungen.** Beide Werkzeuge lehnten ab und nannten den Grund.
+
+**Diese muss ein Mensch aufschreiben:**
+
+- Gelöschte und stornierte Rechnungen zählen nicht.
+- Umsatz ist der Nettobetrag, nicht die Gesamtsumme.
+
+Geprüft haben wir das, indem wir die Kennzahl umgingen. Wir ließen das allgemeine Zählwerkzeug die Nettobeträge je Währung summieren, ohne weitere Regel. Für Fay antwortete es **133.000 $**, stornierte und gelöschte Rechnung eingeschlossen. Das ist derselbe Fehler, den das SQL machte. Ein gesteuertes Werkzeug ohne Definition ist sicherer bei Zugriff und Währung, aber beim Umsatz nicht klüger.
+
+Auch das Wort zählt. Wir fragten nach „sales“ (Verkäufe) statt „revenue“. Niemand hatte „sales“ als Namen der Kennzahl eingetragen, also fand das System nichts. Seine Antwort, die ein Assistent lesen würde, verweist auf die allgemeinen Werkzeuge und verlangt: `say in the answer that no governed metric was used` (in der Antwort sagen, dass keine gesteuerte Kennzahl verwendet wurde). Dieser Hinweis ist nützlich. Er ist auch Ihr Stichwort, „sales“ zu definieren.
+
+## Wie Sie die Text-to-SQL-Genauigkeit verbessern
+
+Geordnet nach dem, was es Ihnen bringt:
+
+1. **Listen Sie die zehn Zahlen auf, nach denen gehandelt wird.** Umsatz, offene Aufträge, überfällige Beträge. Dort zählt Genauigkeit zuerst.
+2. **Geben Sie jeder eine verantwortliche Person und eine schriftliche Definition.** Welche Zeilen zählen, welche Spalte, welche Währung, welches Datum. Sind sich zwei Abteilungen uneinig, haben Sie eine wahrscheinliche Ursache für die falschen Zahlen Ihrer KI gefunden.
+3. **Lassen Sie die KI die Definition aufrufen, nicht nur davon lesen.** Eine Regel, die in die Anweisungen des Modells (den Prompt) kopiert wurde, gilt nur, wenn das Modell sie anwendet. Eine Regel in der Kennzahl greift jedes Mal, wenn die Kennzahl verwendet wird.
+4. **Führen Sie jede Frage mit den Rechten der fragenden Person aus.** Nicht über einen gemeinsamen Datenbank-Login, der alles sieht.
+5. **Lassen Sie sinnlose Summen scheitern.** Eine Ablehnung kostet eine Rückfrage. Eine falsche Summe kann eine Entscheidung kosten.
+6. **Pflegen Sie einen freigegebenen Testsatz.** Nehmen Sie echte Fragen, deren Antworten die Finanzabteilung bestätigt hat, und lassen Sie sie erneut laufen, sobald sich Modell, Prompt oder Daten ändern. Das ist Ihre eigene Ausführungsgenauigkeit und die einzige, die von Ihrem Unternehmen handelt.
+
+Mehr zu definierten Kennzahlen: [was eine semantische Schicht ist](/de/glossary/semantic-layer/) und [wie sie sich von Ontologie und Wissensgraph unterscheidet](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/). Wie Sie eine einzelne KI-Zahl prüfen, bevor Sie sie verwenden, steht in [Können Sie der Pipeline-Zahl der KI je Phase trauen?](/de/blog/can-you-trust-the-ai-pipeline-number/)
+
+## Wann Text-to-SQL das richtige Werkzeug ist
+
+Text-to-SQL hat echte Stärken, und eine feste Liste von Kennzahlen ersetzt sie nicht.
+
+- **Es beantwortet Fragen, die niemand geplant hat.** Kennzahlen decken ab, was jemand definiert hat. Für die neue Frage am Freitagnachmittag ist freies SQL da.
+- **Der Einstieg geht schnell.** Eine Datenbankverbindung und ein Modell genügen.
+- **Für Analysten, die die Tabellen kennen, ist es ein Entwurf, keine Antwort.** Sie sehen das fehlende „nicht storniert“ sofort, ergänzen es und sparen sich das Tippen.
+- **Auch eine Datenbank kann die Regeln tragen.** Eine View, eine gespeicherte Abfrage, die sich wie eine Tabelle verhält, kann stornierte und gelöschte Zeilen weglassen, und [Row-Level Security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), eine Datenbankfunktion, die begrenzt, welche Zeilen ein Login sieht, kann den Zugriff regeln. Text-to-SQL darauf ist ein solider Entwurf. Aufschreiben muss die Regeln trotzdem jemand; das ist die eigentliche Arbeit, gleich in welchem Werkzeug. Getestet haben wir diesen Aufbau nicht.
+
+Die Faustregel: **Wer die Zahl liest und auch die Abfrage lesen kann, ist mit Text-to-SQL gut bedient. Wer das nicht kann, braucht eine definierte Zahl.**
+
+## Was das nicht löst
+
+- **Es wählt die Kennzahl nicht für das Modell.** Die Aufrufe haben wir selbst abgesetzt. Ein echter Assistent könnte die Kennzahl übergehen, das allgemeine Werkzeug nehmen und die 133.000 $ erhalten.
+- **Es prüft Ihre Definition nicht.** Wenn die Finanzabteilung „netto“ schreibt und „brutto“ meint, ist jede Antwort zuverlässig falsch.
+- **Die Quellenangabe der Kennzahl ist dürftig.** Das allgemeine Zählwerkzeug schließt jede Antwort mit einer Zeile, die sagt, wie viele Datensätze erfasst wurden und dass nur für die fragende Person sichtbare gezählt wurden. Die Zeile der Kennzahl nennt nur Kennzahl und Gruppierung: Bei Fay und Mia war sie identisch, obwohl ihre Zahlen verschieden sind. Auch den gefilterten Zeitraum nennt sie nicht. Wir haben das [gemeldet](https://github.com/objectstack-ai/objectstack/issues/42678).
+- **Es rechnet keine Währungen um.** Sie bekommen eine Zahl je Währung, bis jemand entscheidet, welcher Kurs gilt.
+- **Es ist ein kleiner Test.** Eine Tabelle, acht Rechnungen, zwei Personen, eine Frage. Nicht getestet haben wir Abfragen über mehrere Tabellen, bei denen Doppelzählung ein weiteres bekanntes Risiko ist, und auch keine Zeitzonen, Geschäftsjahre oder späten Korrekturen.
+- **Soft Deletes gibt es nicht überall.** Unseres war ein von uns gesetztes Datum, stellvertretend für das eines alten Systems. Als wir eine Rechnung in der App selbst löschten, verließ die Zeile die Tabelle und kam in einen Papierkorb, und einfaches SQL zählte richtig. Prüfen Sie, welche Art Ihre Systeme verwenden.
+
+## Geben Sie Ihrem Agenten die Definition
+
+Bevor Sie Modelle vergleichen, nehmen Sie eine Zahl, über die gestritten wird, und schreiben Sie ihre Regel auf. Wenn Sie das mit ObjectStack ausprobieren wollen, [richten Sie Ihren Agenten darauf aus](/en/blog/how-to-point-your-agent-at-objectstack/) und lassen Sie ihn diese Kennzahl definieren; Sie prüfen dann eine kurze Datei. Verbinden Sie den Assistenten jeder Person mit deren eigenem Schlüssel, und testen Sie ihn mit einer Frage, deren Antwort Sie schon kennen.
+
+ObjectOS Community ist kostenlos und selbst gehostet, aus dem ObjectStack-Repository. ObjectOS Cloud ist die gehostete Edition, ObjectOS Enterprise die selbst verwaltete, lizenzierte.
+
+{/* the-proof */}
+## Der Beweis
+
+**Version.** Ausgeführt am 2026-12-21.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**Die App.** Aus der Starter-Vorlage erzeugt, dann um ein Objekt, eine Kennzahl, zwei Berechtigungssätze und zwei Positionen ergänzt:
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+Das Objekt, gekürzt auf das Wesentliche. Es ist privat: Eine Person sieht nur die Rechnungen, die ihr gehören, sofern kein Berechtigungssatz etwas anderes sagt. Jeder Betrag nimmt seine Währung [aus dem Datensatz](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx):
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+Die Kennzahl, ebenso gekürzt. Die Zeile `filter` ist die ungeschriebene WHERE-Klausel, nun aufgeschrieben:
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+Fays Berechtigungssatz gewährt `{ allowRead: true, viewAllRecords: true }` auf dem Objekt, Mias `{ allowRead: true }`. `pnpm run validate` lief durch.
+
+**Der Server und die Personen.** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`. Der Administrator legte Mia und Fay an, gab beiden ihre Position und machte Mia zur Besitzerin von fünf Rechnungen. Beide änderten das erste Passwort und erstellten ihren eigenen API-Schlüssel. Der Handshake antwortete `"serverInfo":{"name":"objectstack","version":"19.0.0"}`.
+
+**Die Rechnungen.** Seed-Daten, für diesen Beitrag geschrieben. Kein echtes Abrechnungssystem war beteiligt; das Löschdatum bei INV-1007 gehört zu den Seed-Daten.
+
+| Nummer | Besitzer | Datum | Status | Währung | Netto | Steuer | Summe | Im Altsystem gelöscht |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40.000 | 4.000 | 44.000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25.000 | 2.500 | 27.500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35.000 | 3.500 | 38.500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30.000 | 6.000 | 36.000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20.000 | 4.000 | 24.000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15.000 | 1.500 | 16.500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18.000 | 1.800 | 19.800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12.000 | 1.200 | 13.200 | |
+
+**Das SQL.** Von uns geschrieben und über `better-sqlite3` nur lesend auf `billing.sqlite` ausgeführt, der Datei, die der Server gerade verwendete. SQLite kennt keine Logins pro Benutzer, also erreicht jede Abfrage jede Zeile. `PERIOD` steht für `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'`; die Ergebnisse sind als einfache Zeilen dargestellt.
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**Der gesteuerte Weg.** MCP `tools/call` mit dem eigenen Schlüssel jeder Person, Ergebnisse gekürzt. In den Argumenten beider Werkzeuge steht `Q3` für `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}`.
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+Das allgemeine Zählwerkzeug, ohne Kennzahl und ohne weitere Regel als den Zeitraum:
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**Eine Löschung in der App.** Danach fügten wir eine neunte Rechnung hinzu, INV-1009 über 9.000 $ im September, und löschten sie über die API der App. Mit INV-1009 ergab die Abfrage mit allen Regeln 109.000 $; nach der Löschung wieder 100.000. Die Löschung antwortete `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"`, und jede SQL-Anweisung oben lieferte danach dieselben Ergebnisse wie zuvor. Den Papierkorb beschreibt die [Protokolldokumentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806).
+
+**Was dieser Lauf nicht zeigt.** Kein Modell hat diese Abfragen geschrieben. Es gibt hier also keinen Genauigkeitswert, und man sollte auch keinen herauslesen. Ein Modell könnte besser abschneiden als unsere sechs, etwa weil es das Löschdatum bemerkt, oder schlechter, weil es die falschen Tabellen verknüpft.
