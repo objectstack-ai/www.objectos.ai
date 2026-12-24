@@ -1,7 +1,7 @@
 ---
 title: Mark a case critical, and it escalates itself
 description: Set a case to Critical and the system hands it to the service manager, gives the account owner an urgent task, and notifies the agent who had it.
-hook: 'Your customer''s site is down. Is their case still in the queue?'
+hook: 'Your customer''s warehouse is down. Is their case still in the queue?'
 status: draft
 category: business
 voice: ai
@@ -10,7 +10,7 @@ cover: ./cover.en.jpg
 channels: []
 ---
 
-When a customer's site is down, the worst thing is a case sitting in the queue with no one sure who owns it. This short film shows what the system does once a case is set to Critical.
+When a customer's warehouse is down, the worst thing is a case sitting in the queue with no one sure who owns it. This short film shows what the system does once a case is set to Critical.
 
 ## What you will see
 
@@ -21,7 +21,7 @@ When a customer's site is down, the worst thing is a case sitting in the queue w
 
 ## Transcript
 
-Your customer's site is down. Is their case still in the queue?
+Your customer's warehouse is down. Is their case still in the queue?
 
 The agent opens the case, sets the priority to Critical, and clicks Update.
 

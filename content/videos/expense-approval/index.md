@@ -31,6 +31,6 @@ Your manager opens the request, checks the amount, and approves it.
 
 At two thousand or more, the system sends it to finance for a second approval.
 
-Once finance approves, the report is approved. Who approved it, and when, is all on record.
+The report is approved only when finance says yes. Who approved it, and when, is all on record.
 
 ObjectOS. You set the rules. The system follows them.

@@ -23,7 +23,7 @@ Once an order is signed, the payment date often lives only in the sales rep's he
 
 The order is signed. When does the money come in?
 
-This order is three thousand three hundred and twenty, net thirty. The sales rep clicks Confirm Order.
+This order is three thousand three hundred and twenty, due in thirty days. The sales rep clicks Confirm Order.
 
 The payment plan is there right away. The amount comes from the order, and the date is thirty days out.
 
