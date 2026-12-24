@@ -1,0 +1,345 @@
+---
+import { getImage } from 'astro:assets';
+import Base from '../../../layouts/Base.astro';
+import CourseOutline from '../../../components/CourseOutline.astro';
+import FilmCard from '../../../components/FilmCard.astro';
+import { LOCALES, formatDate, htmlLang, segToLocale, videosPath, type Locale } from '../../../lib/i18n';
+import { CLOUD_SIGNUP_URL } from '../../../lib/positioning';
+import { categoryPath, clock, coursePath, coursesIn, filmPath, filmsIn, videosCopy } from '../../../lib/videos';
+
+/** Every film at every language that shows it; see src/lib/fallback.ts for the rule on a fallback. */
+export async function getStaticPaths() {
+  const textLocales = new Map<string, Map<Locale, Locale>>();
+  for (const locale of LOCALES) {
+    for (const film of await filmsIn(locale)) {
+      textLocales.set(film.slug, (textLocales.get(film.slug) ?? new Map()).set(locale, film.textLocale));
+    }
+  }
+  return [...textLocales].flatMap(([slug, locales]) => {
+    const paths = (wanted: (locale: Locale) => boolean) =>
+      Object.fromEntries([...locales.keys()].filter(wanted).map((l) => [l, filmPath(l, slug)]));
+    return [...locales].map(([locale, source]) => ({
+      params: { lang: locale, film: slug },
+      props: {
+        noindex: source !== locale,
+        canonical: filmPath(source, slug),
+        alternates: paths((l) => locales.get(l) === l),
+        navAlternates: paths(() => true),
+      },
+    }));
+  });
+}
+
+const locale = segToLocale(Astro.params.lang!)!;
+const copy = videosCopy[locale];
+const films = await filmsIn(locale);
+const film = films.find(({ slug }) => slug === Astro.params.film)!;
+const { video, captions, category } = film;
+const text = film.textLocale === locale ? undefined : htmlLang(film.textLocale);
+const spoken = locale === 'zh-Hant' ? 'zh-Hans' : locale;
+const foreign = film.voice !== 'none' && film.voiceLocale !== spoken;
+
+const course = (await coursesIn(locale)).find(({ chapters }) =>
+  chapters.some(({ lessons }) => lessons.some((lesson) => lesson.film?.slug === film.slug))
+);
+const lessons = course?.chapters.flatMap((chapter) => chapter.lessons.flatMap((lesson) => lesson.film ?? [])) ?? [];
+const at = lessons.findIndex(({ slug }) => slug === film.slug);
+const steps = [
+  { film: lessons[at - 1], label: copy.previous, rel: 'prev' },
+  { film: lessons[at + 1], label: copy.next, rel: 'next' },
+].filter((step) => step.film);
+const more = films
+  .filter((other) => other.slug !== film.slug && other.category.id === category.id && !lessons.some(({ slug }) => slug === other.slug))
+  .slice(0, 3);
+
+const poster = await getImage({ src: film.cover, width: 1280, format: 'jpg', quality: 82 });
+const absolute = (href: string) => new URL(href, Astro.site).toString();
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'VideoObject',
+    name: film.title,
+    description: film.description,
+    thumbnailUrl: absolute(poster.src),
+    uploadDate: film.date.toISOString(),
+    duration: `PT${film.duration}S`,
+    contentUrl: video.url,
+    inLanguage: htmlLang(film.voiceLocale),
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { name: copy.title, item: absolute(videosPath(locale)) },
+      { name: category.label, item: absolute(categoryPath(locale, category.id)) },
+      { name: film.title, item: absolute(filmPath(locale, film.slug)) },
+    ].map((crumb, index) => ({ '@type': 'ListItem', position: index + 1, ...crumb })),
+  },
+];
+---
+
+<Base
+  title={`${film.title} · ${copy.title}`}
+  description={film.description}
+  image={poster.src}
+  imageAlt={film.title}
+  imageWidth={Number(poster.attributes.width)}
+  imageHeight={Number(poster.attributes.height)}
+  {locale}
+  {jsonLd}
+  {...Astro.props}
+>
+  <nav class:list={['crumbs', { narrow: !course }]} aria-label={copy.breadcrumb}>
+    <a href={videosPath(locale)}>{copy.title}</a>
+    <span aria-hidden="true">/</span>
+    <a href={categoryPath(locale, category.id)}>{category.label}</a>
+  </nav>
+
+  <div class:list={['watch', { 'with-course': course }]}>
+    <div class="player">
+      {/* preload="none": a film is 40 MB or more, so nothing of it is fetched
+          until the reader presses play. The cover is ours. */}
+      <video
+        controls
+        playsinline
+        preload="none"
+        poster={poster.src}
+        src={video.url}
+        width={video.width}
+        height={video.height}
+        aria-label={film.title}
+      >
+        {captions.map((track) => (
+          <track kind="captions" src={track.src} srclang={htmlLang(track.locale)} label={new Intl.DisplayNames([htmlLang(track.locale)], { type: 'language' }).of(htmlLang(track.locale))} default={foreign && track.locale === locale} />
+        ))}
+      </video>
+      {
+        steps.length > 0 && (
+          <nav class="steps" aria-label={course!.title}>
+            {steps.map((step) => (
+              <a class={step.rel} rel={step.rel} href={filmPath(locale, step.film.slug)}>
+                <span>{step.label}</span>
+                {step.film.title}
+              </a>
+            ))}
+          </nav>
+        )
+      }
+    </div>
+
+    <article>
+      <h1 lang={text}>{film.title}</h1>
+      <p class="facts">
+        <time datetime={film.date.toISOString()}>{formatDate(locale, film.date)}</time>
+        <span>{clock(film.duration)}</span>
+        {foreign && <span>{copy.voiceIn[film.voiceLocale as 'en' | 'zh-Hans']}</span>}
+        {film.voice === 'ai' && <span>{copy.aiVoice}</span>}
+      </p>
+      <div class="text" lang={text} set:html={film.html} />
+      <p class="try">
+        <span>{copy.tryTitle}</span>
+        <a class="btn btn-primary" href={CLOUD_SIGNUP_URL}>{copy.tryAction}</a>
+      </p>
+    </article>
+
+    {
+      course && (
+        <aside class="outline card">
+          <h2>
+            <span>{copy.course}</span>
+            <a href={coursePath(locale, course.slug)}>{course.title}</a>
+          </h2>
+          <CourseOutline {course} {locale} current={film.slug} />
+        </aside>
+      )
+    }
+  </div>
+
+  {
+    more.length > 0 && (
+      <section class="more" aria-labelledby="more">
+        <h2 id="more">{copy.more}</h2>
+        <ul>
+          {more.map((other) => (
+            <li>
+              <FilmCard film={other} {locale} showCategory={false} headingLevel="h3" />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    color: var(--muted);
+    font-size: var(--fs-14);
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .crumbs a:hover {
+    color: var(--ink);
+  }
+  .crumbs.narrow {
+    max-width: 60rem;
+    margin-inline: auto;
+  }
+  .watch {
+    max-width: 60rem;
+    margin: 0 auto;
+  }
+  /* The box keeps the film's shape before anything loads. */
+  video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--r-card);
+    background: #000;
+    box-shadow: var(--shadow-md);
+  }
+  .steps {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: var(--sp-4);
+  }
+  .steps a {
+    display: grid;
+    gap: 0.15rem;
+    max-width: 48%;
+    color: var(--ink);
+    font-size: var(--fs-15);
+    font-weight: 600;
+    line-height: var(--lh-ui);
+    text-decoration: none;
+  }
+  .steps a:hover {
+    color: var(--brand);
+  }
+  .steps span {
+    color: var(--muted);
+    font-size: var(--fs-13);
+    font-weight: 400;
+  }
+  .steps .next {
+    margin-left: auto;
+    text-align: right;
+  }
+  .outline {
+    overflow: hidden;
+    margin-top: var(--sp-6);
+  }
+  .outline h2 {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0;
+    padding: 1rem;
+    border-bottom: 1px solid var(--line);
+    font-size: var(--fs-17);
+    line-height: var(--lh-heading);
+  }
+  .outline h2 span {
+    color: var(--muted);
+    font-size: var(--fs-13);
+    font-weight: 400;
+  }
+  .outline h2 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .outline h2 a:hover {
+    color: var(--brand);
+  }
+  article {
+    max-width: var(--measure-prose);
+    margin-top: var(--sp-6);
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 3.4vw, 2.25rem);
+    line-height: var(--lh-heading);
+    text-wrap: balance;
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 1.1rem;
+    margin: 0.75rem 0 var(--sp-6);
+    color: var(--muted);
+    font-size: var(--fs-14);
+    font-variant-numeric: tabular-nums;
+  }
+  .text {
+    font-size: var(--fs-17);
+    line-height: var(--lh-prose);
+  }
+  .text :global(p) {
+    margin: 0 0 1rem;
+  }
+  .text :global(h2) {
+    margin: 2.2rem 0 0.8rem;
+    font-size: var(--fs-20);
+    line-height: var(--lh-heading);
+  }
+  .text :global(ul) {
+    margin: 0 0 1rem;
+    padding-left: 1.3rem;
+  }
+  .text :global(li) {
+    margin: 0.35rem 0;
+  }
+  .try {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: var(--sp-7) 0 0;
+    padding-top: var(--sp-5);
+    border-top: 1px solid var(--line);
+    font-size: var(--fs-18);
+    font-weight: 700;
+  }
+  .more {
+    margin-top: var(--sp-8);
+  }
+  .more h2 {
+    margin: 0 0 var(--sp-5);
+    font-size: var(--fs-24);
+  }
+  .more ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--sp-6) var(--sp-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 1000px) {
+    .with-course {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      grid-template-rows: auto 1fr;
+      column-gap: var(--sp-6);
+      max-width: none;
+    }
+    .with-course .outline {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
+      margin-top: 0;
+    }
+  }
+</style>

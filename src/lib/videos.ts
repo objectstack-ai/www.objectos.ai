@@ -1,68 +1,70 @@
+import type { ImageMetadata } from 'astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { isLive } from './release';
-import { s2t } from './zhconvert';
 import { LOCALES, videosPath, type Locale } from './i18n';
 import { YOUTUBE_CHANNEL_URL } from './positioning';
+import { isLive } from './release';
 import { VIDEO_CATEGORIES } from './video-categories';
+import { s2t } from './zhconvert';
+
+export { videosCopy } from './videos-copy';
 
 /**
- * The /[lang]/videos/ page: the published films of content/videos/, by
- * category. The files stream from media.objectos.ai, which the CSP in
- * `public/_headers` allows as a media source.
+ * The films of content/videos/ and the courses of content/courses/, resolved
+ * per language.
+ *
+ * Which language a page shows: its own, else English. Traditional Chinese has
+ * no files of its own: it is converted from Simplified. The words and the film
+ * are looked up apart, because a translation costs far less than a recording:
+ * a Japanese file may hold only the words and captions and play the English
+ * film. A film that has neither the page's language nor English is not on that
+ * page.
+ *
+ * The files stream from media.objectos.ai, which the CSP in `public/_headers`
+ * allows as a media source.
  */
-export interface VideosCopy {
+type FilmEntry = CollectionEntry<'videos'>;
+type CourseEntry = CollectionEntry<'courses'>;
+
+export interface Category {
+  id: string;
+  label: string;
+  lead: string;
+}
+
+export interface Film {
+  slug: string;
   title: string;
   description: string;
-  heading: string;
-  lead: string;
-  aiVoice: string;
-  channel: string;
+  /** The page's text as HTML. */
+  html: string;
+  category: Category;
+  /** Whose words these are; another language than the page's on a fallback. */
+  textLocale: Locale;
+  voice: 'ai' | 'human' | 'none';
+  voiceLocale: Locale;
+  date: Date;
+  duration: number;
+  cover: ImageMetadata;
+  video: { url: string; width: number; height: number; bytes: number };
+  captions: { locale: Locale; src: string }[];
 }
 
-const en: VideosCopy = {
-  title: 'Videos · ObjectOS',
-  description: 'Short films of ObjectOS at work: everyday business tasks, permissions, approvals and AI, recorded in the running product.',
-  heading: 'Videos',
-  lead: 'Every screen is recorded in the running product. The customers and figures are made up.',
-  aiVoice: 'AI-generated voice',
-  channel: 'More on YouTube',
-};
-
-const zhHans: VideosCopy = {
-  title: '产品视频 · ObjectOS',
-  description: '用短片看 ObjectOS 怎么干活：日常业务、数据权限、审批和 AI，画面都录自真实运行的产品。',
-  heading: '产品视频',
-  lead: '画面都录自真实运行的产品，片中的客户和数据均为虚构。',
-  aiVoice: '配音由 AI 合成',
-  channel: 'YouTube 上的更多视频',
-};
-
-const toHant = (copy: VideosCopy): VideosCopy => ({
-  title: s2t(copy.title),
-  description: s2t(copy.description),
-  heading: s2t(copy.heading),
-  lead: s2t(copy.lead),
-  aiVoice: s2t(copy.aiVoice),
-  channel: s2t(copy.channel),
-});
-
-export const videosCopy: Partial<Record<Locale, VideosCopy>> = {
-  en,
-  'zh-Hans': zhHans,
-  'zh-Hant': toHant(zhHans),
-};
-
-type VideoData = CollectionEntry<'videos'>['data'];
-export type Film = { id: string } & Omit<VideoData, 'date' | 'duration' | 'poster' | 'video'> &
-  Required<Pick<VideoData, 'date' | 'duration' | 'poster' | 'video'>>;
-
-export interface FilmGroup {
-  id: string;
+export interface Lesson {
+  /** Undefined while the film is not live in this language. */
+  film?: Film;
   title: string;
-  films: Film[];
 }
 
-/** `lead-form.zh-Hans` -> film `lead-form` in zh-Hans; `lead-form` -> in English. */
+export interface Course {
+  slug: string;
+  title: string;
+  description: string;
+  html: string;
+  textLocale: Locale;
+  chapters: { title: string; lessons: Lesson[] }[];
+}
+
+/** `lead-form.zh-Hans` -> `lead-form` in zh-Hans; `lead-form` -> in English. */
 function splitId(id: string): { slug: string; locale: Locale } {
   const dot = id.lastIndexOf('.');
   const suffix = id.slice(dot + 1);
@@ -71,42 +73,142 @@ function splitId(id: string): { slug: string; locale: Locale } {
     : { slug: id, locale: 'en' };
 }
 
-let loaded: Promise<Map<Locale, FilmGroup[]>> | undefined;
-
-/** The films published in each language, by category, newest first. Read once per build. */
-function published(): Promise<Map<Locale, FilmGroup[]>> {
-  loaded ??= getCollection('videos', ({ data }) => data.status === 'published' && isLive(data)).then((entries) => {
-    const groups = (language: Locale, text: (value: string) => string): FilmGroup[] =>
-      VIDEO_CATEGORIES.map((category) => ({
-        id: category.id,
-        title: text(category[language === 'en' ? 'en' : 'zh-Hans']),
-        films: entries
-          .filter(({ id, data }) => splitId(id).locale === language && data.category === category.id)
-          // The schema refuses a published film without these fields.
-          .map(({ id, data }) => ({ ...data, id: splitId(id).slug, title: text(data.title), description: text(data.description) }) as Film)
-          .sort((a, b) => b.date.getTime() - a.date.getTime() || a.id.localeCompare(b.id)),
-      })).filter((group) => group.films.length > 0);
-    return new Map<Locale, FilmGroup[]>([
-      ['en', groups('en', (value) => value)],
-      ['zh-Hans', groups('zh-Hans', (value) => value)],
-      // Traditional Chinese readers get the Chinese films; the text is converted.
-      ['zh-Hant', groups('zh-Hans', s2t)],
-    ]);
-  });
-  return loaded;
+function bySlug<T extends { id: string }>(entries: T[]): Map<string, Partial<Record<Locale, T>>> {
+  const map = new Map<string, Partial<Record<Locale, T>>>();
+  for (const entry of entries) {
+    const { slug, locale } = splitId(entry.id);
+    map.set(slug, { ...map.get(slug), [locale]: entry });
+  }
+  return map;
 }
 
-export const filmGroups = async (locale: Locale): Promise<FilmGroup[]> => (await published()).get(locale) ?? [];
+const live = ({ data }: { data: { status: string; date?: Date } }) => data.status === 'published' && isLive(data);
 
-/** The locales with a published film. The rest have no page rather than an empty one. */
-export const videoLocales = async (): Promise<Locale[]> =>
-  [...(await published())].filter(([, groups]) => groups.length > 0).map(([locale]) => locale);
+/** The locales whose files serve `locale`, best first. */
+const sources = (locale: Locale): Locale[] => (locale === 'en' ? ['en'] : [locale === 'zh-Hant' ? 'zh-Hans' : locale, 'en']);
+
+const pick = <T>(langs: Partial<Record<Locale, T>>, locale: Locale, wanted: (entry: T) => boolean = () => true) =>
+  sources(locale)
+    .map((source) => ({ source, entry: langs[source] }))
+    .find((found): found is { source: Locale; entry: T } => found.entry !== undefined && wanted(found.entry));
+
+/** The words of a file in the language of the page; a converted page links to its own language. */
+function words(entry: FilmEntry | CourseEntry, source: Locale, locale: Locale) {
+  const converted = locale === 'zh-Hant' && source === 'zh-Hans';
+  const text = converted ? s2t : (value: string) => value;
+  const html = entry.rendered?.html ?? '';
+  return {
+    text,
+    title: text(entry.data.title),
+    description: text(entry.data.description),
+    html: converted ? s2t(html).replaceAll('href="/zh-Hans/', 'href="/zh-Hant/') : html,
+    textLocale: converted ? locale : source,
+  };
+}
+
+export const categories = (locale: Locale): Category[] =>
+  VIDEO_CATEGORIES.map(({ id, label, lead }) =>
+    locale === 'zh-Hant'
+      ? { id, label: s2t(label['zh-Hans']), lead: s2t(lead['zh-Hans']) }
+      : { id, label: label[locale], lead: lead[locale] }
+  );
+
+const CAPTIONS = import.meta.glob<string>('/content/videos/*/captions.*.vtt', { query: '?url&no-inline', import: 'default', eager: true });
+
+const captionsOf = (slug: string): Film['captions'] =>
+  LOCALES.flatMap((locale) => {
+    const src = CAPTIONS[`/content/videos/${slug}/captions.${locale}.vtt`];
+    return src ? [{ locale, src }] : [];
+  });
+
+let filmEntries: Promise<ReturnType<typeof bySlug<FilmEntry>>> | undefined;
+
+/** The films a page in `locale` shows, newest first. */
+export async function filmsIn(locale: Locale): Promise<Film[]> {
+  filmEntries ??= getCollection('videos', live).then(bySlug);
+  const labels = categories(locale);
+  const films: Film[] = [];
+  for (const [slug, langs] of await filmEntries) {
+    const text = pick(langs, locale);
+    const recorded = pick(langs, locale, (entry) => entry.data.video !== undefined);
+    if (!text || !recorded) continue;
+    const { data } = recorded.entry;
+    films.push({
+      slug,
+      ...words(text.entry, text.source, locale),
+      category: labels.find((category) => category.id === data.category)!,
+      voice: data.voice,
+      voiceLocale: recorded.source,
+      // The schema refuses a published film with a `video` and without these.
+      date: data.date!,
+      duration: data.duration!,
+      cover: text.entry.data.cover ?? data.cover!,
+      video: data.video!,
+      captions: captionsOf(slug),
+    });
+  }
+  return films.sort((a, b) => b.date.getTime() - a.date.getTime() || a.slug.localeCompare(b.slug));
+}
+
+let courseEntries: Promise<ReturnType<typeof bySlug<CourseEntry>>> | undefined;
+let filmTitles: Promise<ReturnType<typeof bySlug<FilmEntry>>> | undefined;
+
+/** The courses a page in `locale` shows: those with at least one lesson to watch. */
+export async function coursesIn(locale: Locale): Promise<Course[]> {
+  courseEntries ??= getCollection('courses', live).then(bySlug);
+  // A lesson still to come is listed by its title, so drafts are read too.
+  filmTitles ??= getCollection('videos').then(bySlug);
+  const films = new Map((await filmsIn(locale)).map((film) => [film.slug, film]));
+  const titles = await filmTitles;
+  const courses: Course[] = [];
+  for (const [slug, langs] of await courseEntries) {
+    const found = pick(langs, locale);
+    if (!found) continue;
+    const { text, ...own } = words(found.entry, found.source, locale);
+    const chapters = found.entry.data.chapters.map((chapter) => ({
+      title: text(chapter.title),
+      lessons: chapter.films.map((id): Lesson => {
+        const film = films.get(id);
+        if (film) return { film, title: film.title };
+        const planned = pick(titles.get(id) ?? {}, locale);
+        if (!planned) throw new Error(`content/courses/${slug}: no film "${id}" in ${found.source} or English`);
+        return { title: words(planned.entry, planned.source, locale).title };
+      }),
+    }));
+    if (chapters.some((chapter) => chapter.lessons.some((lesson) => lesson.film))) courses.push({ slug, ...own, chapters });
+  }
+  return courses;
+}
+
+/** The locales with a film to show. The rest have no videos page rather than an empty one. */
+export async function videoLocales(): Promise<Locale[]> {
+  const counts = await Promise.all(LOCALES.map(async (locale) => (await filmsIn(locale)).length));
+  return LOCALES.filter((_, i) => counts[i] > 0);
+}
+
+/**
+ * How a list page (the videos page, a category, a course) is indexed: as this
+ * language's own only where enough of what it lists is written in it. The
+ * switcher offers every language that has the page.
+ */
+export function hubRoutes(own: Map<Locale, number>, pathFor: (locale: Locale) => string, least = 1) {
+  const locales = [...own.keys()];
+  const paths = (list: Locale[]) => Object.fromEntries(list.map((l) => [l, pathFor(l)]));
+  return {
+    locales,
+    noindex: (locale: Locale) => own.get(locale)! < least,
+    alternates: paths(locales.filter((l) => own.get(l)! >= least)),
+    navAlternates: paths(locales),
+  };
+}
 
 /** The nav's Videos link: this site's page where there is one, else the YouTube channel. */
 export const videosLink = async (locale: Locale): Promise<{ href: string; external?: boolean }> =>
-  (await videoLocales()).includes(locale)
-    ? { href: videosPath(locale) }
-    : { href: YOUTUBE_CHANNEL_URL, external: true };
+  (await filmsIn(locale)).length > 0 ? { href: videosPath(locale) } : { href: YOUTUBE_CHANNEL_URL, external: true };
+
+export const filmPath = (locale: Locale, slug: string): string => `${videosPath(locale)}${slug}/`;
+export const categoryPath = (locale: Locale, id: string): string => `${videosPath(locale)}topics/${id}/`;
+export const coursePath = (locale: Locale, slug: string): string => `/${locale}/courses/${slug}/`;
 
 /** 37 -> 0:37 */
 export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;

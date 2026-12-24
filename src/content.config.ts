@@ -94,9 +94,10 @@ const blog = defineCollection({
 
 // The product films, one folder each and one file per language, named as the
 // blog names them: `index.md` is English, `index.zh-Hans.md` Chinese. The body
-// (narration, social posts) is working copy and is never rendered;
-// content/videos/README.md describes it. The film itself is on
-// media.objectos.ai, and scripts/videos.mjs fills in the fields that say where.
+// is the text of the film's page; content/videos/README.md describes it. The
+// film itself is on media.objectos.ai, and scripts/videos.mjs fills in the
+// fields that say where. A file without `video` is a translation: its page
+// plays the English film (src/lib/videos.ts).
 const videos = defineCollection({
   loader: glob({
     pattern: '*/index*.md',
@@ -108,6 +109,8 @@ const videos = defineCollection({
       .object({
         title: z.string(),
         description: z.string(),
+        // The question the film opens with, drawn on its cover.
+        hook: z.string().optional(),
         // Built only when `published` and its `date` has come (src/lib/release.ts).
         // Each language has its own status.
         status: z.enum(['draft', 'published', 'archived']),
@@ -115,11 +118,11 @@ const videos = defineCollection({
         // Who speaks; `ai` is stated on the page.
         voice: z.enum(['ai', 'human', 'none']),
         // Product and version on screen: what to check after a release.
-        recordedWith: z.string(),
+        recordedWith: z.string().optional(),
         // The day it goes live. A re-cut does not change it.
         date: z.coerce.date().optional(),
         duration: z.number().int().positive().optional(),
-        poster: image().optional(),
+        cover: image().optional(),
         video: z
           .object({
             url: z.string().startsWith('https://media.objectos.ai/'),
@@ -132,7 +135,7 @@ const videos = defineCollection({
       })
       .superRefine((data, ctx) => {
         if (data.status !== 'published') return;
-        for (const key of ['date', 'duration', 'poster', 'video'] as const) {
+        for (const key of data.video ? (['date', 'recordedWith', 'duration', 'cover'] as const) : (['date'] as const)) {
           if (data[key] === undefined) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `a published film needs ${key}; scripts/videos.mjs release fills it in` });
           }
@@ -140,4 +143,22 @@ const videos = defineCollection({
       }),
 });
 
-export const collections = { blog, videos };
+// A course puts films in order; the films stay in content/videos. The same
+// files per language as a film: `content/courses/<course>/index[.<locale>].md`.
+const courses = defineCollection({
+  loader: glob({
+    pattern: '*/index*.md',
+    base: './content/courses',
+    generateId: ({ entry }) => entry.replace(/\.md$/, '').replace(/\/index(\.[\w-]+)?$/, '$1'),
+  }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    status: z.enum(['draft', 'published', 'archived']),
+    date: z.coerce.date().optional(),
+    // Folder names in content/videos. A film may be in more than one course.
+    chapters: z.array(z.object({ title: z.string(), films: z.array(z.string()).min(1) })).min(1),
+  }),
+});
+
+export const collections = { blog, videos, courses };
