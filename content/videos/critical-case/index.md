@@ -1,13 +1,20 @@
 ---
 title: Mark a case critical, and it escalates itself
 description: Set a case to Critical and the system hands it to the service manager, gives the account owner an urgent task, and notifies the agent who had it.
-hook: 'Your customer''s warehouse is down. Is their case still in the queue?'
-status: draft
+hook: Your customer's warehouse is down. Is their case still in the queue?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 42
+video:
+  url: https://media.objectos.ai/critical-case/en/4521ec669b-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 42588260
+date: 2026-12-24
 ---
 
 When a customer's warehouse is down, the worst thing is a case sitting in the queue with no one sure who owns it. This short film shows what the system does once a case is set to Critical.

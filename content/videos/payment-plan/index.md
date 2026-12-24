@@ -2,12 +2,19 @@
 title: Confirm an order, and the payment plan is ready
 description: The sales rep confirms an order, and the system creates the payment plan from its amount and payment terms. Anything past due is on one list.
 hook: The order is signed. When does the money come in?
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 41
+video:
+  url: https://media.objectos.ai/payment-plan/en/467c0dc3b9-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 40152825
+date: 2026-12-24
 ---
 
 Once an order is signed, the payment date often lives only in the sales rep's head. This short film shows how a confirmed order gets its payment plan, and where to see what is past due.
