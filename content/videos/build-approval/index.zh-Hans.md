@@ -6,7 +6,14 @@ status: draft
 category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
+cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 60
+video:
+  url: https://media.objectos.ai/build-approval/zh-Hans/6e829f2042-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 54391158
 ---
 
 小额申请等总监批，浪费时间；大额申请没人把关，又不放心。这一课让金额决定审批怎么走。
