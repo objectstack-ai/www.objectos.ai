@@ -2,7 +2,7 @@
 title: 说出需求，AI 起草一个应用
 description: 用平常的话说出需求，AI 起草表、看板和菜单，你审过、点发布，应用才上线。
 hook: 管个设备借用，也要找开发吗？
-status: draft
+status: published
 category: ai
 voice: ai
 recordedWith: ObjectOS Enterprise 19.0.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 60365154
+date: 2026-12-24
 ---
 
 行政想管一下设备借用，用表格嫌乱，找开发又太小。这支短片看管理员怎么从一个空白应用开始，让 AI 起草，自己审过再发布。

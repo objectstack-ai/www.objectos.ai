@@ -2,7 +2,7 @@
 title: AI 改数据，先等你确认
 description: 跟 AI 说一句要改什么，它先列出旧值和新值，你点了确认才写进系统。
 hook: 让 AI 改数据，你放心吗？
-status: draft
+status: published
 category: ai
 voice: ai
 recordedWith: ObjectOS Enterprise 19.0.0，HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 58579259
+date: 2026-12-24
 ---
 
 让 AI 查数据，大家已经习惯了。让它改数据，多数人还是不放心。这支短片看销售怎么用一句话改商机，以及 AI 在动手之前要过哪几关。
