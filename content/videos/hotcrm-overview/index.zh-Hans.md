@@ -2,7 +2,7 @@
 title: HotCRM：从第一条线索到最后一笔回款
 description: 线索、商机、审批、合同、发票和回款都在一套系统里，八十多秒看完从线索到回款的全过程。
 hook: 从线索到回款，要用几套系统？
-status: draft
+status: published
 category: overview
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 91511530
+date: 2026-12-24
 ---
 
 线索在表格里，合同在网盘里，回款记在另一张表上。这支片子从第一条线索走到最后一笔回款，看 HotCRM 怎么把它们放进一套系统。HotCRM 是在 ObjectOS 上搭建的客户管理应用。
