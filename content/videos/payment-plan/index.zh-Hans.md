@@ -8,6 +8,12 @@ voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 39
+video:
+  url: https://media.objectos.ai/payment-plan/zh-Hans/25ac2e1a07-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 39473997
 ---
 
 订单签完，回款日期常常只记在销售脑子里。这支短片看一张订单确认之后，回款计划怎么自己出来，到期没收齐的又在哪里看。

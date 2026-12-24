@@ -8,6 +8,12 @@ voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 50
+video:
+  url: https://media.objectos.ai/expense-approval/zh-Hans/929d04c686-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 51669826
 ---
 
 报销最耗时间的，是拿着单子找人签字，还要记住多少钱该找谁。这支短片看三笔出差费用，怎么从勾选走到财务批完。
