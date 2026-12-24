@@ -1,20 +1,30 @@
 ---
-title: 同一份定义，也能写成代码
-description: 在界面上搭的东西都有源码，可以交给 Claude Code 接着改。
+title: 点鼠标搭的，开发也接得住
+description: 界面上搭的东西都有源码，能放进 Git，也能让 Claude Code 接着改。
 hook: 点鼠标搭的系统，开发接得住吗？
-status: draft
+status: published
 category: build
 voice: ai
+recordedWith: ObjectOS 19.0.0
+cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 65
+video:
+  url: https://media.objectos.ai/build-as-code/zh-Hans/552d7e86e8-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 60165056
+date: 2026-12-24
 ---
 
-业务人员在界面上搭，开发在代码里改，两边用的是同一份定义。最后一课把前面搭好的应用交给开发。
+业务人员在界面上搭，开发用自己的工具接着改，两边用的是同一份定义。最后一课把前面搭好的应用交给开发。
 
 ## 你会看到
 
 - 在「源码」页看到每样东西的定义
-- 导出成项目，放进 Git
-- 让 Claude Code 加一个字段，检查通过再发布
+- 把整个应用导出成一个文件，放进 Git
+- 让 Claude Code 连上来，加一个字段
+- 改动先存成草稿，检查通过，由人发布
 
 ## 文字稿
 
@@ -22,12 +32,16 @@ channels: []
 
 表，字段，流程，权限，每一样都有一份清楚的定义。
 
-导出来，就是一个普通的项目，可以放进 Git。
+整个应用可以导出成一个文件，放进 Git。
 
-让 Claude Code 加一个预算科目字段。
+再让 Claude Code 连上来，加一个预算科目字段。
 
-改完先检查，有错当场指出来。
+它改的先存成草稿，系统当场检查，不会直接上线。
 
-发布之后，应用里就有了。业务在界面上搭，开发在代码里改，用的是同一份定义。
+你看过改动，点发布，应用里就有了。
+
+业务在界面上搭，开发用代码工具改，用的是同一份定义。
+
+到这里，一套采购管理就搭完了。
 
 ObjectOS，你定规矩，系统照办。

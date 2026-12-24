@@ -115,11 +115,14 @@ const pick = <T>(langs: Partial<Record<Locale, T>>, locale: Locale, wanted: (ent
     .map((source) => ({ source, entry: langs[source] }))
     .find((found): found is { source: Locale; entry: T } => found.entry !== undefined && wanted(found.entry));
 
+/** The transcript stays in the file, for captions and for translators. The page does not show it. */
+const TRANSCRIPT = /<h2[^>]*>(?:文字稿|Transcript)<\/h2>[\s\S]*?(?=<h2|$)/;
+
 /** The words of a file in the language of the page; a converted page links to its own language. */
 function words(entry: FilmEntry | CourseEntry | TopicEntry, source: Locale, locale: Locale) {
   const converted = locale === 'zh-Hant' && source === 'zh-Hans';
   const text = converted ? s2t : (value: string) => value;
-  const html = entry.rendered?.html ?? '';
+  const html = (entry.rendered?.html ?? '').replace(TRANSCRIPT, '');
   return {
     text,
     title: text(entry.data.title),
