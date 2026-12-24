@@ -1,0 +1,675 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import PlayMark from './PlayMark.astro';
+import { getProductPages, marketingPagePath } from '../content-pages/registry';
+import type { CapabilityPage, CapabilityShot } from '../content-pages/types';
+import { marketingPageUi } from '../content-pages/ui';
+import { CONTACT_URL } from '../lib/contact';
+import { pricingPath, securityPath, type Locale } from '../lib/i18n';
+import { clock, filmPath, filmsIn, videosCopy } from '../lib/videos';
+import { phraseHtml } from '../../scripts/lib/cjk-phrases.mjs';
+
+interface Props {
+  page: CapabilityPage;
+  locale: Locale;
+}
+
+const { page, locale } = Astro.props;
+const ui = marketingPageUi(locale);
+const demoHref = CONTACT_URL[locale];
+// Headings in zh and ja break after a comma first, then between phrases
+// (scripts/lib/cjk-phrases.mjs), so a clause that fits a line stays whole.
+const ph = (text: string): string =>
+  text
+    .split(/(?<=[，。？！])/)
+    .map((clause) => `<span class="clause">${phraseHtml(clause, locale)}</span>`)
+    .join('');
+
+const IMAGES = import.meta.glob<ImageMetadata>('../assets/capabilities/*/*.{webp,png,jpg}', { eager: true, import: 'default' });
+const imageOf = ({ image }: CapabilityShot): ImageMetadata => {
+  const found = Object.entries(IMAGES).find(([path]) => path.replace(/\.\w+$/, '').endsWith(`/capabilities/${image}`));
+  if (!found) throw new Error(`${locale}/${page.slug}: no picture src/assets/capabilities/${image}`);
+  return found[1];
+};
+
+const slugs = new Set(getProductPages(locale).map((entry) => entry.slug));
+const localizeHref = (href: string): string => {
+  const [, slug, hash = ''] = href.match(/^\/en\/([^/#]+)\/(#.*)?$/) ?? [];
+  if (!slug) return href;
+  if (slug === 'security') return securityPath(locale);
+  if (slug === 'pricing') return pricingPath(locale);
+  if (slugs.has(slug)) return `${marketingPagePath(locale, slug)}${hash}`;
+  throw new Error(`${locale}/${page.slug}: no page for ${href}`);
+};
+
+const film = page.film && (await filmsIn(locale)).find(({ slug }) => slug === page.film!.slug);
+---
+
+<article class="capability">
+  <section class="hero">
+    <h1 set:html={ph(page.heroTitle)} />
+    <p class="lead">{page.lead}</p>
+    <div class="actions">
+      <a class="btn btn-primary" href={demoHref}>{ui.demo}</a>
+      {film && <a class="btn btn-secondary" href="#film">{page.film!.heroLabel}</a>}
+    </div>
+  </section>
+
+  <div class="stage">
+    {page.question && <p class="question">{page.question}</p>}
+    <div class:list={['frames', { duo: page.hero.length > 1 }]}>
+      {
+        page.hero.map((shot, index) => (
+          <figure class:list={['shot', shot.phone]}>
+            {shot.caption && (
+              <figcaption>
+                {shot.captionTitle && <strong>{shot.captionTitle}</strong>}
+                {shot.caption}
+              </figcaption>
+            )}
+            <Image
+              src={imageOf(shot)}
+              alt={shot.alt}
+              widths={[480, 800, 1200, 1600]}
+              sizes={page.hero.length > 1 ? '(max-width: 860px) 92vw, 520px' : '(max-width: 1120px) 94vw, 1072px'}
+              loading="eager"
+              fetchpriority={index === 0 ? 'high' : undefined}
+            />
+          </figure>
+        ))
+      }
+    </div>
+  </div>
+
+  <section class="concerns" aria-labelledby="concerns-title">
+    <h2 id="concerns-title" set:html={ph(page.concerns.title)} />
+    <ul>
+      {page.concerns.items.map((item) => (
+        <li>
+          <h3 set:html={ph(item.title)} />
+          <p>{item.body}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="band diagram" aria-labelledby="diagram-title">
+    <h2 id="diagram-title" set:html={ph(page.diagram.title)} />
+    {
+      page.diagram.kind === 'gate' ? (
+        <div class="lanes">
+          <ul>
+            {page.diagram.from.map((point) => (
+              <li>
+                <strong>{point.title}</strong>
+                <span>{point.body}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="gate">
+            <strong>{page.diagram.gate.title}</strong>
+            <span>{page.diagram.gate.body}</span>
+          </p>
+          <ul>
+            {page.diagram.to.map((point) => (
+              <li>
+                <strong>{point.title}</strong>
+                <span>{point.body}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <ol class="path" style={`--stops: ${page.diagram.stops.length}`}>
+          {page.diagram.stops.map((stop) => (
+            <li>
+              <strong>{stop.title}</strong>
+              <span>{stop.body}</span>
+            </li>
+          ))}
+        </ol>
+      )
+    }
+    {page.diagram.foot && <p class="foot">{page.diagram.foot}</p>}
+  </section>
+
+  <div class="steps">
+    {
+      page.steps.map((step) => (
+        <section class="step" id={step.id}>
+          <div class="words">
+            <h2 set:html={ph(step.title)} />
+            <p>{step.body}</p>
+            {step.note && <p class="note">{step.note}</p>}
+          </div>
+          <div class="pad">
+            {step.points && (
+              <ol class:list={['points', { ordered: step.points.ordered }]}>
+                {step.points.items.map((point) => (
+                  <li>
+                    <strong>{point.title}</strong>
+                    <span>{point.body}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {step.shots?.map((shot) => (
+              <figure class:list={['shot', shot.phone]}>
+                {shot.caption && <figcaption>{shot.caption}</figcaption>}
+                <Image src={imageOf(shot)} alt={shot.alt} widths={[480, 800, 1200, 1600]} sizes="(max-width: 860px) 88vw, 660px" loading="lazy" />
+              </figure>
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </div>
+
+  {
+    film && (
+      <section class="film" id="film" aria-labelledby="film-title">
+        <div class="cover">
+          <Image src={film.cover} alt="" widths={[480, 800, 1200]} sizes="(max-width: 860px) 92vw, 600px" loading="lazy" />
+          <PlayMark large />
+          {film.duration > 0 && <span class="length">{clock(film.duration)}</span>}
+        </div>
+        <div>
+          <h2 id="film-title" set:html={ph(page.film!.title)} />
+          <p>{page.film!.body}</p>
+          <a class="btn inverse" href={filmPath(locale, film.slug)}>{videosCopy[locale].watch}</a>
+        </div>
+      </section>
+    )
+  }
+
+  <section class="band more" aria-labelledby="more-title">
+    <h2 id="more-title" set:html={ph(page.more.title)} />
+    <ul>
+      {page.more.items.map((item) => (
+        <li>
+          <h3>{item.title}</h3>
+          <p>{item.body}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">{ui.faqTitle}</h2>
+    <div>
+      {page.faqs.map((faq, index) => (
+        <details open={index === 0}>
+          <summary>{faq.question}</summary>
+          <p>{faq.answer}</p>
+        </details>
+      ))}
+    </div>
+  </section>
+
+  <section class="closing" aria-labelledby="closing-title">
+    <h2 id="closing-title" set:html={ph(page.closing.title)} />
+    <p>{page.closing.body}</p>
+    <div class="actions">
+      <a class="btn inverse" href={demoHref}>{ui.demo}</a>
+      <a class="btn outline" href={localizeHref(page.closing.secondary.href)}>{page.closing.secondary.label}</a>
+    </div>
+  </section>
+</article>
+
+<style>
+  /* Pages for buyers: large sans headings and the real product on a brand
+     ground. Colours and spacing are the Base.astro tokens; --field is the one
+     addition, the brand as a ground that white text reads on in both themes. */
+  .capability {
+    --field: #3d58f0;
+    --field-ink: #dfe4ff;
+    --gap: clamp(1.5rem, 4vw, 3.75rem);
+    margin-bottom: -4.5rem;
+  }
+  :global(:root[data-theme='dark']) .capability {
+    --field: #2b3fb8;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  ol,
+  figure {
+    margin: 0;
+  }
+  ul,
+  ol {
+    padding: 0;
+    list-style: none;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-sans);
+    font-weight: 700;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  :global(.capability .clause) {
+    display: inline-block;
+  }
+  h1 {
+    font-size: clamp(2.125rem, 5vw, 3.5rem);
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: clamp(1.7rem, 3.2vw, 2.5rem);
+  }
+  h3 {
+    font-size: var(--fs-20);
+  }
+  p {
+    line-height: 1.7;
+  }
+
+  /* A ground that runs to both edges of the window: `main` is a centred column,
+     and a painted border image, unlike a wider box, adds no scroll width. */
+  .band,
+  .film,
+  .closing {
+    padding-block: clamp(2.75rem, 6vw, 5.25rem);
+    border-image: conic-gradient(var(--ground) 0 0) fill 0 / 0 / 0 100vw;
+  }
+  .band {
+    --ground: var(--brand-soft);
+  }
+
+  .hero {
+    max-width: 46rem;
+    margin-inline: auto;
+    text-align: center;
+  }
+  .hero .lead {
+    margin: 1.1rem auto 1.6rem;
+    max-width: 36em;
+    color: var(--ink-soft);
+    font-size: clamp(1.05rem, 1.6vw, 1.2rem);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .stage {
+    margin-top: clamp(1.75rem, 3.5vw, 2.75rem);
+    padding-bottom: clamp(1.5rem, 4vw, 3.25rem);
+    text-align: center;
+    border-image: linear-gradient(transparent 32%, var(--field) 32%) fill 0 / 0 / 0 100vw;
+  }
+  .question {
+    display: inline-block;
+    margin-bottom: clamp(1.25rem, 3vw, 2rem);
+    padding: 0.75rem 1.4rem;
+    border-radius: 1.1rem;
+    color: var(--bg);
+    background: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+  .duo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1rem, 2.4vw, 2rem);
+  }
+
+  /* The product's own screens are light in both themes, and so is their frame. */
+  .shot {
+    overflow: hidden;
+    border: 1px solid rgb(0 0 0 / 10%);
+    border-radius: 14px;
+    color: #151a17;
+    background: #fff;
+    box-shadow: 0 22px 50px -18px rgb(11 18 64 / 40%);
+    text-align: left;
+  }
+  .shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .duo .shot img {
+    height: clamp(18rem, 38vw, 31rem);
+    object-fit: cover;
+    object-position: top left;
+  }
+  figcaption {
+    padding: 0.75rem 1.1rem;
+    border-bottom: 1px solid #e3e8e3;
+    font-size: var(--fs-15);
+    line-height: 1.5;
+  }
+  figcaption strong {
+    display: block;
+    font-size: 1.2rem;
+  }
+
+  .concerns {
+    padding-block: var(--space-section);
+  }
+  .concerns ul,
+  .more ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1.25rem, 3vw, 2.75rem);
+    margin-top: 2.25rem;
+  }
+  .concerns li {
+    padding-top: 1rem;
+    border-top: 2px solid var(--ink);
+  }
+  .concerns li p,
+  .more li p,
+  .words p,
+  .faq details p {
+    margin-top: 0.4rem;
+    color: var(--ink-soft);
+  }
+
+  .lanes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.75rem;
+    margin-top: 2.25rem;
+  }
+  .lanes > * {
+    position: relative;
+  }
+  .lanes ul {
+    display: grid;
+    align-content: center;
+    gap: 0.75rem;
+  }
+  .lanes li,
+  .foot {
+    padding: 1rem 1.1rem;
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .lanes span,
+  .path span,
+  .points span {
+    display: block;
+    color: var(--ink-soft);
+    font-size: var(--fs-15);
+    line-height: 1.55;
+  }
+  .lanes .gate {
+    display: grid;
+    align-content: center;
+    padding: 1.9rem 1.4rem;
+    border-radius: 14px;
+    color: #fff;
+    background: var(--field);
+    font-size: 1.3rem;
+  }
+  .lanes .gate span {
+    margin-top: 0.4rem;
+    color: var(--field-ink);
+  }
+  .lanes > :not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 9px);
+    right: -2.1rem;
+    border: 9px solid transparent;
+    border-left: 14px solid var(--brand);
+  }
+  .foot {
+    margin-top: 1rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .path {
+    display: grid;
+    grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
+    margin-top: 2.25rem;
+  }
+  .path li {
+    position: relative;
+    padding: 2rem 1.25rem 0 0;
+  }
+  .path strong {
+    font-size: 1.15rem;
+  }
+  .path li::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 0;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--brand);
+  }
+  .path li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 12px;
+    right: 6px;
+    left: 20px;
+    height: 2px;
+    background: var(--brand);
+    opacity: 0.4;
+  }
+  .path + .foot {
+    margin-top: 2rem;
+  }
+
+  .steps {
+    display: grid;
+    gap: clamp(3.5rem, 7vw, 6.5rem);
+    padding-block: var(--space-section);
+  }
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: var(--gap);
+    align-items: center;
+    scroll-margin-top: 96px;
+  }
+  .step:nth-child(even) {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  }
+  .step:nth-child(even) .words {
+    order: 2;
+  }
+  .step h2 {
+    margin-bottom: 0.85rem;
+    font-size: clamp(1.55rem, 2.5vw, 2rem);
+  }
+  .step .note {
+    margin-top: 0.85rem;
+    color: var(--ink);
+    font-size: var(--fs-15);
+    font-weight: 600;
+  }
+  .pad {
+    display: grid;
+    gap: 0.9rem;
+    padding: clamp(0.75rem, 2vw, 1.6rem);
+    border-radius: 20px;
+    background: var(--brand-soft);
+  }
+
+  .points {
+    display: grid;
+    gap: 0.6rem;
+    counter-reset: point;
+  }
+  .points li {
+    position: relative;
+    padding: 0.95rem 1.2rem;
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .points.ordered li {
+    padding-left: 3.9rem;
+  }
+  .points.ordered li::before {
+    counter-increment: point;
+    content: counter(point);
+    position: absolute;
+    top: 1.05rem;
+    left: 1.2rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--field);
+    font-size: var(--fs-14);
+    font-weight: 700;
+  }
+  .points strong {
+    font-size: var(--fs-18);
+  }
+
+  .film {
+    --ground: #0f1a5c;
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: var(--gap);
+    align-items: center;
+    color: #fff;
+  }
+  .film p {
+    margin: 1rem 0 1.5rem;
+    color: #d5dbff;
+  }
+  .cover {
+    position: relative;
+  }
+  .cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+  }
+  .length {
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--r-control);
+    background: rgb(0 0 0 / 82%);
+    font-size: var(--fs-13);
+  }
+  /* The button's link covers the cover too. */
+  .film {
+    position: relative;
+  }
+  .film .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .faq {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: var(--gap);
+    padding-block: var(--space-section);
+  }
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    min-height: 44px;
+    padding: 1.1rem 0;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .faq details p {
+    margin: 0;
+    padding-bottom: 1.25rem;
+  }
+
+  .closing {
+    --ground: var(--field);
+    padding-block: clamp(3.25rem, 8vw, 6.5rem);
+    color: #fff;
+    text-align: center;
+  }
+  .closing p {
+    margin: 1rem 0 1.75rem;
+  }
+  .btn.inverse {
+    color: #22349f;
+    background: #fff;
+  }
+  .btn.outline {
+    border-color: currentColor;
+    color: #fff;
+  }
+  .film .btn:focus-visible,
+  .closing .btn:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 860px) {
+    .capability {
+      margin-bottom: -3.5rem;
+    }
+    .duo,
+    .concerns ul,
+    .more ul,
+    .lanes,
+    .film,
+    .faq,
+    .step,
+    .step:nth-child(even) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .step:nth-child(even) .words {
+      order: 0;
+    }
+    .duo .shot img {
+      height: auto;
+    }
+    /* A whole product screen is unreadable at phone width: show its left part
+       at a size that reads. */
+    .step .shot:not(.whole) img,
+    .frames:not(.duo) .shot:not(.whole) img {
+      width: 150%;
+      max-width: none;
+    }
+    .shot.right img {
+      margin-left: -50%;
+    }
+    .lanes {
+      gap: 2.5rem;
+    }
+    .lanes > :not(:last-child)::after {
+      top: auto;
+      right: calc(50% - 9px);
+      bottom: -2rem;
+      border: 9px solid transparent;
+      border-top: 14px solid var(--brand);
+    }
+    .path {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .path li {
+      padding: 0 0 1.15rem 2rem;
+    }
+    .path li:not(:last-child)::after {
+      top: 24px;
+      right: auto;
+      bottom: 0;
+      left: 6px;
+      width: 2px;
+      height: auto;
+    }
+  }
+</style>
