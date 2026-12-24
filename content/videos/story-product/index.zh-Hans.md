@@ -2,7 +2,7 @@
 title: 卖产品的公司：从询价到回款
 description: 客户在官网要五十台手持终端。线索、审批、报价、订单、发票、回款，销售、经理和财务三个人在同一套系统里走完。
 hook: 一笔生意，从询价到回款，要经过几个人？
-status: draft
+status: published
 category: stories
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 131098739
+date: 2026-12-24
 ---
 
 一家卖设备的公司，接到一笔十二万的询价。这支片子跟着它，从官网表单一直走到钱到账。片中的公司、人物和数据都是虚构的。
