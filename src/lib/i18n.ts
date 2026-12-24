@@ -35,6 +35,9 @@ export const changelogPath = (l: Locale): string => `/${l}/changelog/`;
 /** Enterprise roadmap page URL: /<locale>/roadmap/ (src/lib/roadmap.ts). */
 export const roadmapPath = (l: Locale): string => `/${l}/roadmap/`;
 
+/** Films page URL: /<locale>/videos/ (src/lib/videos.ts says which locales have one). */
+export const videosPath = (l: Locale): string => `/${l}/videos/`;
+
 /** Article URL: /<locale>/blog/<baseSlug>. */
 export const postPath = (l: Locale, slug: string): string =>
   `/${l}/blog/${slug}/`;

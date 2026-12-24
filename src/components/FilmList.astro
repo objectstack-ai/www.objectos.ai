@@ -1,0 +1,202 @@
+---
+import { Image } from 'astro:assets';
+import FilmCard from './FilmCard.astro';
+import { htmlLang, videosPath, type Locale } from '../lib/i18n';
+import { categoryPath, coursePath, videosCopy, type Category, type Course, type Film } from '../lib/videos';
+import { YOUTUBE_CHANNEL_URL } from '../lib/positioning';
+
+/** The videos page, and the page of one category: the same list, narrowed. */
+interface Props {
+  locale: Locale;
+  heading: string;
+  lead: string;
+  /** Newest first. */
+  films: Film[];
+  /** The categories with a film to show in this language. */
+  categories: Category[];
+  current?: string;
+  courses?: Course[];
+}
+
+const { locale, heading, lead, films, categories, current, courses = [] } = Astro.props;
+const copy = videosCopy[locale];
+// The videos page opens on the overview film; until there is one, on the newest
+// that speaks to the reader in their language.
+const own = films.filter((film) => film.textLocale === locale);
+const feature = current ? undefined : (films.find((film) => film.category.id === 'overview') ?? own[0] ?? films[0]);
+// The videos page shows the newest films; a category's page lists all of its own.
+const LATEST = 24;
+const rest = films.filter((film) => film !== feature).slice(0, current ? undefined : LATEST);
+const listed = courses.map((course) => {
+  const lessons = course.chapters.flatMap((chapter) => chapter.lessons);
+  return { ...course, count: lessons.length, cover: lessons.find((lesson) => lesson.film)!.film!.cover };
+});
+const chips = [{ id: undefined, label: copy.all, href: videosPath(locale) }, ...categories.map((c) => ({ ...c, href: categoryPath(locale, c.id) }))];
+---
+
+<div class="videos">
+  <header class="intro">
+    <h1>{heading}</h1>
+    <p class="lead">{lead}</p>
+  </header>
+
+  {
+    categories.length > 1 && (
+      <nav class="topics" aria-label={copy.categories}>
+        {chips.map((chip) => (
+          <a class="pill-nav" href={chip.href} aria-current={chip.id === current ? 'page' : undefined}>
+            {chip.label}
+          </a>
+        ))}
+      </nav>
+    )
+  }
+
+  {feature && <FilmCard film={feature} {locale} feature />}
+
+  {
+    courses.length > 0 && (
+      <section class="courses" aria-labelledby="courses">
+        <h2 id="courses">{copy.courses}</h2>
+        <ul>
+          {listed.map((course) => (
+            <li class="card card-link">
+              <Image src={course.cover} alt="" widths={[320, 640]} sizes="(max-width: 700px) 100vw, 280px" />
+              <div>
+                <h3><a href={coursePath(locale, course.slug)}>{course.title}</a></h3>
+                <p lang={course.textLocale === locale ? undefined : htmlLang(course.textLocale)}>{course.description}</p>
+                <p class="count">{copy.lessons(course.count)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    rest.length > 0 && (
+      <ul class="grid">
+        {rest.map((film) => (
+          <li>
+            <FilmCard {film} {locale} showCategory={!current} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <p class="channel">
+    <a href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">{copy.channel}<span aria-hidden="true">{' '}↗</span></a>
+  </p>
+</div>
+
+<style>
+  .intro {
+    margin-bottom: var(--sp-6);
+  }
+  h1 {
+    margin: 0 0 var(--sp-4);
+    font-family: var(--font-display);
+    font-size: var(--fs-h1);
+    line-height: var(--lh-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0;
+    max-width: var(--measure-prose);
+    color: var(--ink-soft);
+    font-size: var(--fs-17);
+    line-height: var(--lh-body);
+  }
+  .topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: var(--sp-7);
+  }
+  .topics a {
+    min-height: 40px;
+    padding-inline: 1rem;
+    font-size: var(--fs-14);
+  }
+  .topics a[aria-current] {
+    color: var(--surface);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  h2 {
+    margin: 0 0 var(--sp-5);
+    font-size: var(--fs-24);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--sp-7) var(--sp-5);
+  }
+  .videos > :global(.feature) {
+    margin-bottom: var(--sp-8);
+  }
+  .courses {
+    margin-bottom: var(--sp-8);
+  }
+  .courses ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    gap: var(--sp-5);
+  }
+  .courses li {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+  }
+  .courses li :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .courses li > div {
+    padding: var(--sp-5);
+  }
+  @media (min-width: 700px) {
+    .courses li {
+      grid-template-columns: 17.5rem minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--fs-18);
+  }
+  h3 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .courses p {
+    margin: 0.5rem 0 0;
+    color: var(--ink-soft);
+    font-size: var(--fs-15);
+    line-height: var(--lh-body);
+  }
+  .courses .count {
+    color: var(--muted);
+    font-size: var(--fs-13);
+  }
+  .channel {
+    margin: var(--sp-8) 0 0;
+    font-size: var(--fs-15);
+  }
+</style>
