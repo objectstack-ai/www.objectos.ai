@@ -196,12 +196,14 @@ export async function coursesIn(locale: Locale): Promise<Course[]> {
     const { text, ...own } = words(found.entry, found.source, locale);
     const chapters = found.entry.data.chapters.map((chapter) => ({
       title: text(chapter.title),
-      lessons: chapter.films.map((id): Lesson => {
+      lessons: chapter.films.flatMap((id): Lesson | [] => {
         const film = films.get(id);
         if (film) return { film, title: film.title };
         const planned = pick(titles.get(id) ?? {}, locale);
-        if (!planned) throw new Error(`content/courses/${slug}: no film "${id}" in ${found.source} or English`);
-        return { title: words(planned.entry, planned.source, locale).title };
+        if (planned) return { title: words(planned.entry, planned.source, locale).title };
+        // Only a preview gets here with a draft: its lessons may still be unwritten.
+        if (found.entry.data.status === 'draft') return [];
+        throw new Error(`content/courses/${slug}: no film "${id}" in ${found.source} or English`);
       }),
     }));
     if (chapters.some((chapter) => chapter.lessons.some((lesson) => lesson.film))) courses.push({ slug, ...own, chapters });
