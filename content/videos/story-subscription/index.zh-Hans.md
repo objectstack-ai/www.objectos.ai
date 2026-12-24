@@ -2,7 +2,7 @@
 title: 收订阅费的公司：从签约到续约
 description: 跟着一份年度订阅走一年：签合同，分四期收款，逾期自动列出，到期前 30 天自动提醒续约。
 hook: 签一次合同，收一年的钱，谁来盯？
-status: draft
+status: published
 category: stories
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 117212595
+date: 2026-12-24
 ---
 
 软件、云服务、维保，都是签一次、收很多次。中间哪一期没收到，到期忘了续，钱就漏了。这支片子跟着一份年度订阅，从签约走到续约。
