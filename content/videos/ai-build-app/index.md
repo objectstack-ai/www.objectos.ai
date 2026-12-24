@@ -2,12 +2,19 @@
 title: Say what you need. AI drafts the app
 description: Describe what you need in plain words. AI drafts the tables, the board and the menu. You review and publish, and only then is it live.
 hook: Need a developer just to track equipment loans?
-status: draft
+status: published
 category: ai
 voice: ai
 recordedWith: ObjectOS Enterprise 19.0.0
 cover: ./cover.en.jpg
 channels: []
+duration: 64
+video:
+  url: https://media.objectos.ai/ai-build-app/en/3d304c61cf-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 56751746
+date: 2026-12-24
 ---
 
 The office wants to keep track of borrowed equipment. A spreadsheet gets messy, and it is too small a job for a developer. This short starts from a blank app, lets AI draft it, and has a person review it before it goes live.
