@@ -1,7 +1,8 @@
 ---
 title: Build a purchasing app from scratch
 description: Nine lessons that start with an empty table and end with a purchasing app that has approvals, permissions and an API.
-status: draft
+status: published
+date: 2026-12-24
 chapters:
   - title: Build it
     films: [build-tables, build-views]
