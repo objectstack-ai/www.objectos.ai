@@ -3,7 +3,7 @@ import { Image } from 'astro:assets';
 import FilmCard from './FilmCard.astro';
 import PlayMark from './PlayMark.astro';
 import { htmlLang, videosPath, type Locale } from '../lib/i18n';
-import { categoryPath, coursePath, videosCopy, type Category, type Course, type Film } from '../lib/videos';
+import { categoryPath, coursePath, topicPath, videosCopy, type Category, type Course, type Film, type Topic } from '../lib/videos';
 import { YOUTUBE_CHANNEL_URL } from '../lib/positioning';
 
 /** The videos page, and the page of one category: the same list, narrowed. */
@@ -16,10 +16,11 @@ interface Props {
   /** The categories with a film to show in this language. */
   categories: Category[];
   current?: string;
+  topics?: Topic[];
   courses?: Course[];
 }
 
-const { locale, heading, lead, films, categories, current, courses = [] } = Astro.props;
+const { locale, heading, lead, films, categories, current, topics = [], courses = [] } = Astro.props;
 const copy = videosCopy[locale];
 // The videos page opens on the overview film; until there is one, on the newest
 // that speaks to the reader in their language.
@@ -28,10 +29,23 @@ const feature = current ? undefined : (films.find((film) => film.category.id ===
 // The videos page shows the newest films; a category's page lists all of its own.
 const LATEST = 24;
 const rest = films.filter((film) => film !== feature).slice(0, current ? undefined : LATEST);
-const listed = courses.map((course) => {
-  const lessons = course.chapters.flatMap((chapter) => chapter.lessons);
-  return { ...course, count: lessons.length, cover: lessons.find((lesson) => lesson.film)!.film!.cover };
-});
+// The two kinds of film set, drawn alike.
+const sets = [
+  {
+    id: 'topics',
+    heading: copy.topics,
+    items: topics.map(({ films: own, ...topic }) => ({ ...topic, href: topicPath(locale, topic.slug), count: copy.films(own.length), cover: own[0].cover })),
+  },
+  {
+    id: 'courses',
+    heading: copy.courses,
+    items: courses.map((course) => {
+      const lessons = course.chapters.flatMap((chapter) => chapter.lessons);
+      const { cover } = lessons.find((lesson) => lesson.film)!.film!;
+      return { ...course, href: coursePath(locale, course.slug), count: copy.lessons(lessons.length), cover };
+    }),
+  },
+].filter((set) => set.items.length > 0);
 const chips = [{ id: undefined, label: copy.all, href: videosPath(locale) }, ...categories.map((c) => ({ ...c, href: categoryPath(locale, c.id) }))];
 ---
 
@@ -57,26 +71,26 @@ const chips = [{ id: undefined, label: copy.all, href: videosPath(locale) }, ...
   {feature && <FilmCard film={feature} {locale} feature />}
 
   {
-    courses.length > 0 && (
-      <section class="courses" aria-labelledby="courses">
-        <h2 id="courses">{copy.courses}</h2>
+    sets.map((set) => (
+      <section class="sets" aria-labelledby={set.id}>
+        <h2 id={set.id}>{set.heading}</h2>
         <ul>
-          {listed.map((course) => (
+          {set.items.map((item) => (
             <li class="card card-link">
               <div class="cover">
-                <Image src={course.cover} alt="" widths={[320, 640]} sizes="(max-width: 700px) 100vw, 280px" />
+                <Image src={item.cover} alt="" widths={[320, 640]} sizes="(max-width: 700px) 100vw, 280px" />
                 <PlayMark />
               </div>
-              <div>
-                <h3><a href={coursePath(locale, course.slug)}>{course.title}</a></h3>
-                <p lang={course.textLocale === locale ? undefined : htmlLang(course.textLocale)}>{course.description}</p>
-                <p class="count">{copy.lessons(course.count)}</p>
+              <div lang={item.textLocale === locale ? undefined : htmlLang(item.textLocale)}>
+                <h3><a href={item.href}>{item.title}</a></h3>
+                <p>{item.description}</p>
+                <p class="count" lang={htmlLang(locale)}>{item.count}</p>
               </div>
             </li>
           ))}
         </ul>
       </section>
-    )
+    ))
   }
 
   {
@@ -154,35 +168,35 @@ const chips = [{ id: undefined, label: copy.all, href: videosPath(locale) }, ...
   .videos > :global(.feature) {
     margin-bottom: var(--sp-8);
   }
-  .courses {
+  .sets {
     margin-bottom: var(--sp-8);
   }
-  .courses ul {
+  .sets ul {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
     gap: var(--sp-5);
   }
-  .courses li {
+  .sets li {
     position: relative;
     display: grid;
     overflow: hidden;
   }
-  .courses li :global(img) {
+  .sets li :global(img) {
     display: block;
     width: 100%;
     height: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
   }
-  .courses .cover {
+  .sets .cover {
     position: relative;
     height: 100%;
   }
-  .courses li > div:not(.cover) {
+  .sets li > div:not(.cover) {
     padding: var(--sp-5);
   }
   @media (min-width: 700px) {
-    .courses li {
+    .sets li {
       grid-template-columns: 17.5rem minmax(0, 1fr);
       align-items: center;
     }
@@ -200,13 +214,13 @@ const chips = [{ id: undefined, label: copy.all, href: videosPath(locale) }, ...
     position: absolute;
     inset: 0;
   }
-  .courses p {
+  .sets p {
     margin: 0.5rem 0 0;
     color: var(--ink-soft);
     font-size: var(--fs-15);
     line-height: var(--lh-body);
   }
-  .courses .count {
+  .sets .count {
     color: var(--muted);
     font-size: var(--fs-13);
   }
