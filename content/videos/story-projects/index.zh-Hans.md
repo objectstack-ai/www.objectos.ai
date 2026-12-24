@@ -2,7 +2,7 @@
 title: 做项目的公司：赚没赚，不用等做完才知道
 description: 跟着一个 30 万的项目走一遍：编预算、两道审批、记工时、预算预警、收款，毛利随时看得到。
 hook: 项目做完了，才知道赚没赚？
-status: draft
+status: published
 category: stories
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 126220022
+date: 2026-12-24
 ---
 
 很多项目公司要等项目收尾、财务把账对完，才知道这一单赚没赚。这支片子跟着一家虚构的客户走一遍，看成本怎么一笔一笔记到项目上。
