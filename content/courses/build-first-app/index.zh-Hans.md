@@ -1,7 +1,8 @@
 ---
 title: 从零搭一套采购管理
 description: 跟着九节课，从建表开始，搭出一套能审批、有权限、能对接的采购系统。
-status: draft
+status: published
+date: 2026-12-24
 chapters:
   - title: 搭出来
     films: [build-tables, build-views]
