@@ -2,12 +2,19 @@
 title: 点鼠标搭的，开发也接得住
 description: 界面上搭的东西都有源码，能放进 Git，也能让 Claude Code 接着改。
 hook: 点鼠标搭的系统，开发接得住吗？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 65
+video:
+  url: https://media.objectos.ai/build-as-code/zh-Hans/552d7e86e8-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 60165056
+date: 2026-12-24
 ---
 
 业务人员在界面上搭，开发用自己的工具接着改，两边用的是同一份定义。最后一课把前面搭好的应用交给开发。
