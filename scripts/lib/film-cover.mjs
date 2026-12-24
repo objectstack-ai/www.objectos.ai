@@ -58,6 +58,11 @@ export async function drawFilmCover({ hook, label, color, locale, picture, out, 
   let title;
   for (const size of HOOK.sizes) {
     const drawn = await text(whole, size, { width: HOOK.width });
+    // A closing mark never stands on a line of its own: the next size down takes it back.
+    if (/\p{P}$/u.test(whole)) {
+      const bare = await text(whole.slice(0, -1), size, { width: HOOK.width });
+      if (drawn.info.height - bare.info.height > size / 2) continue;
+    }
     if (drawn.info.height <= size * HOOK.leading * HOOK.maxLines && drawn.info.width <= HOOK.width) {
       title = drawn;
       break;

@@ -1,7 +1,7 @@
 ---
 title: 打开首页就是经营数据
 description: 收入、客户、走势和行业分布都在首页，换个日期，还能看下个季度的商机。
-hook: 老板问业绩，还要做报表吗？
+hook: 老板问业绩，还要现做报表吗？
 status: draft
 category: business
 voice: ai
