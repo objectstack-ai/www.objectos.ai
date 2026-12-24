@@ -2,7 +2,7 @@
 title: 打开首页就是经营数据
 description: 收入、客户、走势和行业分布都在首页，换个日期，还能看下个季度的商机。
 hook: 老板问业绩，还要现做报表吗？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 47386168
+date: 2026-12-24
 ---
 
 每次开会前都要有人导数据、做表格、画图。这支短片里，经理打开首页，数字已经在了。

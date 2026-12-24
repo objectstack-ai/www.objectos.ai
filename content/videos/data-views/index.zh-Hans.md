@@ -2,7 +2,7 @@
 title: 一份数据，换着看
 description: 同一批商机，看板上拖一下，表格和日历跟着变；合同还能看成甘特图。
 hook: 同一份数据，要做几张表？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 47168287
+date: 2026-12-24
 ---
 
 商机按阶段看要一张表，按日期看又要一张表，改了这张，忘了那张。这支短片里数据只有一份，换的是看的方式。

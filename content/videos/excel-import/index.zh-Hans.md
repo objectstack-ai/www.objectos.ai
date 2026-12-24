@@ -2,7 +2,7 @@
 title: Excel 名单导进来
 description: 展会名单一次导入，列自动对上字段，漏填的当场补，后台导入的批次还能整批撤销。
 hook: 展会收来的名单，还要一条条录吗？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 60435258
+date: 2026-12-24
 ---
 
 展会回来，名单在 Excel 里，线索要进系统。这支短片把五个人的名单导进来，中间还有一行漏填了公司。

@@ -2,7 +2,7 @@
 title: 误删了，找得回来
 description: 删掉的线索先进回收站，点一下就恢复，删除和恢复都记在审计日志里。
 hook: 重要的线索误删了，还找得回来吗？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 46877193
+date: 2026-12-24
 ---
 
 谁都有手滑的时候。这支短片删掉一条线索，再把它和相关记录一起找回来，最后去审计日志里看是谁做的。
