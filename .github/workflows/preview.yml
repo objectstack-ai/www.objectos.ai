@@ -48,9 +48,15 @@ jobs:
           git config user.email preview@users.noreply.github.com
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" \
             --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number) \(.draft)"' > "$RUNNER_TEMP/open"
+          # GitHub can list a pull request before its ref exists.
+          fetch() {
+            git fetch --quiet origin "pull/$1/head" && return
+            echo "::warning::#$1 has no ref to fetch yet, left out of the preview"
+            return 1
+          }
           while read -r number draft; do
             [ "$draft" = false ] || continue
-            git fetch --quiet origin "pull/$number/head"
+            fetch "$number" || continue
             if git merge --quiet --no-edit FETCH_HEAD; then
               echo "#$number: merged"
             else
@@ -60,7 +66,7 @@ jobs:
           done < "$RUNNER_TEMP/open"
           while read -r number draft; do
             [ "$draft" = true ] || continue
-            git fetch --quiet origin "pull/$number/head"
+            fetch "$number" || continue
             git diff -z --name-only --diff-filter=d "origin/main...FETCH_HEAD" -- content scripts/covers/specs > "$RUNNER_TEMP/files"
             [ -s "$RUNNER_TEMP/files" ] || continue
             git checkout --quiet FETCH_HEAD --pathspec-from-file="$RUNNER_TEMP/files" --pathspec-file-nul
