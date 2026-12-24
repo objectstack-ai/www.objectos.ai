@@ -1,13 +1,20 @@
 ---
-title: "Deleted by mistake? Get it back"
-description: "A deleted lead goes to the recycle bin first. One click brings it back, together with its related records."
-hook: "You deleted an important lead by mistake. Can you get it back?"
-status: draft
+title: Deleted by mistake? Get it back
+description: A deleted lead goes to the recycle bin first. One click brings it back, together with its related records.
+hook: You deleted an important lead by mistake. Can you get it back?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 42
+video:
+  url: https://media.objectos.ai/restore-deleted/en/8a6da9fbd0-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 49672030
+date: 2026-12-24
 ---
 
 Everyone deletes the wrong record sooner or later. This short deletes a lead, finds it in the recycle bin, brings it back, and shows what the audit log kept.

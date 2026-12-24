@@ -1,13 +1,20 @@
 ---
-title: "Undo a bad change"
-description: "Every save keeps a version. If a change goes wrong, roll back to the one before it."
-hook: "What if a change breaks a live system?"
-status: draft
+title: Undo a bad change
+description: Every save keeps a version. If a change goes wrong, roll back to the one before it.
+hook: What if a change breaks a live system?
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.en.jpg
 channels: []
+duration: 56
+video:
+  url: https://media.objectos.ai/build-history/en/16156eff77-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 62524851
+date: 2026-12-24
 ---
 
 A system keeps changing after it goes live, and a save takes effect at once. This lesson shows where each change is recorded, and how to go back when one goes wrong.
