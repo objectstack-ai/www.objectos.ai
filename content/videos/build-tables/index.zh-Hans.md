@@ -4,8 +4,15 @@ description: 新建一个采购应用，用三张表把供应商、采购申请�
 hook: 不写代码，能建出一套系统吗？
 status: draft
 category: build
+recordedWith: ObjectOS 19.0.0
 voice: ai
 channels: []
+duration: 80
+video:
+  url: https://media.objectos.ai/build-tables/zh-Hans/4114a86918-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 67019483
 ---
 
 采购还在用表格传来传去：一份供应商名单，一份申请，明细又是另一份。第一课把它们搬进系统，建成三张互相关联的表。
@@ -32,5 +39,7 @@ channels: []
 第三张，采购明细。买什么，买多少，挂在申请下面。
 
 打开应用，就能录第一条申请。三张表，一套系统的地基，有了。
+
+下一课，换几种方式看这些数据。
 
 ObjectOS，你定规矩，系统照办。
