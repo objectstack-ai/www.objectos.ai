@@ -2,7 +2,7 @@
 title: 新申请来了，自动提醒
 description: 画一张流程图，有新申请就通知采购负责人。
 hook: 提了采购申请，还要在群里喊一声吗？
-status: draft
+status: published
 category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 50087054
+date: 2026-12-24
 ---
 
 申请提了没人知道，事情就耽误了。这一课画出第一张流程图，让系统去提醒。

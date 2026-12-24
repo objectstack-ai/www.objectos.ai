@@ -2,7 +2,7 @@
 title: 按金额走审批
 description: 一万以内上级批，超过一万再加一道财务。
 hook: 多大的金额，该谁来批？
-status: draft
+status: published
 category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 54391158
+date: 2026-12-24
 ---
 
 小额申请等总监批，浪费时间；大额申请没人把关，又不放心。这一课让金额决定审批怎么走。
