@@ -4,17 +4,17 @@ const page = {
   kind: 'capability',
   slug: 'ai',
   navLabel: 'AI Build & Ask',
-  title: 'Build apps with AI: say what you need, publish when you agree',
+  title: 'Build apps with AI: describe it, review the draft, publish',
   description:
-    'Describe what you need and AI drafts the tables, pages and menu. Nothing goes live until you review it and publish. Then your team asks AI for numbers and record changes, with their own permissions.',
+    'Describe what you need and AI drafts the tables, pages and menu. Nothing goes live until you review it and publish. Your team can then ask AI for a number or a record update, each within their own permissions.',
   heroTitle: 'Say what you need. AI builds it. You publish it.',
-  lead: 'Equipment loans, sample tracking, shift rosters: small systems like these no longer wait in line for a developer. Tell AI what you need. It drafts the tables, pages and menu, and you publish them after a look.',
+  lead: 'Equipment loans, sample tracking, shift schedules: small systems like these no longer wait in line for a developer. Tell AI what you need. It drafts the tables, pages and menu, and you review them, then publish.',
   hero: [
     {
       image: 'ai-en/said',
       alt: 'AI lists what it drafted for equipment loans: two tables, a board and a menu, and notes that nothing is live yet',
-      captionTitle: 'You ask for this',
-      caption: 'One plain paragraph, drafted in under a minute',
+      captionTitle: 'AI drafts this',
+      caption: 'From one plain paragraph, in under a minute',
     },
     {
       image: 'ai-en/board',
@@ -38,7 +38,7 @@ const page = {
       { title: 'You describe it', body: 'In plain words: what to track, how to see it' },
       { title: 'AI drafts it', body: 'Tables, pages and menu, saved as drafts' },
       { title: 'You review it', body: 'Go through what is new, item by item' },
-      { title: 'You publish it', body: 'All of it goes live, or none of it does' },
+      { title: 'You publish it', body: 'Publish together: all of it goes live, or none of it' },
       { title: 'Everyone uses it', body: 'Each person sees only what they should' },
     ],
     foot: 'Until a person publishes, nothing goes live',
@@ -51,17 +51,17 @@ const page = {
     },
     {
       title: 'What AI hands over is a draft',
-      body: 'It lists every table and page it drafted, and marks whether each one is ready to publish. Your team sees none of it yet.',
+      body: 'It lists every table and page it drafted, and marks whether each one is ready to publish. In the product, a table is called an object. Your team sees none of it yet.',
       shots: [{ image: 'ai-en/drafts', phone: 'whole', alt: 'Drafts saved in this turn: two objects, two views and an app, each marked Will publish' }],
     },
     {
       title: 'Check every change before it goes live',
-      body: 'Open the list to see which tables are new, which fields they have, and which parts AI drafted. If something is off, ask AI to change it, or change it yourself.',
+      body: 'Open the list to see which tables are new, which fields they have, and which parts AI drafted. If something is wrong, ask AI to change it, or change it yourself.',
       shots: [{ image: 'ai-en/review', phone: 'whole', alt: 'Pending changes: the Equipment table is open, showing four new fields and a note that the AI assistant drafted them' }],
     },
     {
       title: 'Publish, and it is ready to use',
-      body: 'There is nothing to deploy, and no accounts or permissions to set up again. The new app sits next to the ones you have, with the same sign-in, permissions and change log.',
+      body: 'There is nothing to deploy and no separate accounts to create. The new app sits next to the ones you have, with the same sign-in, permission system and audit log. You decide who gets access.',
       shots: [{ image: 'ai-en/devices', alt: 'Equipment list: five items with asset number, category and whether they can be borrowed' }],
     },
     {
@@ -71,22 +71,22 @@ const page = {
     },
     {
       title: 'AI asks before it changes a record',
-      body: 'It shows each field with the old value and the new one. Nothing is saved until you confirm. It changes one record at a time, and it never deletes for you.',
+      body: 'It shows each field with the old value and the new one. Nothing is saved until you confirm. The built-in AI changes one record at a time, and it never deletes for you.',
       shots: [{ image: 'ai-en/confirm', phone: 'whole', alt: 'A confirmation card for a deal: old and new values for the close date and next steps, with a Confirm button' }],
     },
   ],
   film: {
     slug: 'ai-build-app',
-    heroLabel: 'Watch the one-minute film',
-    title: 'From nothing to a working app, in just over a minute',
+    heroLabel: 'Watch the one-minute video',
+    title: 'Watch an app go from nothing to working',
     body: 'It starts with an empty app and ends with a loans board in use. Every screen comes from a running system. Only the waiting is cut.',
   },
   more: {
-    title: 'No AI, or your own AI? Both work',
+    title: 'Prefer no AI, or your own AI? Both work',
     items: [
       { title: 'Change it by hand', body: 'Add fields, edit pages and draw flows with a few clicks. No code.' },
       { title: 'Developers keep their own tools', body: 'With the open-source edition you can build with tools like Claude Code. Changes go into your repository and through your usual review.' },
-      { title: 'Connect the assistant you already use', body: 'Connect your AI assistant over MCP. It reads and works with your own permissions.' },
+      { title: 'Connect the assistant you already use', body: 'Connect it through MCP, an open standard. It can see and change only what you can.' },
     ],
   },
   faqs: [
@@ -100,7 +100,7 @@ const page = {
         'Administrators. On ObjectOS Cloud it is available from the Team plan up. On a private ObjectOS Enterprise deployment, building with AI is a preview for now: it is off by default, and an administrator turns it on.',
     },
     { question: 'Do I need technical skills?', answer: 'You don’t need to code. If you can say what to track and how to see it, that is enough. For links to other systems or very complex rules, bring in a developer.' },
-    { question: 'Can I still change what AI built?', answer: 'Yes. Its tables, pages and flows are the same as the ones you make by hand, so you can change them at any time.' },
+    { question: 'Can I still change what AI built?', answer: 'Yes. Its tables, pages and menus are the same as the ones you make by hand, so you can change them at any time.' },
     {
       question: 'Could AI show someone data they should not see?',
       answer: 'No. AI looks things up with the permissions of the person asking. A record they can’t open is a record it can’t read.',

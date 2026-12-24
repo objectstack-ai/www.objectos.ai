@@ -32,11 +32,11 @@ const page = {
       { title: 'The app you bought', body: 'Updated by its vendor, kept as shipped' },
       { title: 'Your changes', body: 'Stored separately, and yours' },
     ],
-    gate: { title: 'Put together in use', body: 'Your team sees the app with your changes applied' },
+    gate: { title: 'Combined when the app runs', body: 'Your team sees the app with your changes applied' },
     to: [
       { title: 'The app is upgraded', body: 'The app is replaced, your changes stay' },
       { title: 'You want the original', body: 'Remove a change and the original is there' },
-      { title: 'You move to another system', body: 'Export your changes and take them along' },
+      { title: 'You move to another ObjectOS system', body: 'Export your changes and take them along' },
     ],
   },
   steps: [
@@ -47,7 +47,7 @@ const page = {
     },
     {
       title: 'Decide who approves',
-      body: 'An approval is a diagram you can see. Change the approver, add a step or send it another way, right on the diagram. Save, and the new version applies.',
+      body: 'An approval is a diagram you can see. Change the approver, add a step or change the route, right on the diagram. Save, and the new version applies.',
       shots: [{ image: 'customization-en/flow', alt: 'The large deal approval as a diagram, with the approver of the Sales Manager Review step open on the right' }],
     },
     {
@@ -58,17 +58,17 @@ const page = {
     {
       title: 'Changed your mind? Restore the original',
       body: 'Each change remembers which version it was made on. One click brings back the original, and your other changes stay as they are.',
-      shots: [{ image: 'customization-en/restore', phone: 'right', alt: 'The large deal approval is marked Overrides HotCRM, with a button to restore the package original' }],
+      shots: [{ image: 'customization-en/restore', phone: 'whole', alt: 'The large deal approval is marked Overrides HotCRM, taken from HotCRM 7.1.0, with a button to restore the package original', caption: 'The Large Deal Approval after a change: open the mark to restore it' }],
     },
     {
       title: 'See what an upgrade will touch',
-      body: 'When a new version is out, you get a list before you decide. If it would affect existing data, by removing a field or changing its type, it goes ahead only after you confirm.',
+      body: 'When a new version is out, you can list what it changes before you install it. If it changes the type of a field, or seems to rename one, it goes ahead only after you confirm. Fields the new version drops are listed, and their data is not deleted.',
       points: {
         items: [
           { title: 'Version', body: 'The one you have, and the one you would move to' },
           { title: 'Existing data', body: 'Which fields change, and how many records that affects' },
-          { title: 'Your changes', body: 'Which of them would hide something new, so you can take a look' },
-          { title: 'Permissions', body: 'Whether the new version asks for more access' },
+          { title: 'Your changes', body: 'Which of your changes would cover something new, so you can review them' },
+          { title: 'Data that came with the app', body: 'How many of those records you have edited, and would be set back' },
         ],
       },
     },
@@ -77,13 +77,13 @@ const page = {
     slug: 'add-field',
     heroLabel: 'Watch a field being added',
     title: 'One new field, in about half a minute',
-    body: 'The boss wants competitor prices recorded on every deal. Watch an admin add the field, without a line of code.',
+    body: 'Your boss wants competitor prices recorded on every deal. Watch an administrator add the field, without a line of code.',
   },
   more: {
     title: 'Many changes, still under control',
     items: [
       { title: 'Try it in a test system first', body: 'Export changes from one system and install them in another. Get them right in test, then move them to production.' },
-      { title: 'Developers can take over', body: 'What you change by clicking and what developers write are the same thing, so they can carry on from where you stopped.' },
+      { title: 'Developers can take over', body: 'What you change by clicking and what developers write use the same format, so developers can continue from where you stopped.' },
       { title: 'You are not locked in', body: 'The core of the platform is open source, and you can export your apps and changes in full.' },
     ],
   },

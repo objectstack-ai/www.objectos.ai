@@ -34,7 +34,7 @@ const page = {
   },
   diagram: {
     kind: 'gate',
-    title: 'Whichever way in, the same gate',
+    title: 'Every request goes through the same gate',
     from: [
       { title: 'Your people', body: 'Open pages, read reports, export data' },
       { title: 'The built-in AI', body: 'Answers questions from your people' },
@@ -44,15 +44,15 @@ const page = {
     to: [
       { title: 'Allowed', body: 'Returns only what this person may see' },
       { title: 'Needs approval', body: 'Goes to the person in charge and waits' },
-      { title: 'Not allowed', body: 'Refused on the spot' },
+      { title: 'Not allowed', body: 'Refused right away' },
     ],
     foot: 'What was done stays on record',
   },
   steps: [
     {
       id: 'admin',
-      title: 'Everyone opens their own view',
-      body: 'It is the same list of deals. The manager who runs the team sees 10, the rep who covers Europe sees 3. Even the totals count only what each person may see, so nothing leaks through a sum.',
+      title: 'Each person sees only their own records',
+      body: 'It is the same list of deals. The manager who runs the team sees 10, the rep who covers Europe sees 3. Even the totals count only what each person may see, so a total never reveals hidden records.',
       shots: [
         { image: 'permissions-en/list-manager', alt: 'The manager’s list of deals: 10 records, 2,017,500 in total', caption: 'Opened by Marta Quinn, sales manager' },
         { image: 'permissions-en/list-rep', alt: 'The rep’s list of deals: 3 records, 226,500 in total', caption: 'Opened by Emil Roth, sales rep' },
@@ -61,8 +61,8 @@ const page = {
     {
       id: 'ai-safety',
       title: 'See every lookup AI made',
-      body: 'Who asked, which table it read, and whether it was allowed or refused. In the first row, a service agent with no access to deals sent an AI to look. It was refused too.',
-      note: 'The AI activity log is part of ObjectOS Enterprise',
+      body: 'Who asked, which table was read, and whether it was allowed or refused. The first row is Priya Raman from customer service, who has no access to deals. Asking through the connection that outside AI uses, she was refused too.',
+      note: 'The AI audit log is part of ObjectOS Enterprise',
       shots: [{ image: 'permissions-en/ai-log', alt: 'AI audit log: the first row, a lookup for Priya Raman, is denied by policy; the others are allowed' }],
     },
     {
@@ -77,35 +77,35 @@ const page = {
     },
     {
       title: 'Deleted by mistake? Bring it back',
-      body: 'Deleted records go to the recycle bin and stay there for 30 days by default. You see who deleted them and when, and restoring one brings back the related records deleted with it.',
+      body: 'Deleted records go to the recycle bin and stay there for 30 days by default, or 7 days on the free Cloud plan. You see who deleted them and when, and restoring one brings back the related records deleted with it.',
       shots: [{ image: 'permissions-en/bin', alt: 'Recycle bin: one deleted lead with a Restore button' }],
     },
   ],
   film: {
     slug: 'enterprise-overview',
-    heroLabel: 'Watch AI get refused',
-    title: 'Watch AI get refused, in just over a minute',
-    body: 'A manager gets the answer. A colleague outside the team does not, and neither does an AI sent by a service agent. Every screen comes from a running system.',
+    heroLabel: 'Watch the one-minute video',
+    title: 'See how Enterprise keeps AI in line, in just over a minute',
+    body: 'A regional lead sees a rep’s deals only while that rep reports to them. Customer service has no access to deals, and a request through the connection that outside AI uses is refused too. Every screen comes from a running system.',
   },
   more: {
     title: 'Fits the way you already manage people',
     items: [
-      { title: 'Sign in with company accounts', body: 'Single sign-on through OIDC and SAML, so there is no extra password. You can also require two-step verification for everyone.' },
-      { title: 'Joiners and leavers stay in sync', body: 'SCIM keeps people in step with your company directory. When someone leaves, their account is turned off.' },
+      { title: 'Sign in with company accounts', body: 'On your own servers, the open-source edition and Enterprise support single sign-on through OIDC and SAML, so there is no extra password. You can also require two-step verification for everyone.' },
+      { title: 'New hires and departures stay in sync', body: 'Enterprise uses SCIM to sync people from your company directory. When someone leaves, their account is turned off.' },
       { title: 'You choose where it runs', body: 'Use ObjectOS Cloud, or keep the system and the data on your own servers.' },
     ],
   },
   faqs: [
     { question: 'Can AI reveal data a person is not allowed to see?', answer: 'No. AI looks things up with the permissions of the person asking. What they can’t open, it can’t read.' },
     { question: 'We want to use our own AI. Do the rules still apply?', answer: 'Yes. An outside AI connects as a named person, and has no more access than that person does.' },
-    { question: 'Do we need developers to set up permissions?', answer: 'No. An administrator ticks boxes for each role: which tables open, which fields show, and what can be changed.' },
+    { question: 'Do we need developers to set up permissions?', answer: 'No. An administrator checks boxes for each role: which tables open, which fields show, and what can be changed.' },
     {
       question: 'Does it work with our identity provider?',
       answer: 'It supports the open standards OIDC, SAML and SCIM. Tell us which provider you use when you book a demo. We check first, then tell you how it connects.',
     },
     {
       question: 'Do we need Enterprise for this?',
-      answer: 'Permissions, approvals, the change log and the recycle bin are in the free open-source edition. The built-in AI is in ObjectOS Cloud and Enterprise. The AI activity log is in Enterprise.',
+      answer: 'Permissions, approvals, the audit log, the recycle bin and single sign-on are in the free open-source edition. The built-in AI is in ObjectOS Cloud and Enterprise. The AI audit log and SCIM are in Enterprise.',
     },
   ],
   closing: {
