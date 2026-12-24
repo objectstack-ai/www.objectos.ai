@@ -1,6 +1,7 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { slugsByGroup } from './lib/terms';
+import { VIDEO_CATEGORIES } from './lib/video-categories';
 
 const TOPIC = slugsByGroup('topic') as [string, ...string[]];
 const ROLE = slugsByGroup('role') as [string, ...string[]];
@@ -91,4 +92,52 @@ const blog = defineCollection({
       }),
 });
 
-export const collections = { blog };
+// The product films, one folder each and one file per language, named as the
+// blog names them: `index.md` is English, `index.zh-Hans.md` Chinese. The body
+// (narration, social posts) is working copy and is never rendered;
+// content/videos/README.md describes it. The film itself is on
+// media.objectos.ai, and scripts/videos.mjs fills in the fields that say where.
+const videos = defineCollection({
+  loader: glob({
+    pattern: '*/index*.md',
+    base: './content/videos',
+    generateId: ({ entry }) => entry.replace(/\.md$/, '').replace(/\/index(\.[\w-]+)?$/, '$1'),
+  }),
+  schema: ({ image }) =>
+    z
+      .object({
+        title: z.string(),
+        description: z.string(),
+        // Built only when `published` and its `date` has come (src/lib/release.ts).
+        // Each language has its own status.
+        status: z.enum(['draft', 'published', 'archived']),
+        category: z.enum(VIDEO_CATEGORIES.map((c) => c.id) as [string, ...string[]]),
+        // Who speaks; `ai` is stated on the page.
+        voice: z.enum(['ai', 'human', 'none']),
+        // Product and version on screen: what to check after a release.
+        recordedWith: z.string(),
+        // The day it goes live. A re-cut does not change it.
+        date: z.coerce.date().optional(),
+        duration: z.number().int().positive().optional(),
+        poster: image().optional(),
+        video: z
+          .object({
+            url: z.string().startsWith('https://media.objectos.ai/'),
+            width: z.number().int(),
+            height: z.number().int(),
+            bytes: z.number().int(),
+          })
+          .optional(),
+        channels: z.array(channel).default([]),
+      })
+      .superRefine((data, ctx) => {
+        if (data.status !== 'published') return;
+        for (const key of ['date', 'duration', 'poster', 'video'] as const) {
+          if (data[key] === undefined) {
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: `a published film needs ${key}; scripts/videos.mjs release fills it in` });
+          }
+        }
+      }),
+});
+
+export const collections = { blog, videos };
