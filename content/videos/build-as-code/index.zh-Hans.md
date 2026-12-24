@@ -5,6 +5,8 @@ hook: 点鼠标搭的系统，开发接得住吗？
 status: draft
 category: build
 voice: ai
+recordedWith: ObjectOS 19.0.0
+cover: ./cover.zh-Hans.jpg
 channels: []
 ---
 
@@ -32,5 +34,7 @@ channels: []
 你看过改动，点发布，应用里就有了。
 
 业务在界面上搭，开发用代码工具改，用的是同一份定义。
+
+到这里，一套采购管理就搭完了。
 
 ObjectOS，你定规矩，系统照办。

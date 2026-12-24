@@ -5,6 +5,8 @@ hook: 上线以后改坏了，怎么办？
 status: draft
 category: build
 voice: ai
+recordedWith: ObjectOS 19.0.0
+cover: ./cover.zh-Hans.jpg
 channels: []
 ---
 
@@ -29,5 +31,7 @@ channels: []
 审批线回到一万，马上生效。
 
 回滚这一步，也记在历史里。改错了退得回去，才敢放手改。
+
+下一课，让别的系统接进来。
 
 ObjectOS，你定规矩，系统照办。

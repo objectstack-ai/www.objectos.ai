@@ -1,10 +1,12 @@
 ---
 title: 建完表，接口就有了
 description: 每张表自带接口，别的系统拿着密钥就能读写。
-hook: 想让别的系统接进来，要另写接口吗？
+hook: 别的系统要接进来，得另写一套接口吗？
 status: draft
 category: build
 voice: ai
+recordedWith: ObjectOS 19.0.0
+cover: ./cover.zh-Hans.jpg
 channels: []
 ---
 
