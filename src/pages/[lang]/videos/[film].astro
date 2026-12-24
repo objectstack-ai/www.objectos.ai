@@ -3,6 +3,7 @@ import { getImage } from 'astro:assets';
 import Base from '../../../layouts/Base.astro';
 import CourseOutline from '../../../components/CourseOutline.astro';
 import FilmCard from '../../../components/FilmCard.astro';
+import PlayMark from '../../../components/PlayMark.astro';
 import { LOCALES, formatDate, htmlLang, segToLocale, videosPath, type Locale } from '../../../lib/i18n';
 import { CLOUD_SIGNUP_URL } from '../../../lib/positioning';
 import { categoryPath, clock, coursePath, coursesIn, filmPath, filmsIn, videosCopy } from '../../../lib/videos';
@@ -101,20 +102,27 @@ const jsonLd = [
           until the reader presses play. The cover is ours. */}
       {
         video ? (
-          <video
-            controls
-            playsinline
-            preload="none"
-            poster={poster.src}
-            src={video.url}
-            width={video.width}
-            height={video.height}
-            aria-label={film.title}
-          >
-            {captions.map((track) => (
-              <track kind="captions" src={track.src} srclang={htmlLang(track.locale)} label={new Intl.DisplayNames([htmlLang(track.locale)], { type: 'language' }).of(htmlLang(track.locale))} default={foreign && track.locale === locale} />
-            ))}
-          </video>
+          <div class="screen">
+            <video
+              controls
+              playsinline
+              preload="none"
+              poster={poster.src}
+              src={video.url}
+              width={video.width}
+              height={video.height}
+              aria-label={film.title}
+            >
+              {captions.map((track) => (
+                <track kind="captions" src={track.src} srclang={htmlLang(track.locale)} label={new Intl.DisplayNames([htmlLang(track.locale)], { type: 'language' }).of(htmlLang(track.locale))} default={foreign && track.locale === locale} />
+              ))}
+            </video>
+            {/* The browser's own controls start a film only from a small button in
+                the corner, so the cover looked like a still. Shown by the script. */}
+            <button class="start" type="button" aria-label={copy.watch} hidden>
+              <PlayMark large />
+            </button>
+          </div>
         ) : (
           <img class="unmade" src={poster.src} alt="" />
         )
@@ -178,6 +186,20 @@ const jsonLd = [
   }
 </Base>
 
+<script>
+  // Until the film starts, the whole cover is the play button; then the browser's controls take over.
+  for (const start of document.querySelectorAll<HTMLButtonElement>('.start')) {
+    const film = start.parentElement!.querySelector('video')!;
+    film.controls = false;
+    start.hidden = false;
+    start.addEventListener('click', () => film.play().then(() => film.focus()));
+    film.addEventListener('play', () => {
+      start.hidden = true;
+      film.controls = true;
+    }, { once: true });
+  }
+</script>
+
 <style>
   .crumbs {
     display: flex;
@@ -204,6 +226,25 @@ const jsonLd = [
   .watch {
     max-width: 60rem;
     margin: 0 auto;
+  }
+  .screen {
+    position: relative;
+  }
+  .start {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-card);
+    background: none;
+    cursor: pointer;
+  }
+  .start[hidden] {
+    display: none;
+  }
+  .start:hover > :global(.play-mark) {
+    background: var(--brand);
   }
   /* The box keeps the film's shape before anything loads. */
   video {
