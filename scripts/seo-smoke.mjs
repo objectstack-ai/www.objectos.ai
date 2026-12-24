@@ -370,11 +370,18 @@ for (const locale of LOCALES) {
 // sweep below; the hreflang half is asserted only here. Marketing pages are a
 // first-class surface, so an empty content tree is an error, not a silent no-op.
 const MARKETING_SLUGS = [...marketingContentLocales.keys()].sort();
+// A page with no English file has nothing to fall back to, so it is built only
+// in the locales that have it.
+const marketingBuiltLocales = (slug) =>
+  marketingContentLocales.get(slug).has(FALLBACK_LOCALE)
+    ? LOCALES
+    : LOCALES.filter((locale) => marketingContentLocales.get(slug).has(locale));
 if (MARKETING_SLUGS.length === 0) {
   issues.push('content/pages: no marketing pages found — the marketing surface is empty');
 }
 for (const locale of LOCALES) {
   for (const slug of MARKETING_SLUGS) {
+    if (!marketingBuiltLocales(slug).includes(locale)) continue;
     const file = `${locale}/${slug}/index.html`;
     const html = await readDist(file);
     const contentLocales = marketingContentLocales.get(slug);
@@ -457,7 +464,7 @@ function checkSwitcher(file, html, locale, pathFor) {
 
 for (const locale of LOCALES) {
   for (const slug of MARKETING_SLUGS) {
-    if (marketingContentLocales.get(slug).has(locale)) continue;
+    if (marketingContentLocales.get(slug).has(locale) || !marketingBuiltLocales(slug).includes(locale)) continue;
     const file = `${locale}/${slug}/index.html`;
     checkSwitcher(file, await readDist(file), locale, (lang) => `/${lang}/${slug}/`);
   }

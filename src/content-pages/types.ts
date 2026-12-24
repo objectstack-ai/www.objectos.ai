@@ -129,7 +129,7 @@ export interface ContactPageGroup {
  * The /contact/ page (#397). It lives in the marketing tree — same registry,
  * same locale fallback, hreflang, canonical and sitemap rules as the evidence
  * pages — but it is a short page of its own shape, so `kind` tells the two
- * apart: `getMarketingPages` returns evidence pages only, `getContactPage` this
+ * apart: `getProductPages` leaves it out, `getContactPage` returns this
  * one. The company name and mailing address are not content: the page quotes
  * them from `src/lib/legal.ts`; only their labels are here.
  */
@@ -146,8 +146,82 @@ export interface ContactPage {
   company: { title: string; nameLabel: string; addressLabel: string };
 }
 
+/**
+ * A picture on a capability page: a file of `src/assets/capabilities/`, named
+ * `<page>/<file>` without its extension. An unknown name fails `astro build`.
+ */
+export interface CapabilityShot {
+  image: string;
+  alt: string;
+  /** Who is looking or what this shows, printed over the picture. */
+  caption?: string;
+  /** The answer the caption is about, in large type above it. */
+  captionTitle?: string;
+  /**
+   * What a phone shows of a picture that stands alone. By default its left two
+   * thirds, enlarged to be readable; `right` when the point is on the right,
+   * `whole` for a small picture that says little when cut.
+   */
+  phone?: 'right' | 'whole';
+}
+
+export interface CapabilityPoint {
+  title: string;
+  body: string;
+}
+
+export interface CapabilityStep extends CapabilityPoint {
+  /** Optional anchor id, for steps other pages link to. */
+  id?: string;
+  /** Where the reader gets this, when it is not in every edition. */
+  note?: string;
+  shots?: CapabilityShot[];
+  /** In place of pictures, for what has no screen: what is where, or what happens in order. */
+  points?: { ordered?: boolean; items: CapabilityPoint[] };
+}
+
+/**
+ * How it works, drawn in HTML so that it reads on a phone and translates:
+ * - `gate`: several ways in, one check, several outcomes;
+ * - `path`: what happens in order, left to right.
+ */
+export type CapabilityDiagram =
+  | { kind: 'gate'; title: string; from: CapabilityPoint[]; gate: CapabilityPoint; to: CapabilityPoint[]; foot?: string }
+  | { kind: 'path'; title: string; stops: CapabilityPoint[]; foot?: string };
+
+/**
+ * A capability page: what a buyer can do with one part of the platform, told
+ * by the outcome and shown on the real product. It replaces an evidence page of
+ * the same slug in the locales that have one (`kind` tells them apart), so the
+ * URL stays; a slug with no English file is built only in the locales that
+ * have it. No code and no documentation link above the closing section.
+ */
+export interface CapabilityPage {
+  kind: 'capability';
+  slug: string;
+  navLabel: string;
+  title: string;
+  description: string;
+  heroTitle: string;
+  lead: string;
+  /** The question both people in the hero asked, over their two pictures. */
+  question?: string;
+  hero: CapabilityShot[];
+  concerns: { title: string; items: CapabilityPoint[] };
+  diagram: CapabilityDiagram;
+  steps: CapabilityStep[];
+  /** A film of content/videos/; left out while that film is not live. */
+  film?: { slug: string; heroLabel: string; title: string; body: string };
+  more: { title: string; items: CapabilityPoint[] };
+  faqs: { question: string; answer: string }[];
+  closing: { title: string; body: string; secondary: MarketingPageAction };
+}
+
 /** Everything a `content/pages/<locale>/<slug>.ts` module may export. */
-export type RegisteredPage = MarketingPage | ContactPage;
+export type RegisteredPage = MarketingPage | CapabilityPage | ContactPage;
 
 export const isContactPage = (page: RegisteredPage): page is ContactPage =>
   'kind' in page && page.kind === 'contact';
+
+export const isCapabilityPage = (page: RegisteredPage): page is CapabilityPage =>
+  'kind' in page && page.kind === 'capability';

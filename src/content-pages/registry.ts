@@ -1,6 +1,13 @@
 import { LOCALES, type Locale } from '../lib/i18n';
 import { s2t } from '../lib/zhconvert';
-import { isContactPage, type ContactPage, type MarketingPage, type RegisteredPage } from './types';
+import {
+  isCapabilityPage,
+  isContactPage,
+  type CapabilityPage,
+  type ContactPage,
+  type MarketingPage,
+  type RegisteredPage,
+} from './types';
 
 const PAGE_ORDER = [
   'ontology',
@@ -10,6 +17,8 @@ const PAGE_ORDER = [
   'ai',
   'mcp',
   'permissions',
+  'deployment',
+  'customization',
   'data-modeling',
   'connect-existing-systems',
   'app-ui',
@@ -89,14 +98,18 @@ const localizedPage = (locale: Locale, slug: string): RegisteredPage | undefined
 const resolvedPage = (locale: Locale, slug: string): RegisteredPage | undefined =>
   localizedPage(locale, slug) ?? localizedPage(FALLBACK_LOCALE, slug);
 
-const isEvidencePage = (page: RegisteredPage): page is MarketingPage => !isContactPage(page);
+/** A page about the product, in either of its two shapes: everything but /contact/. */
+export type ProductPage = MarketingPage | CapabilityPage;
+
+const isProductPage = (page: RegisteredPage): page is ProductPage => !isContactPage(page);
 
 /**
- * The evidence pages, in `PAGE_ORDER`. The contact page is not one of them: it
- * has its own shape and is fetched with `getContactPage`, so it never lands in
- * a "next pages" list, the template lookup or llms.txt's product map.
+ * The product pages a locale builds, in `PAGE_ORDER`: its own, else English. The
+ * contact page is not one of them: it has its own shape and is fetched with
+ * `getContactPage`, so it never lands in a "next pages" list, the template
+ * lookup or llms.txt's product map.
  */
-export const getMarketingPages = (locale: Locale): readonly MarketingPage[] => {
+export const getProductPages = (locale: Locale): readonly ProductPage[] => {
   const localizedPages = pageMapForLocale(locale);
   const mergedPages = fallbackPages.map((page) => localizedPages.get(page.slug) ?? page);
   const fallbackSlugs = new Set(fallbackPages.map((page) => page.slug));
@@ -104,16 +117,23 @@ export const getMarketingPages = (locale: Locale): readonly MarketingPage[] => {
     (page) => !fallbackSlugs.has(page.slug)
   );
   return [...mergedPages, ...localizedOnlyPages]
-    .filter(isEvidencePage)
+    .filter(isProductPage)
     .sort((a, b) => orderOf(a.slug) - orderOf(b.slug) || a.slug.localeCompare(b.slug));
 };
 
-export const getMarketingPage = (
-  locale: Locale,
-  slug: string
-): MarketingPage | undefined => {
+export const getProductPage = (locale: Locale, slug: string): ProductPage | undefined => {
   const page = resolvedPage(locale, slug);
-  return page && isEvidencePage(page) ? page : undefined;
+  return page && isProductPage(page) ? page : undefined;
+};
+
+export const getMarketingPage = (locale: Locale, slug: string): MarketingPage | undefined => {
+  const page = getProductPage(locale, slug);
+  return page && !isCapabilityPage(page) ? page : undefined;
+};
+
+export const getCapabilityPage = (locale: Locale, slug: string): CapabilityPage | undefined => {
+  const page = resolvedPage(locale, slug);
+  return page && isCapabilityPage(page) ? page : undefined;
 };
 
 /** The /contact/ page in this locale, else the English one (#397). */
@@ -162,7 +182,7 @@ export const marketingPageAlternates = (
  *
  * The switcher should offer the reader the same page in the locale they pick,
  * including the locales that render fallback content: those URLs are really
- * built (`getStaticPaths` emits them from `getMarketingPages` and
+ * built (`getStaticPaths` emits them from `getProductPages` and
  * `getContactPage`), they read fine,
  * and they are the page the reader asked for. Sending them to the locale home
  * instead loses their place. So this filters on `resolvedPage`, which
