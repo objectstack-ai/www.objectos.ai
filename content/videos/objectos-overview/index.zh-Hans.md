@@ -2,7 +2,7 @@
 title: 认识 ObjectOS：你定规矩，系统照办
 description: 业务规矩写成一份定义，界面、流程、权限和 AI 都照它运行。
 hook: 规矩写在制度里，谁来保证照办？
-status: draft
+status: published
 category: overview
 voice: ai
 recordedWith: ObjectOS 19.0.0，部分画面来自 HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 103707144
+date: 2026-12-24
 ---
 
 很多公司的规矩写在制度文件里，执行靠人盯。这支片子用一张报销单，看 ObjectOS 怎样把规矩变成系统：填什么、谁能看、谁来批，写成一份定义，界面、流程、权限和 AI 都照它运行。
