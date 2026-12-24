@@ -25,6 +25,7 @@ export { videosCopy } from './videos-copy';
  */
 type FilmEntry = CollectionEntry<'videos'>;
 type CourseEntry = CollectionEntry<'courses'>;
+type TopicEntry = CollectionEntry<'topics'>;
 
 export interface Category {
   id: string;
@@ -69,6 +70,16 @@ export interface Course {
   chapters: { title: string; lessons: Lesson[] }[];
 }
 
+/** Films on one subject, gathered on a page of their own. */
+export interface Topic {
+  slug: string;
+  title: string;
+  description: string;
+  html: string;
+  textLocale: Locale;
+  films: Film[];
+}
+
 /** `lead-form.zh-Hans` -> `lead-form` in zh-Hans; `lead-form` -> in English. */
 function splitId(id: string): { slug: string; locale: Locale } {
   const dot = id.lastIndexOf('.');
@@ -105,7 +116,7 @@ const pick = <T>(langs: Partial<Record<Locale, T>>, locale: Locale, wanted: (ent
     .find((found): found is { source: Locale; entry: T } => found.entry !== undefined && wanted(found.entry));
 
 /** The words of a file in the language of the page; a converted page links to its own language. */
-function words(entry: FilmEntry | CourseEntry, source: Locale, locale: Locale) {
+function words(entry: FilmEntry | CourseEntry | TopicEntry, source: Locale, locale: Locale) {
   const converted = locale === 'zh-Hant' && source === 'zh-Hans';
   const text = converted ? s2t : (value: string) => value;
   const html = entry.rendered?.html ?? '';
@@ -195,6 +206,28 @@ export async function coursesIn(locale: Locale): Promise<Course[]> {
   return courses;
 }
 
+let topicEntries: Promise<ReturnType<typeof bySlug<TopicEntry>>> | undefined;
+
+/** The topics a page in `locale` shows: those with a film to watch, without the films still to come. */
+export async function topicsIn(locale: Locale): Promise<Topic[]> {
+  topicEntries ??= getCollection('topics', live).then(bySlug);
+  const films = new Map((await filmsIn(locale)).map((film) => [film.slug, film]));
+  // Any film on record will do here, so that only a wrong name is an error.
+  filmTitles ??= getCollection('videos').then(bySlug);
+  const known = await filmTitles;
+  const topics: Topic[] = [];
+  for (const [slug, langs] of await topicEntries) {
+    const found = pick(langs, locale);
+    if (!found) continue;
+    const { text: _, ...own } = words(found.entry, found.source, locale);
+    const wrong = found.entry.data.films.find((id) => !known.has(id));
+    if (wrong) throw new Error(`content/topics/${slug}: no film "${wrong}"`);
+    const shown = found.entry.data.films.flatMap((id) => films.get(id) ?? []);
+    if (shown.length) topics.push({ slug, ...own, films: shown });
+  }
+  return topics;
+}
+
 /** The locales with a film to show. The rest have no videos page rather than an empty one. */
 export async function videoLocales(): Promise<Locale[]> {
   const counts = await Promise.all(LOCALES.map(async (locale) => (await filmsIn(locale)).length));
@@ -223,6 +256,7 @@ export const videosLink = async (locale: Locale): Promise<{ href: string; extern
 
 export const filmPath = (locale: Locale, slug: string): string => `${videosPath(locale)}${slug}/`;
 export const categoryPath = (locale: Locale, id: string): string => `${videosPath(locale)}topics/${id}/`;
+export const topicPath = (locale: Locale, slug: string): string => `${videosPath(locale)}series/${slug}/`;
 export const coursePath = (locale: Locale, slug: string): string => `/${locale}/courses/${slug}/`;
 
 /** 37 -> 0:37 */
