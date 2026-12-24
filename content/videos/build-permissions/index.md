@@ -1,13 +1,20 @@
 ---
-title: "Who can see it, who can change it"
-description: "Control the agreed price with permission sets: one request, two people, two different views."
-hook: "Should everyone see the price you agreed?"
-status: draft
+title: Who can see it, who can change it
+description: 'Control the agreed price with permission sets: one request, two people, two different views.'
+hook: Should everyone see the price you agreed?
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.en.jpg
 channels: []
+duration: 65
+video:
+  url: https://media.objectos.ai/build-permissions/en/46eeb07669-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 58176529
+date: 2026-12-24
 ---
 
 The price agreed with a supplier is sensitive. This lesson sets up two kinds of access, buyer and requester, and opens the same request from both accounts to compare. Before you start, the purchase request gets an Agreed price field, added the same way as in lesson 1.
