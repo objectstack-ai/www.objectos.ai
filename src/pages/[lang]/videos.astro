@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import VideosPage from '../../components/VideosPage.astro';
+import { htmlLang, segToLocale, videosPath } from '../../lib/i18n';
+import { filmGroups, videoLocales, videosCopy } from '../../lib/videos';
+
+// Only locales with a published film get the page (src/lib/videos.ts); while
+// there is none, no page is built and the nav keeps linking to YouTube.
+export function getStaticPaths() {
+  return videoLocales().map((locale) => ({ params: { lang: locale } }));
+}
+
+const locale = segToLocale(Astro.params.lang!)!;
+const copy = videosCopy[locale]!;
+const groups = filmGroups(locale);
+const absolute = (href: string) => new URL(href, Astro.site).toString();
+
+const jsonLd = groups.flatMap((group) => group.films).map((film) => ({
+  '@context': 'https://schema.org',
+  '@type': 'VideoObject',
+  name: film.title,
+  description: film.summary,
+  thumbnailUrl: absolute(film.poster),
+  uploadDate: `${film.publishedAt}T00:00:00Z`,
+  duration: `PT${film.duration}S`,
+  contentUrl: film.file.url,
+  inLanguage: htmlLang(locale === 'zh-Hant' ? 'zh-Hans' : locale),
+}));
+---
+
+<Base
+  title={copy.title}
+  description={copy.description}
+  {locale}
+  alternates={Object.fromEntries(videoLocales().map((l) => [l, videosPath(l)]))}
+  {jsonLd}>
+  <VideosPage {copy} {groups} />
+</Base>
