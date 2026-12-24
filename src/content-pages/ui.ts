@@ -14,6 +14,8 @@ interface MarketingPageUi {
   checklistEyebrow: string;
   faqEyebrow: string;
   faqTitle: string;
+  /** The button to /contact/ on a capability page. */
+  demo: string;
   nextEyebrow: string;
   nextTitle: string;
   /** Scenario cards (/use-cases/): the three row labels and the link labels. */
@@ -54,6 +56,7 @@ const EN_UI: MarketingPageUi = {
   checklistEyebrow: 'Review checklist',
   faqEyebrow: 'FAQ',
   faqTitle: 'Frequently asked questions',
+  demo: 'Book a demo',
   nextEyebrow: 'Next pages',
   nextTitle: 'Keep building the evaluation packet.',
   scenario: {
@@ -96,6 +99,7 @@ const ZH_HANS_UI: MarketingPageUi = {
   checklistEyebrow: '评审清单',
   faqEyebrow: 'FAQ',
   faqTitle: '常见问题',
+  demo: '预约演示',
   nextEyebrow: '下一步',
   nextTitle: '继续完善你的评估材料。',
   scenario: {
@@ -127,6 +131,7 @@ const toHant = (s: MarketingPageUi): MarketingPageUi => ({
   checklistEyebrow: s2t(s.checklistEyebrow),
   faqEyebrow: s2t(s.faqEyebrow),
   faqTitle: s2t(s.faqTitle),
+  demo: s2t(s.demo),
   nextEyebrow: s2t(s.nextEyebrow),
   nextTitle: s2t(s.nextTitle),
   scenario: {
