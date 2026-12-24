@@ -2,10 +2,11 @@
 title: ObjectStack：一份定义，跑出整个应用
 description: 对象、视图、流程、权限写成一份定义，运行时直接跑成应用。人和智能体用的是同一套规则。
 hook: AI 写的企业软件，凭什么敢用？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectStack 19.0.0
+cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 120
 video:
@@ -13,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 122410632
+date: 2026-12-24
 ---
 
 让 AI 在空仓库里写企业软件，写得越快，要人审的代码越多。ObjectStack 换了一种做法：AI 写的是一份带类型的定义，运行时照着它跑。这支片子用一个示例应用走一遍，从一个只有三个字段的对象，到界面、流程、审批，再到智能体的权限。

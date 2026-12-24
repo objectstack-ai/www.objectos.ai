@@ -2,11 +2,19 @@
 title: 用 Claude Code 搭一个小应用
 description: 说清需求，Claude Code 写出定义，过了校验就能在浏览器里打开。例子是一个设备借用登记。
 hook: 说几句话，能搭出一个能用的应用吗？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectStack 19.0.0，Claude Code 2.1.358
+cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 126
+video:
+  url: https://media.objectos.ai/claude-code-tutorial/zh-Hans/03f40ad6e2-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 116515432
+date: 2026-12-24
 ---
 
 办公室的投影仪借出去了，在谁手里？这支教程用 Claude Code 搭一个设备借用登记，从建项目到在浏览器里打开，中间还改了一次需求。片子不长，照着下面的步骤可以自己做一遍。
