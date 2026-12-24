@@ -22,7 +22,8 @@ import { titleUnits } from './og-composite.mjs';
 
 export const COVER = { width: 1920, height: 1080 };
 const LEFT = 112;
-const HOOK = { width: 760, top: 250, sizes: [108, 100, 92, 84, 76, 68], maxLines: 4, leading: 1.22 };
+// The list pages put a play button at the centre, so the lines end before it.
+const HOOK = { width: 700, top: 250, sizes: [108, 100, 92, 84, 76, 68], maxLines: 4, leading: 1.22 };
 const PICTURE = { left: 980, top: 150, radius: 28, border: 10 };
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -58,6 +59,11 @@ export async function drawFilmCover({ hook, label, color, locale, picture, out, 
   let title;
   for (const size of HOOK.sizes) {
     const drawn = await text(whole, size, { width: HOOK.width });
+    // A closing mark never stands on a line of its own: the next size down takes it back.
+    if (/\p{P}$/u.test(whole)) {
+      const bare = await text(whole.slice(0, -1), size, { width: HOOK.width });
+      if (drawn.info.height - bare.info.height > size / 2) continue;
+    }
     if (drawn.info.height <= size * HOOK.leading * HOOK.maxLines && drawn.info.width <= HOOK.width) {
       title = drawn;
       break;
