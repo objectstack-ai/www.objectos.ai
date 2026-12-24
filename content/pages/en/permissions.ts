@@ -1,159 +1,118 @@
-import type { MarketingPage } from '../../../src/content-pages/types';
+import type { CapabilityPage } from '../../../src/content-pages/types';
 
 const page = {
-    slug: 'permissions',
-    navLabel: 'Permissions & security',
-    title: 'Permissions: Role, Row, and Field-Level Control for AI-Written Apps',
-    description:
-      'Role-based, row-level, and field-level access control with a permission matrix editor and an audit log viewer, record sharing, and tenant isolation — enforced on people and AI agents alike.',
-    eyebrow: 'Permissions & security',
-    heroTitle: 'Who sees what, who changes what — enforced at runtime.',
-    lead:
-      'Take a sales organization: reps see only their team’s accounts, the cost field is masked for them, managers see the whole region, and audit wants to know who changed that discount. On the ObjectStack runtime that boundary is part of the ontology itself — permissions are declared beside the objects they protect, not in a second policy system — and it is the one fence people and agents share: enforced on every query, API call, and AI tool call, whether the agent is your own over MCP or ObjectOS’s in-app AI.',
-    primary: { label: 'Read the permissions docs', href: 'https://docs.objectos.ai/docs/configure/permissions' },
-    secondary: { label: 'Review the security model', href: '/en/security/' },
-    metrics: [
-      { value: '3 layers', label: 'Object, record, and field-level control in one model' },
-      { value: 'Per user', label: 'AI agents inherit the signed-in user’s permissions' },
-      { value: 'Immutable', label: 'Audit trail for record reads, writes, and grants; AI tool calls on Enterprise' },
-    ],
-    artifact: {
-      eyebrow: 'Authority as metadata',
-      title: 'Permissions a reviewer can actually read.',
-      body:
-        'This is that sales scenario: cases readable and creatable, accounts read-only, payout read-only and SSN invisible, and a row rule that scopes reps to their own team. The runtime enforces it everywhere — UI, API, and AI tools.',
-      code: `export const SupportPermissionSet = {
-  name: 'support_agent',
-  label: 'Support Agent',
-  objects: {
-    support_case: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: false },
-    crm_account: { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false },
-  },
-  // Field-level security
-  fields: {
-    payout: { readable: true, editable: false },
-    ssn: { readable: false, editable: false },
-  },
-  // Row-level security — CEL predicates enforced on every query
-  rowLevelSecurity: [
+  kind: 'capability',
+  slug: 'permissions',
+  navLabel: 'Governance & security',
+  title: 'Governance & security: one set of permissions for people and AI',
+  description:
+    'Decide once who can see what and who can change what. People and AI follow the same permissions, important decisions wait for approval, every change is logged, and deleted records can be restored.',
+  heroTitle: 'People and AI follow the same rules',
+  lead: 'You decide once who can see what and who can change what. Whether someone opens a page or asks AI to look it up, the same permissions apply, and what they do is on record.',
+  question: 'Two people ask AI the same question: how are open deals split by stage?',
+  hero: [
     {
-      name: 'case_own_team',
-      label: 'Own Team Cases Only',
-      object: 'support_case',
-      operation: 'select' as const,
-      using: 'team == current_user.team',
-      positions: ['support'],
-      enabled: true,
+      image: 'permissions-en/ask-manager',
+      alt: 'AI answers the sales manager: open deals total 2,017,500 across 10 opportunities',
+      captionTitle: '10 deals, 2,017,500',
+      caption: 'Marta Quinn, sales manager, runs the whole team',
+    },
+    {
+      image: 'permissions-en/ask-rep',
+      alt: 'AI answers the sales rep: 226,500 across 3 open deals',
+      captionTitle: '3 deals, 226,500',
+      caption: 'Emil Roth, sales rep, covers Europe only',
     },
   ],
-};`,
-    },
-    sections: [
-      {
-        id: 'layers',
-        eyebrow: 'Access model',
-        title: 'Lay the sales org’s boundaries down layer by layer',
-        copy:
-          'One model covers the whole spectrum — from broad role grants to a single shared record — so exceptions do not turn into custom code.',
-        items: [
-          {
-            title: 'Roles & permission sets',
-            body: '“Sales rep” is a permission set: accounts readable and creatable, orders editable, quotes never deletable. Secure by default — nothing is readable until a definition says so.',
-          },
-          {
-            title: 'Row-level rules',
-            body: 'One expression — team == current_user.team — and reps see only their team; on ObjectOS Enterprise, hierarchy security lets a manager see their whole region. Filtering happens inside the query engine, so there is nothing to bypass.',
-          },
-          {
-            title: 'Field-level security',
-            body: 'Cost is read-only for reps, SSN invisible entirely — a masked field stays masked in the UI, the API, exports, and every AI response.',
-          },
-          {
-            title: 'Record sharing',
-            body: 'Two teams collaborating on one big account? Share that single record with the collaborator instead of widening a whole role — the exception is stored, visible, and revocable.',
-          },
-          {
-            title: 'Tenant isolation',
-            body: 'Organizations and workspaces stay isolated at the runtime layer, so multi-team and multi-client deployments share nothing by accident.',
-          },
-        ],
-      },
-      {
-        id: 'admin',
-        eyebrow: 'The admin surfaces',
-        title: 'Checked off in a matrix, answered from a log',
-        copy:
-          'The permission definition your agent writes opens as a familiar matrix in the open-source ObjectStack console — and when something looks wrong, the audit viewer answers it line by line.',
-        items: [
-          {
-            title: 'The permission matrix editor',
-            body: 'A Salesforce-style layout: object-level create/read/edit/delete and View All / Modify All checkboxes on top; click an object and the lower half switches to its field-level read/write matrix.',
-          },
-          {
-            title: 'Assignments in plain sight',
-            body: 'Every permission set page lists who it is assigned to — reviewing authority never means cross-referencing another screen.',
-          },
-          {
-            title: 'The audit log viewer',
-            body: 'Filter by action, object, actor, and date; open any entry and a side drawer shows the full event with old → new value diffs — “who changed that discount” is three clicks to an answer.',
-          },
-          {
-            title: 'AI activity, side by side',
-            body: 'The AI acts as the signed-in user, so the records it reads and changes appear in the same log as human activity — same filters, same diffs. On Enterprise, AI governance also audits each tool call the in-app AI makes.',
-          },
-        ],
-      },
-      {
-        id: 'ai-safety',
-        eyebrow: 'AI under the same rules',
-        title: 'Agents get your permission model, not a service account',
-        copy:
-          'The fastest way to lose control of AI is to give it superuser access. The ObjectStack runtime never does: every agent action runs as the signed-in user who asked for it, inside the same fence as that user.',
-        items: [
-          {
-            title: 'User-scoped execution',
-            body: 'A rep asks the AI “which of my accounts are likely to renew” — the AI sees that rep’s team’s accounts, with cost still masked. Nothing more.',
-          },
-          {
-            title: 'A person in the loop where it matters',
-            body: 'On ObjectOS Cloud, an AI Builder change to a live app that already holds records waits as a draft for a person to publish; flow approval steps hold business decisions, such as a refund, for an approver.',
-          },
-          {
-            title: 'Record activity audited',
-            body: 'Record changes, permission grants, session revocations, and approval decisions all land in the immutable audit log. Per-call audit of the in-app AI’s tool calls is part of AI governance on Enterprise.',
-          },
-        ],
-      },
+  concerns: {
+    title: 'Before AI joins the company, three things to settle',
+    items: [
+      { title: 'Will it see what it shouldn’t?', body: 'Giving AI one account that can read everything is the easy way, and the dangerous one. Anyone who asks gets the whole company’s numbers.' },
+      { title: 'Can you tell who did it?', body: 'A number changed. Was it a colleague, or AI acting for someone? When? You need a record, not a guess.' },
+      { title: 'Who signs off?', body: 'A large discount or a contract change should not go through just because AI is quick.' },
     ],
-    table: {
-      columns: ['A reviewer asks', 'AI writes', 'Runtime enforces'],
-      rows: [
-        ['Who can read this object?', 'Roles and permission sets in metadata', 'Checks on every query, API call, and tool call'],
-        ['Which rows can a rep see?', 'A row rule scoped by owner or team', 'Filters applied inside the query engine'],
-        ['Can AI see the cost field?', 'Field rules with masking', 'Masked fields in UI, API, exports, and AI answers'],
-        ['Who changed that discount?', 'Nothing — audit ships with the runtime', 'Old → new diffs, entry by entry, in the audit viewer'],
+  },
+  diagram: {
+    kind: 'gate',
+    title: 'Whichever way in, the same gate',
+    from: [
+      { title: 'Your people', body: 'Open pages, read reports, export data' },
+      { title: 'The built-in AI', body: 'Answers questions from your people' },
+      { title: 'Your own AI and other systems', body: 'Connect as a named person' },
+    ],
+    gate: { title: 'One set of permissions', body: 'Which tables open, which records and fields show, and what can be changed' },
+    to: [
+      { title: 'Allowed', body: 'Returns only what this person may see' },
+      { title: 'Needs approval', body: 'Goes to the person in charge and waits' },
+      { title: 'Not allowed', body: 'Refused on the spot' },
+    ],
+    foot: 'What was done stays on record',
+  },
+  steps: [
+    {
+      id: 'admin',
+      title: 'Everyone opens their own view',
+      body: 'It is the same list of deals. The manager who runs the team sees 10, the rep who covers Europe sees 3. Even the totals count only what each person may see, so nothing leaks through a sum.',
+      shots: [
+        { image: 'permissions-en/list-manager', alt: 'The manager’s list of deals: 10 records, 2,017,500 in total', caption: 'Opened by Marta Quinn, sales manager' },
+        { image: 'permissions-en/list-rep', alt: 'The rep’s list of deals: 3 records, 226,500 in total', caption: 'Opened by Emil Roth, sales rep' },
       ],
     },
-    checklistTitle: 'A security review should confirm',
-    checklist: [
-      'Every object has an explicit read and write policy.',
-      'Row rules match the org hierarchy, not a copy of it (hierarchy scopes: Enterprise).',
-      'Sensitive fields are masked for every consumer, including AI.',
-      'Structural changes cannot ship without an approval record.',
-      'On Enterprise, the audit log captures the in-app AI’s tool calls, not just record writes.',
+    {
+      id: 'ai-safety',
+      title: 'See every lookup AI made',
+      body: 'Who asked, which table it read, and whether it was allowed or refused. In the first row, a service agent with no access to deals sent an AI to look. It was refused too.',
+      note: 'The AI activity log is part of ObjectOS Enterprise',
+      shots: [{ image: 'permissions-en/ai-log', alt: 'AI audit log: the first row, a lookup for Priya Raman, is denied by policy; the others are allowed' }],
+    },
+    {
+      title: 'Important decisions wait for a person',
+      body: 'When a discount or an amount goes over the limit, the work stops until the person in charge decides. They see what changed, and the decision stays with the record.',
+      shots: [{ image: 'permissions-en/awaiting', alt: 'A quote waiting for the sales manager: the discount goes from 0 to 35 percent, with buttons to approve or reject' }],
+    },
+    {
+      title: 'Find out who changed it',
+      body: 'Records created, updated, deleted and restored, searchable by person, date and table. No more asking around.',
+      shots: [{ image: 'permissions-en/audit', alt: 'Audit log with filters for action, object, person and date' }],
+    },
+    {
+      title: 'Deleted by mistake? Bring it back',
+      body: 'Deleted records go to the recycle bin and stay there for 30 days by default. You see who deleted them and when, and restoring one brings back the related records deleted with it.',
+      shots: [{ image: 'permissions-en/bin', alt: 'Recycle bin: one deleted lead with a Restore button' }],
+    },
+  ],
+  film: {
+    slug: 'enterprise-overview',
+    heroLabel: 'Watch AI get refused',
+    title: 'Watch AI get refused, in just over a minute',
+    body: 'A manager gets the answer. A colleague outside the team does not, and neither does an AI sent by a service agent. Every screen comes from a running system.',
+  },
+  more: {
+    title: 'Fits the way you already manage people',
+    items: [
+      { title: 'Sign in with company accounts', body: 'Single sign-on through OIDC and SAML, so there is no extra password. You can also require two-step verification for everyone.' },
+      { title: 'Joiners and leavers stay in sync', body: 'SCIM keeps people in step with your company directory. When someone leaves, their account is turned off.' },
+      { title: 'You choose where it runs', body: 'Use ObjectOS Cloud, or keep the system and the data on your own servers.' },
     ],
-    faqs: [
-      {
-        question: 'Do AI agents get their own service account?',
-        answer:
-          'No. Agents act as the signed-in user and inherit that user’s object, row, and field permissions. There is no privileged AI identity to leak or misuse.',
-      },
-      {
-        question: 'What is open source here, and what does ObjectOS add?',
-        answer:
-          'Roles and permission sets, row-level rules, field security, sharing, tenant isolation, the audit log, and the permission matrix editor and audit log viewer in the Console are all open-source ObjectStack, Apache-2.0, and apply equally to MCP tool access. ObjectOS adds AI governance for its in-app AI on Enterprise — per-call audit of its tool calls, guardrails, and permission scoping.',
-      },
-    ],
-  } satisfies MarketingPage;
+  },
+  faqs: [
+    { question: 'Can AI reveal data a person is not allowed to see?', answer: 'No. AI looks things up with the permissions of the person asking. What they can’t open, it can’t read.' },
+    { question: 'We want to use our own AI. Do the rules still apply?', answer: 'Yes. An outside AI connects as a named person, and has no more access than that person does.' },
+    { question: 'Do we need developers to set up permissions?', answer: 'No. An administrator ticks boxes for each role: which tables open, which fields show, and what can be changed.' },
+    {
+      question: 'Does it work with our identity provider?',
+      answer: 'It supports the open standards OIDC, SAML and SCIM. Tell us which provider you use when you book a demo. We check first, then tell you how it connects.',
+    },
+    {
+      question: 'Do we need Enterprise for this?',
+      answer: 'Permissions, approvals, the change log and the recycle bin are in the free open-source edition. The built-in AI is in ObjectOS Cloud and Enterprise. The AI activity log is in Enterprise.',
+    },
+  ],
+  closing: {
+    title: 'Bring the permission question that worries you most',
+    body: 'In the demo, two people ask the same thing in front of you, and you check what each one gets.',
+    secondary: { label: 'For your security review', href: '/en/trust-center/' },
+  },
+} satisfies CapabilityPage;
 
 export default page;
