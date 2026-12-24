@@ -2,7 +2,7 @@
 title: 报销满 2,000，财务也要批
 description: 勾上费用一键提交，先由上级审批；合计满 2,000，系统自动转给财务再批一道。
 hook: 一张报销单，要找几个人签字？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 51669826
+date: 2026-12-24
 ---
 
 报销最耗时间的，是拿着单子找人签字，还要记住多少钱该找谁。这支短片看三笔出差费用，怎么从勾选走到财务批完。

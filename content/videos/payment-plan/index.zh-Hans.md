@@ -2,7 +2,7 @@
 title: 订单一确认，回款计划就有了
 description: 销售确认订单，系统按订单金额和账期生成回款计划；到期没收齐的，都列在逾期清单里。
 hook: 订单签了，钱什么时候收？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 39473997
+date: 2026-12-24
 ---
 
 订单签完，回款日期常常只记在销售脑子里。这支短片看一张订单确认之后，回款计划怎么自己出来，到期没收齐的又在哪里看。
