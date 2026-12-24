@@ -8,6 +8,12 @@ voice: ai
 recordedWith: ObjectOS Enterprise（本地构建镜像，测试许可证）
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 76
+video:
+  url: https://media.objectos.ai/enterprise-overview/zh-Hans/32378a7ce9-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 78559546
 ---
 
 业务数据不能离开公司，又想用上 AI，这支片子看 ObjectOS 企业版怎么做到两头兼顾。
