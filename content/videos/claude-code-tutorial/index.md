@@ -2,12 +2,19 @@
 title: Build a small app with Claude Code
 description: Say what you need, let Claude Code write the definition, and open the app in your browser once it validates. The example is an equipment loan tracker.
 hook: Can a few sentences become an app you can use?
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectStack 19.0.0, Claude Code 2.1.358
 cover: ./cover.en.jpg
 channels: []
+duration: 111
+video:
+  url: https://media.objectos.ai/claude-code-tutorial/en/9b5b2c277f-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 105662634
+date: 2026-12-24
 ---
 
 The office projector is out on loan. Who has it? In this tutorial Claude Code builds an equipment loan tracker, from creating the project to opening it in the browser, with one change of mind on the way. The film is short, and you can follow the steps below yourself.

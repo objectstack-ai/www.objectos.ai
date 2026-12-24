@@ -13,7 +13,7 @@ Can a few sentences become an app you can use?
 We asked Claude Code for an equipment loan tracker: two tables, a Return button and a board. It wrote the definition, fixed what validation refused, and the app opened in the browser. Then we asked for one change, and read what it changed.
 
 Start with: npm create objectstack@latest
-The full request is on the page: https://www.objectos.ai/videos/claude-code-tutorial/
+The full request is on the page: https://www.objectos.ai/en/videos/claude-code-tutorial/
 
 Voice-over is AI-generated. The companies, people and data shown are fictional. The Claude Code session is real, and waiting is sped up.
 
