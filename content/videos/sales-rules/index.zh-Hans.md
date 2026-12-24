@@ -1,7 +1,7 @@
 ---
 title: 管销售，绕不开这四个问题
 description: 线索谁跟、折扣谁批、客户给谁看、要多记一项怎么办，四件事一次看完。
-hook: 管销售，绕不开哪四个问题？
+hook: 管销售，先管哪四件事？
 status: draft
 category: business
 voice: ai
