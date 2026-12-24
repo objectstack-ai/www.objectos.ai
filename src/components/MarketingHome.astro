@@ -1,42 +1,16 @@
 ---
-import { getImage, Image } from 'astro:assets';
-import demoPoster from '../assets/objectos-home-demo-poster.png';
-import demoVideo from '../assets/objectos-home-demo.mp4';
-import demoScript from '../assets/objectos-home-demo.js?url&no-inline';
-import shotExecZh from '../assets/home/hotcrm-exec-zh.png';
-import shotExecEn from '../assets/home/hotcrm-exec-en.png';
-import shotKanbanZh from '../assets/home/hotcrm-kanban-zh.png';
-import shotKanbanEn from '../assets/home/hotcrm-kanban-en.png';
-import shotFlowZh from '../assets/home/hotcrm-flow-zh.png';
-import shotFlowEn from '../assets/home/hotcrm-flow-en.png';
-import shotConnectZh from '../assets/home/hotcrm-connect-zh.png';
-import shotConnectEn from '../assets/home/hotcrm-connect-en.png';
-import { getPostsInLocale } from '../lib/posts';
-import { darkCover } from '../lib/cover-variant';
-import { blogPath, formatDate, postPath, pricingPath, securityPath, ui, videosPath, type Locale } from '../lib/i18n';
-import { s2t } from '../lib/zhconvert';
-import { homeCopy } from '../lib/home';
-import { CLOUD_SIGNUP_URL, heroLineJoin, OBJECTSTACK_URL, positioning, YOUTUBE_CHANNEL_URL } from '../lib/positioning';
-import { CONTACT_URL } from '../lib/contact';
-import { phraseHtml } from '../../scripts/lib/cjk-phrases.mjs';
-import { termBySlug, termHref, termLabel } from '../lib/terms';
-import { CLUSTERS, clusterPath } from '../lib/clusters';
-import { clusterCopy } from '../lib/cluster-i18n';
-import { filmPath, filmsIn, videosCopy } from '../lib/videos';
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+import FilmTile from './FilmTile.astro';
 import { marketingPagePath } from '../content-pages/registry';
-import VideoEmbed from './VideoEmbed.astro';
-
-// The overview film. A language that has its own film of content/videos/ shows
-// that one; the others play the 90-second English film, the same video and the
-// same channel as the docs site homepage.
-const OVERVIEW_FILM = 'objectos-overview';
-const OVERVIEW_VIDEO_ID = 'CX_FlOoOtr0';
-// The words on the video poster, drawn as HTML over the artwork (see
-// VideoEmbed.astro). The title is this locale's video caption, which every
-// locale already has, split after the product name: "ObjectStack" over "in 90
-// Seconds", "90 秒总览", "を 90 秒で" (a leading particle stays on line one).
-// The eyebrow and the sub-line are this locale's `videoPosterEyebrow` and
-// `videoPosterNote` from `homeCopy` (see the interface note there).
+import { CONTACT_URL } from '../lib/contact';
+import { HOME_FILMS, introduced } from '../lib/film-copy';
+import { clauseHtml } from '../lib/headings';
+import { homeCopy } from '../lib/home';
+import { videosPath, type Locale } from '../lib/i18n';
+import { navCopy } from '../lib/nav-copy';
+import { CLOUD_SIGNUP_URL, GITHUB_REPO_URL, heroLineJoin, slogan } from '../lib/positioning';
+import { filmsIn } from '../lib/videos';
 
 interface Props {
   locale: Locale;
@@ -44,1901 +18,426 @@ interface Props {
 
 const { locale } = Astro.props;
 const copy = homeCopy[locale];
-const overview = (await filmsIn(locale)).find((film) => film.slug === OVERVIEW_FILM && film.textLocale === locale);
-const overviewPoster = overview && (await getImage({ src: overview.cover, width: 1280, format: 'jpg', quality: 82 }));
-// The one protocol link on the page: E1 names the three ObjectOS editions in
-// the editions block (#411), and this link, right under E1, says what they are
-// built on and sends the developer to objectstack.ai. Nothing else on the home
-// page links that site.
-const protocolLink = positioning[locale].protocol;
-const posterSplit = copy.videoCaption.match(/^(ObjectStack(?: [\u3040-\u309f]+)?) (.+)$/u);
-const posterTitle: [string, string] = posterSplit ? [posterSplit[1], posterSplit[2]] : [copy.videoCaption, ''];
-// The H1 is T1 on one line, its full stop dropped and its trailing phrase
-// emphasised; `positioning.ts` asserts the two parts rejoin to T1 minus that
-// stop with exactly this joiner, so the rule lives there and nowhere here.
-const lineJoin = heroLineJoin(locale);
-// Headings in zh and ja carry a <wbr> between phrases (scripts/lib/cjk-phrases.mjs)
-// and break nowhere else; the copy itself is unchanged.
-const ph = (text: string): string => phraseHtml(text, locale);
-const productTourHref = marketingPagePath(locale, 'product-tour');
-const templatesHref = `${marketingPagePath(locale, 'templates')}#catalog`;
-const agentDeveloperHref = marketingPagePath(locale, 'agent-developer');
-const securityHref = securityPath(locale);
-const ontologyHref = marketingPagePath(locale, 'ontology');
-const compareHref = marketingPagePath(locale, 'compare');
-const mcpHref = marketingPagePath(locale, 'mcp');
-const pricingHref = pricingPath(locale);
+const { demo, free } = navCopy[locale];
+const demoHref = CONTACT_URL[locale];
+const page = (slug: string) => marketingPagePath(locale, slug);
+const ph = (text: string): string => clauseHtml(text, locale);
 
-// Capability and AI cards deep-link into the capability pages. Index-based:
-// every locale translates the same arrays in the same order. The business
-// model card lands on /data-modeling/; the three ways-in cards land on their
-// sections of /connect-existing-systems/ (#419): federation, sync-in and
-// write-back;
-// the AI cards land on the AI page's Ask section (Ask, and the record edits
-// Ask proposes) and its Build section.
-const connectHref = marketingPagePath(locale, 'connect-existing-systems');
-const capabilityCardHrefs = [
-  marketingPagePath(locale, 'data-modeling'),
-  `${connectHref}#federation`,
-  `${connectHref}#sync-in`,
-  `${connectHref}#write-back`,
+// Real screens of an expense app and of HotCRM running on ObjectOS, the ones
+// the films were recorded from. The Chinese pages show the Chinese interface;
+// every other language shows the English one, and its alt texts say so.
+const SHOTS = import.meta.glob<ImageMetadata>('../assets/home/*.webp', { eager: true, import: 'default' });
+const interfaceLanguage = locale === 'zh-Hans' || locale === 'zh-Hant' ? 'zh' : 'en';
+const shot = (name: string): ImageMetadata => {
+  const found = SHOTS[`../assets/home/${name}-${interfaceLanguage}.webp`];
+  if (!found) throw new Error(`MarketingHome: no picture src/assets/home/${name}-${interfaceLanguage}.webp`);
+  return found;
+};
+
+const heroShots = [shot('rule'), shot('approval')];
+// In the order of `homeCopy.steps`.
+const steps = [
+  { href: page('ai'), shots: [shot('ai-request'), shot('ai-board')] },
+  { href: page('permissions'), shots: [shot('ai-refused')] },
+  { href: page('permissions'), shots: [shot('list-manager'), shot('list-own')] },
+  { href: page('analytics'), shots: [shot('ask')] },
 ];
-// "Why there is less to write": the post that makes the argument, and the two
-// measured repositories behind the second and third size rows (the first row
-// is an order of magnitude, with nothing to link).
-const lessPostHref = postPath(locale, 'business-app-in-16k-tokens');
-const lessSizeHrefs = [
-  null,
-  'https://github.com/objectstack-ai/hotcrm',
-  'https://github.com/objectstack-ai/objectstack/tree/main/examples/app-crm',
-];
-const aiHref = marketingPagePath(locale, 'ai');
-const aiCardHrefs = [`${aiHref}#ask`, `${aiHref}#ask`, `${aiHref}#build`];
-for (const [name, cards, hrefs] of [
-  ['capabilities', copy.capabilities, capabilityCardHrefs],
-  ['aiItems', copy.aiItems, aiCardHrefs],
-] as const) {
-  if (cards.length !== hrefs.length) {
-    throw new Error(`homeCopy[${locale}].${name} has ${cards.length} cards; MarketingHome links ${hrefs.length}`);
+for (const [index, step] of copy.steps.entries()) {
+  if (step.shots.length !== steps[index].shots.length) {
+    throw new Error(`homeCopy[${locale}].steps[${index}] describes ${step.shots.length} pictures; MarketingHome shows ${steps[index].shots.length}`);
   }
 }
-// `coverDark`: an SVG cover's dark variant (src/lib/cover-variant.ts); the
-// card then draws both images, lazy, one shown per theme.
-const posts = (await getPostsInLocale(locale))
-  .filter((post) => post.entry.data.status !== 'archived')
-  .slice(0, 3)
-  .map((post) => ({ ...post, coverDark: darkCover(post.entry.filePath, post.entry.data.cover) }));
-
-// The three scenario cards, in `homeCopy.useCases` order: service, finance &
-// procurement, sales — the /use-cases/ sections whose scenarios have both a
-// post and a template or guide behind them (#359 ruling).
-const useCasesHref = marketingPagePath(locale, 'use-cases');
-const useCaseHrefs = ['service', 'finance-procurement', 'sales'].map((id) => `${useCasesHref}#${id}`);
-if (useCaseHrefs.length !== copy.useCases.length) {
-  throw new Error(`homeCopy[${locale}].useCases has ${copy.useCases.length} cards; MarketingHome links ${useCaseHrefs.length}`);
-}
-// The topic hubs in the insights row. `crm` and `manufacturing` are not here:
-// the row also carries the five guides (CLUSTERS), and "CRM & case
-// management" and "Manufacturing AI" are among them (#411).
-const insightTerms = ['app-building', 'integration-data', 'governance']
-  .map((slug) => termBySlug(slug))
-  .filter(Boolean);
-// The three "vs" chips land on the comparison page's product-by-product
-// section, where each named product has its post; the section's text link
-// goes to the page itself.
-const compareInDepthHref = `${compareHref}#in-depth`;
-
-// A raster post cover is served as WebP at the card's width, not as the
-// 1.5-1.9 MB original: one of three columns (about 345px) on a desktop, one of
-// two at 641-900px, the full column on a phone. The widest candidate covers
-// the phone column at 3x. An SVG cover is a few KB and is served as is.
-const ARTICLE_WIDTHS = [360, 540, 720, 1080];
-const ARTICLE_SIZES = '(max-width: 640px) calc(100vw - 2rem), (max-width: 900px) calc(50vw - 2rem), 360px';
-// The 30-second run recording at the foot of the "how it connects" block: one definition
-// boots, an agent creates a record over MCP, a read-only identity is refused.
-// It is the objectstack README's own recording
-// (objectstack-ai/objectstack `docs/screenshots/readme-demo.gif`, git blob
-// 2575202e, 1200x675, 486 KiB), re-encoded rather than shipped as a GIF:
-//   ffmpeg -i readme-demo.gif -an -vf "fps=25,crop=1200:674:0:0,format=yuv420p" \
-//     -c:v libx264 -preset veryslow -tune animation -crf 34 -g 250 \
-//     -profile:v high -movflags +faststart -map_metadata -1 objectos-home-demo.mp4
-// H.264 needs an even height, so the GIF's last (background) row is cropped.
-// The MP4 is 250 KiB; VP9 WebM at the same legibility came out larger
-// (264 KiB at crf 46), so there is no WebM source. The poster is the GIF's
-// beat-three frame (the refusal), cropped the same way.
-//
-// Neither image nor video is fetched until it nears the viewport: the poster is a
-// lazy WebP <Image> under the video, and `objectos-home-demo.js`
-// gives the video its source and plays it only once it is near the viewport
-// and the reader allows motion. Under `prefers-reduced-motion: reduce` the
-// video is never loaded and the poster is what shows; the toggle still lets
-// the reader start it. The box is the recording's own 1200:674, as width and
-// height attributes and as a CSS aspect ratio, so nothing moves when it loads.
-// It is at most 850px wide (the positioning column), the page width less the
-// gutters on a phone.
-const DEMO_WIDTH = 1200;
-const DEMO_HEIGHT = 674;
-const DEMO_POSTER_WIDTHS = [480, 720, 960, 1200];
-const DEMO_POSTER_SIZES = '(min-width: 898px) 850px, calc(100vw - 2.4rem)';
-// The recording's text alternative, and the toggle's two labels. Spelled here
-// rather than in `homeCopy` (src/lib/home.ts) only because this change is
-// scoped to this component; zh-Hant is generated from zh-Hans, as homeCopy
-// does it. The three beats follow the README's alt text for the GIF.
-const DEMO_COPY_HANS = {
-  alt: '一段 30 秒的真实运行录屏，分三步。一：Team 对象的类型化定义在一个全新数据库上启动，Console 列出已有团队。二：一个 Agent 用管理员的 API Key 通过 MCP 调用 create_record，新的 Data Guild 记录出现在 Console 中，创建人是 Dev Admin。三：同一个调用改用只读的 Auditor Key 发送，被权限错误拒绝，Console 里仍然只有三行。',
-  pause: '暂停录屏',
-  play: '播放录屏',
-};
-const DEMO_COPY: Record<Locale, { alt: string; pause: string; play: string }> = {
-  en: {
-    alt: "A 30-second recording of a real run, in three beats. One: the Team object's typed definition boots on a fresh database, and the Console lists its teams. Two: an agent sends an MCP create_record call with the admin's API key; the new Data Guild record appears in the Console, created by Dev Admin. Three: the same call, sent with a read-only Auditor key, is refused with a permission error, and the Console still shows three rows.",
-    pause: 'Pause the recording',
-    play: 'Play the recording',
-  },
-  'zh-Hans': DEMO_COPY_HANS,
-  'zh-Hant': { alt: s2t(DEMO_COPY_HANS.alt), pause: s2t(DEMO_COPY_HANS.pause), play: s2t(DEMO_COPY_HANS.play) },
-  ja: {
-    alt: '実際の実行を収めた 30 秒の録画で、3 つの場面からなります。1：Team オブジェクトの型付き定義が新しいデータベース上で起動し、Console にチームが一覧表示されます。2：エージェントが管理者の API キーで MCP の create_record を呼び出し、新しい Data Guild レコードが Dev Admin の作成として Console に表示されます。3：同じ呼び出しを読み取り専用の Auditor キーで送ると権限エラーで拒否され、Console は 3 行のままです。',
-    pause: '録画を一時停止',
-    play: '録画を再生',
-  },
-  de: {
-    alt: 'Eine 30-Sekunden-Aufnahme eines echten Laufs in drei Schritten. Eins: Die typisierte Definition des Team-Objekts startet auf einer frischen Datenbank, und die Console listet die Teams. Zwei: Ein Agent sendet mit dem API-Schlüssel des Admins einen MCP-Aufruf create_record; der neue Datensatz Data Guild erscheint in der Console, erstellt von Dev Admin. Drei: Derselbe Aufruf mit einem schreibgeschützten Auditor-Schlüssel wird mit einem Berechtigungsfehler abgelehnt, und die Console zeigt weiterhin drei Zeilen.',
-    pause: 'Aufnahme anhalten',
-    play: 'Aufnahme abspielen',
-  },
-  es: {
-    alt: 'Una grabación de 30 segundos de una ejecución real, en tres pasos. Uno: la definición tipada del objeto Team arranca sobre una base de datos nueva y la Console lista sus equipos. Dos: un agente envía una llamada MCP create_record con la clave de API del administrador; el nuevo registro Data Guild aparece en la Console, creado por Dev Admin. Tres: la misma llamada, enviada con una clave de Auditor de solo lectura, se rechaza con un error de permisos y la Console sigue mostrando tres filas.',
-    pause: 'Pausar la grabación',
-    play: 'Reproducir la grabación',
-  },
-  fr: {
-    alt: 'Un enregistrement de 30 secondes d’une exécution réelle, en trois temps. Un : la définition typée de l’objet Team démarre sur une base de données neuve et la Console liste ses équipes. Deux : un agent envoie un appel MCP create_record avec la clé d’API de l’administrateur ; le nouvel enregistrement Data Guild apparaît dans la Console, créé par Dev Admin. Trois : le même appel, envoyé avec une clé Auditor en lecture seule, est refusé avec une erreur de permission, et la Console affiche toujours trois lignes.',
-    pause: 'Mettre l’enregistrement en pause',
-    play: 'Lire l’enregistrement',
-  },
-  ko: {
-    alt: '실제 실행을 담은 30초 녹화로, 세 단계로 구성됩니다. 하나: Team 객체의 타입 정의가 새 데이터베이스에서 부팅되고 Console에 팀 목록이 표시됩니다. 둘: 에이전트가 관리자의 API 키로 MCP create_record 호출을 보내면, 새 Data Guild 레코드가 Dev Admin이 만든 것으로 Console에 나타납니다. 셋: 같은 호출을 읽기 전용 Auditor 키로 보내면 권한 오류로 거부되고, Console에는 여전히 세 행만 남습니다.',
-    pause: '녹화 일시정지',
-    play: '녹화 재생',
-  },
-};
-const demoCopy = DEMO_COPY[locale];
-
-// The product on screen: real screens of HotCRM, the open-source example app
-// (github.com/objectstack-ai/hotcrm), running on ObjectOS — captured at
-// 1760×1100 and never drawn or retouched. The hero shows a whole screen; the
-// three in the strip are 16:10 details cut from whole screens (two kanban
-// columns, the approval branch of a flow, the assistant tabs of the connect
-// page), because a whole 1760px screen in a 345px column put its text at 3px. The zh pair shows the app's Chinese
-// UI; every other locale shows its English UI, the rule AGENTS.md sets for
-// diagrams that carry text. Captions and text alternatives are in `homeCopy`.
-//
-// The hero screenshot is the page's first image: eager, high priority, served
-// as WebP at the media column's 960px (the 1760px source covers a 1.8x
-// screen). The three strip screens are one of three columns on a desktop
-// (about 345px) and one column of at most 640px at 900px and below, lazy; their
-// sources are 765-864px wide, the detail's own pixels, which covers the
-// desktop column at 2x.
-const zhUi = locale === 'zh-Hans' || locale === 'zh-Hant';
-const heroShot = zhUi ? shotExecZh : shotExecEn;
-const HERO_SHOT_WIDTHS = [480, 720, 960, 1280, 1760];
-const HERO_SHOT_SIZES = '(min-width: 1008px) 960px, calc(100vw - 2rem)';
-const stripShots = zhUi
-  ? [shotKanbanZh, shotFlowZh, shotConnectZh]
-  : [shotKanbanEn, shotFlowEn, shotConnectEn];
-if (stripShots.length !== copy.screens.length) {
-  throw new Error(`homeCopy[${locale}].screens has ${copy.screens.length} entries; MarketingHome has ${stripShots.length} screenshots`);
-}
-const STRIP_SHOT_WIDTHS = [360, 540, 720];
-const STRIP_SHOT_SIZES = '(max-width: 900px) min(calc(100vw - 2rem), 640px), 345px';
-// The source note names HotCRM once; the name is the link to its repository.
-const HOTCRM_URL = 'https://github.com/objectstack-ai/hotcrm';
-const [noteBefore, noteAfter = ''] = copy.screensNote.split('HotCRM');
+const editionHrefs = [CLOUD_SIGNUP_URL, demoHref, GITHUB_REPO_URL];
+const films = introduced(await filmsIn(locale), HOME_FILMS).slice(0, 6);
 ---
 
-<div class:list={['home', `lang-${locale}`]}>
-  {/* One flat flex column, deliberately: the video, the lead and the CTA row
-      have to be siblings for the phone layout to order them with CSS `order`
-      alone. Duplicating the hero markup per breakpoint would be a worse
-      defect than the one the reorder fixes.
-
-      The first screen is one sentence and one action: eyebrow (the three
-      editions' short name), h1 (T1), the category line (#392: what the
-      product is, in a business reader's words), lead (T2), the CTA row; then
-      the product screenshot, the proof chips and the video. E1 and the protocol link that sat under the CTA
-      row moved to the editions block (#411). Before the hero split (#335)
-      the lead ran T2, T4 and E1 together (523 characters in en) and the CTA
-      row started at 619px on a 1366×625 laptop and at 1114px on a 390px
-      phone. */}
+<div class="home">
   <section class="hero">
-    <p class="eyebrow"><span></span> <Fragment set:html={ph(copy.eyebrow)} /></p>
-    <h1><span set:html={ph(copy.hero[0])} />{lineJoin}<strong set:html={ph(copy.hero[1])} /></h1>
-    <p class="hero-category" set:html={ph(copy.heroCategory)} />
-    {/* The lead takes the headings' phrase <wbr> in zh and ja: at 17px,
-        centred, one to two lines, a break inside a word (运/行时, ひと/つ)
-        read as an error where body text would not. */}
-    <p class="hero-lead" set:html={ph(copy.heroLead)} />
-    <div class="hero-actions">
-      <a class="btn btn-primary" href={CLOUD_SIGNUP_URL}>{copy.primaryCta} <span>→</span></a>
-      <a class="btn btn-secondary" href={productTourHref}>{copy.secondaryCta}</a>
+    <a class="slogan" href={page('ontology')}>{slogan(locale)}&nbsp;<span aria-hidden="true">→</span></a>
+    <h1>
+      <span class="clause" set:html={ph(copy.hero[0])} />{heroLineJoin(locale)}<span class="clause" set:html={ph(copy.hero[1])} />
+    </h1>
+    <p class="lead" set:html={ph(copy.lead)} />
+    <div class="actions">
+      <a class="btn btn-primary" href={demoHref}>{demo}</a>
+      <a class="btn btn-outline" href={CLOUD_SIGNUP_URL}>{free}</a>
     </div>
-    {/* The product, in the first screen: the executive dashboard of the
-        example app, framed like a card. The overview video follows the proof
-        chips instead of sitting here: at 960px wide it took the whole first
-        screen and a first-time visitor saw no product UI at all. */}
-    <figure class="hero-shot">
-      <div class="shot-frame">
-        <Image
-          src={heroShot}
-          alt={copy.heroShotAlt}
-          widths={HERO_SHOT_WIDTHS}
-          sizes={HERO_SHOT_SIZES}
-          format="webp"
-          loading="eager"
-          fetchpriority="high"
-          decoding="async"
-        />
-      </div>
-      <figcaption>{noteBefore}<a href={HOTCRM_URL}>HotCRM</a>{noteAfter}</figcaption>
-    </figure>
-    <dl class="proof">
-      {copy.proof.map(([title, detail]) => <div><dt>{title}</dt><dd>{detail}</dd></div>)}
-    </dl>
-    {
-      overview?.video && overviewPoster ? (
-        <figure class="hero-video">
-          {/* preload="none": the film is about 100 MB, so nothing of it is
-              fetched until the reader presses play. */}
-          <video
-            controls
-            playsinline
-            preload="none"
-            poster={overviewPoster.src}
-            src={overview.video.url}
-            width={overview.video.width}
-            height={overview.video.height}
-            aria-label={overview.title}
-          />
-          <figcaption>
-            <a class="video-name" href={filmPath(locale, overview.slug)}>{overview.title}</a>
-            <a class="btn btn-ghost" href={videosPath(locale)}>
-              {videosCopy[locale].title} <span aria-hidden="true">→</span>
-            </a>
-          </figcaption>
-        </figure>
-      ) : (
-        <figure class="hero-video">
-          <VideoEmbed
-            videoId={OVERVIEW_VIDEO_ID}
-            title={copy.videoCaption}
-            poster="/images/objectstack-overview-poster-art.svg"
-            playLabel={copy.videoPlayLabel}
-            posterText={{
-              eyebrow: copy.videoPosterEyebrow,
-              title: posterTitle,
-              note: copy.videoPosterNote,
-            }}
-          />
-          <figcaption>
-            <span class="video-name">{copy.videoCaption}</span>
-            <a class="btn btn-ghost" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">
-              {copy.videoMoreLink} <span aria-hidden="true">→</span>
-            </a>
-          </figcaption>
-        </figure>
-      )
-    }
   </section>
 
-  {/* Five questions, answered first: what a first-time business reader asks,
-      one row each, before any section argues its case. Rows, not cards with
-      links: every answer is expanded by a section further down the page. */}
-  <section class="answers-section" id="answers" aria-labelledby="answers-title">
-    <div class="section-head">
-      <div>
-        <p class="section-kicker">{copy.answersKicker}</p>
-        <h2 id="answers-title" set:html={ph(copy.answersTitle)} />
-      </div>
-    </div>
-    <dl class="answers card-grid">
-      {copy.answers.map((item, index) => (
-        <div class="answer">
-          <span class="cap-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-          <dt>{item.question}</dt>
-          <dd>{item.answer}</dd>
-        </div>
-      ))}
-    </dl>
-  </section>
-
-  {/* Why there is less to write: the two lanes, then three sizes — one
-      typical order of magnitude and two measured repositories (see
-      `lessMethod` in src/lib/home.ts for commits and scope). Sizes and
-      governability only; no speed multiple (AGENTS.md: the wedge is trust). */}
-  <section class="less-section" id="less-to-write" aria-labelledby="less-title">
-    <div class="section-head">
-      <div>
-        <p class="section-kicker">{copy.lessKicker}</p>
-        <h2 id="less-title"><span class="title-line" set:html={ph(copy.lessTitle[0])} />{lineJoin}<span class="title-line" set:html={ph(copy.lessTitle[1])} /></h2>
-      </div>
-      <a class="btn btn-ghost" href={lessPostHref}>{copy.lessLink} <span aria-hidden="true">→</span></a>
-    </div>
-    <div class="lanes">
-      {copy.lessLanes.map((lane, laneIndex) => (
-        <div class:list={['lane', 'card', { 'lane-ours': laneIndex === 1 }]}>
-          <p class="lane-label">{lane.label}</p>
-          <ol class="lane-steps">
-            {lane.steps.map((step) => <li>{step}</li>)}
-          </ol>
-        </div>
-      ))}
-    </div>
-    <h3 class="sizes-title">{copy.lessSizeTitle}</h3>
-    <dl class="sizes card-grid">
-      {copy.lessSizes.map((size, index) => (
-        <div class="size">
-          <dt>{lessSizeHrefs[index] ? <a href={lessSizeHrefs[index]}>{size.label}</a> : size.label}</dt>
-          <dd class="size-value">{size.value}</dd>
-          <dd class="size-note">{size.note}</dd>
-        </div>
-      ))}
-    </dl>
-    <p class="less-method">{copy.lessMethod}</p>
-    <p class="less-closing">{copy.lessClosing}</p>
-  </section>
-
-  {/* See the product: three more screens of the same example app, one line
-      each — the pipeline a salesperson works in, the approval flow behind
-      it, and the page that connects an AI assistant. It follows the two
-      blocks that argue the case, so the reader sees what the definition
-      turns into before the use cases. */}
-  <section class="screens-section" id="product-screens" aria-labelledby="screens-title">
-    <div class="section-head">
-      <div>
-        <p class="section-kicker">{copy.screensKicker}</p>
-        <h2 id="screens-title" set:html={ph(copy.screensTitle)} />
-      </div>
-    </div>
-    <div class="screens">
-      {copy.screens.map((screen, index) => (
-        <figure class="screen">
-          <div class="shot-frame">
+  <div class="stage">
+    <div class="pair">
+      {
+        copy.heroShots.map((caption, index) => (
+          <figure class="shot">
+            <figcaption>
+              <strong>{caption.title}</strong>
+              {caption.line}
+            </figcaption>
             <Image
-              src={stripShots[index]}
-              alt={screen.alt}
-              widths={STRIP_SHOT_WIDTHS}
-              sizes={STRIP_SHOT_SIZES}
-              format="webp"
-              loading="lazy"
-              decoding="async"
+              src={heroShots[index]}
+              alt={caption.alt}
+              widths={[480, 800, 1200, 1600]}
+              sizes="(max-width: 860px) 92vw, 560px"
+              loading="eager"
+              fetchpriority={index === 0 ? 'high' : undefined}
             />
+          </figure>
+        ))
+      }
+    </div>
+    <p class="note">{copy.shotsNote}</p>
+  </div>
+
+  <div class="steps">
+    {
+      copy.steps.map((step, index) => (
+        <section class="step">
+          <div>
+            <h2 set:html={ph(step.title)} />
+            <p>{step.body}</p>
+            {step.note && <p class="where">{step.note}</p>}
+            <a class="more" href={steps[index].href}>{step.link}&nbsp;<span aria-hidden="true">→</span></a>
           </div>
-          <figcaption>{screen.caption}</figcaption>
-        </figure>
-      ))}
-    </div>
-    <p class="screens-note">{noteBefore}<a href={HOTCRM_URL}>HotCRM</a>{noteAfter}</p>
-  </section>
+          <div class="pad">
+            {step.shots.map(({ alt }, at) => (
+              <div class="shot">
+                <Image src={steps[index].shots[at]} {alt} widths={[480, 800, 1200, 1500]} sizes="(max-width: 860px) 88vw, 650px" loading="lazy" />
+              </div>
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </div>
 
-  {/* "How business teams use it" (#359): the block that held three template
-      cards now holds three scenario cards, each landing on its team's section
-      of /use-cases/; the templates catalog stays one link away, under the
-      cards. The old #templates anchor is kept on the section for existing
-      deep links. */}
-  <section class="solution-section" id="templates">
-    <div class="section-head">
-      <div>
-        <p class="section-kicker">{copy.useCasesKicker}</p>
-        <h2><span class="title-line" set:html={ph(copy.useCasesTitle[0])} />{lineJoin}<span class="title-line" set:html={ph(copy.useCasesTitle[1])} /></h2>
-      </div>
-      <a class="btn btn-ghost" href={useCasesHref}>{copy.useCasesLink} <span>→</span></a>
-    </div>
-    <div class="solution-grid">
-      {copy.useCases.map((useCase, index) => (
-        <a class="solution card card-link" href={useCaseHrefs[index]}>
-          <span class="solution-mark"></span>
-          <h3>{useCase.title}</h3>
-          <p>{useCase.copy}</p>
-          <span class="solution-link">{copy.useCaseCardLink}&nbsp;→</span>
-        </a>
-      ))}
-    </div>
-    <p class="solution-more"><a class="btn btn-ghost" href={templatesHref}>{copy.useCasesTemplatesLink} <span>→</span></a></p>
-  </section>
-
-  {/* AI in the product (#411): three cards in business terms, one note
-      carrying the Enterprise preview label (#410), and MCP as the block's
-      one developer link rather than a card. */}
-  <section class="ai-section" id="ai">
-    <div class="ai-copy">
-      <p class="section-kicker">{copy.aiKicker}</p>
-      <h2><span class="title-line" set:html={ph(copy.aiTitle[0])} />{lineJoin}<span class="title-line" set:html={ph(copy.aiTitle[1])} /></h2>
-      <p class="ai-note">{copy.aiNote}</p>
-      <a class="btn btn-ghost" href={mcpHref}>{copy.aiDeveloperLink} <span aria-hidden="true">→</span></a>
-    </div>
-    <div class="ai-grid">
-      {copy.aiItems.map((item, index) => (
-        <div class="ai-card card card-link">
-          <span>{String(index + 1).padStart(2, '0')}</span>
-          <h3>
-            <a href={aiCardHrefs[index] ?? productTourHref}>
-              {item.title}&nbsp;<span class="card-arrow" aria-hidden="true">→</span>
-            </a>
-          </h3>
-          <p>{item.copy}</p>
+  {
+    films.length > 0 && (
+      <section class="band films on-field" aria-labelledby="films-title">
+        <div class="head">
+          <div>
+            <h2 id="films-title" set:html={ph(copy.filmsTitle)} />
+            <p>{copy.filmsLead}</p>
+          </div>
+          <a class="btn btn-primary" href={videosPath(locale)}>{copy.filmsAll}</a>
         </div>
-      ))}
+        <ul>
+          {films.map((film) => (
+            <li>
+              <FilmTile {film} {locale} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="editions" aria-labelledby="editions-title">
+    <h2 id="editions-title" set:html={ph(copy.editionsTitle)} />
+    <ul>
+      {
+        copy.editions.map((edition, index) => (
+          <li>
+            <h3>{edition.title}</h3>
+            <strong>{edition.line}</strong>
+            <p>{edition.body}</p>
+            <a class="more" href={editionHrefs[index]}>{edition.link}&nbsp;<span aria-hidden="true">→</span></a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="band faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">{copy.faqTitle}</h2>
+    <div>
+      {
+        copy.faqs.map((faq, index) => (
+          <details open={index === 0}>
+            <summary>{faq.question}</summary>
+            <p>{faq.answer}</p>
+          </details>
+        ))
+      }
     </div>
   </section>
 
-  {/* How it connects to what you run (#411): the positioning block, the
-      definition-layer diagram, capability cards 01–04 (the business model,
-      then the three ways in from /connect-existing-systems/) and the run
-      recording, merged. The positioning copy is the one statement of the mechanism; the
-      diagram has no body text, and the cards that restated it are gone. The
-      id is the old capability section's, kept for existing deep links. */}
-  <section class="workflow connect" id="capabilities" aria-labelledby="connect-title">
-    <div class="workflow-intro">
-      <p class="section-kicker">{copy.connectKicker}</p>
-      <h2 id="connect-title"><span class="title-line" set:html={ph(copy.positioningTitle[0])} />{lineJoin}<span class="title-line" set:html={ph(copy.positioningTitle[1])} /></h2>
-      <p class="positioning-copy">{copy.positioningCopy}</p>
-      <a class="btn btn-ghost positioning-link" href={ontologyHref}>{copy.positioningLink} <span aria-hidden="true">→</span></a>
+  <section class="band closing on-field" aria-labelledby="closing-title">
+    <h2 id="closing-title" set:html={ph(copy.closingTitle)} />
+    <p>{copy.closingBody}</p>
+    <div class="actions">
+      <a class="btn btn-primary" href={demoHref}>{demo}</a>
+      <a class="btn btn-outline" href={CLOUD_SIGNUP_URL}>{free}</a>
     </div>
-    <div class="workflow-map card" aria-label={copy.connectKicker}>
-      <div class="map-row">
-        <span class="map-label">{copy.existingSystems}</span>
-        <div class="map-items">
-          {copy.systemLabels.map((label) => <span>{label}</span>)}
-        </div>
-      </div>
-      <div class="connector"><span></span><b>{copy.connectModel}</b><span></span></div>
-      <div class="object-layer">
-        <small>OBJECTSTACK DEFINITION LAYER</small>
-        <strong>{copy.objectLayer}</strong>
-      </div>
-      <div class="connector"><span></span><b>{copy.secureExecution}</b><span></span></div>
-      <div class="map-row outputs">
-        <span class="map-label">{copy.outcomes}</span>
-        <div class="map-items">
-          {copy.outcomeLabels.map((label) => <span>{label}</span>)}
-        </div>
-      </div>
-    </div>
-    <ol class="capability-list">
-      {copy.capabilities.map((item, index) => (
-        <li>
-          <span class="cap-index">{String(index + 1).padStart(2, '0')}</span>
-          <h3>
-            <a href={capabilityCardHrefs[index] ?? productTourHref}>
-              {item.title}&nbsp;<span class="card-arrow" aria-hidden="true">→</span>
-            </a>
-          </h3>
-          <p>{item.copy}</p>
-        </li>
-      ))}
-    </ol>
-    {/* The run recording. The overview video is the page's first visual, so
-        this sits at the foot of this block, showing the definition layer it
-        describes working. The poster image carries the text alternative; the video over it is
-        the same content in motion, so it is hidden from assistive tech. The
-        pause/play toggle sits beside the caption, not over the recording,
-        and stays `hidden` until the script runs (no script, no video). */}
-    <figure class="hero-media" data-demo>
-      <div class="demo-frame">
-        <Image
-          src={demoPoster}
-          alt={demoCopy.alt}
-          widths={DEMO_POSTER_WIDTHS}
-          sizes={DEMO_POSTER_SIZES}
-          format="webp"
-          loading="lazy"
-          decoding="async"
-        />
-        <video
-          width={DEMO_WIDTH}
-          height={DEMO_HEIGHT}
-          muted
-          loop
-          playsinline
-          preload="none"
-          disablepictureinpicture
-          data-src={demoVideo}
-          aria-hidden="true"
-          tabindex="-1"
-        ></video>
-      </div>
-      <figcaption class="demo-bar">
-        <button type="button" class="demo-toggle" data-pause-label={demoCopy.pause} data-play-label={demoCopy.play} aria-label={demoCopy.play} hidden>
-          <svg class="icon-play" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M8 5.14v13.72a1 1 0 0 0 1.52.86l11.14-6.86a1 1 0 0 0 0-1.72L9.52 4.28A1 1 0 0 0 8 5.14Z" fill="currentColor" />
-          </svg>
-          <svg class="icon-pause" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
-            <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" />
-          </svg>
-        </button>
-        <span class="media-note">
-          <span class="live-dot"></span>
-          <span><strong>{copy.imageNoteTitle}</strong>{copy.imageNote}</span>
-        </span>
-      </figcaption>
-    </figure>
-  </section>
-
-  <section class="security-section" id="security">
-    <div class="security-copy">
-      <p class="section-kicker">{copy.securityKicker}</p>
-      <h2><span class="title-line" set:html={ph(copy.securityTitle[0])} />{lineJoin}<span class="title-line" set:html={ph(copy.securityTitle[1])} /></h2>
-      <p>{copy.securityCopy}</p>
-      <a class="btn btn-ghost" href={securityHref}>{copy.securityLink} <span>→</span></a>
-    </div>
-    <div class="security-grid card-grid">
-      {copy.securityItems.map((item) => (
-        <div class="security-item">
-          <span></span>
-          <h3>{item.title}</h3>
-          <p>{item.copy}</p>
-        </div>
-      ))}
-    </div>
-  </section>
-
-  {/* Editions and comparison (#411): E1, the one place it is on the page,
-      with the pricing link and the protocol link under it, then the three
-      comparison cards. id="compare" is the home page's own comparison section. Nav contract: the
-      header's "Why ObjectOS" item points at /compare/, the full comparison page
-      (five comparisons, the not-for list and the FAQ), not at this anchor; the
-      id stays for in-page links and for the existing /#compare deep links. */}
-  <section class="solution-section" id="compare">
-    <div class="section-head">
-      <div>
-        <p class="section-kicker">{copy.compareKicker}</p>
-        <h2><span class="title-line" set:html={ph(copy.compareTitle[0])} />{lineJoin}<span class="title-line" set:html={ph(copy.compareTitle[1])} /></h2>
-      </div>
-      <a class="btn btn-ghost" href={compareHref}>{copy.compareLink} <span>→</span></a>
-    </div>
-    {/* E1 and the protocol link beside it (src/lib/positioning.ts): the
-        three editions, then what they are built on. Nothing else on the
-        home page links objectstack.ai. */}
-    <div class="editions">
-      <p class="editions-copy">{copy.editionsCopy}</p>
-      <p class="editions-links">
-        <a class="btn btn-ghost" href={pricingHref}>{copy.editionsPricingLink} <span aria-hidden="true">→</span></a>
-        <a class="btn btn-ghost" href={OBJECTSTACK_URL}>{protocolLink} <span aria-hidden="true">→</span></a>
-      </p>
-    </div>
-    <div class="solution-grid">
-      {copy.comparisons.map((c) => (
-        <a class="solution card card-link" href={compareInDepthHref}>
-          <span class="solution-mark"></span>
-          <h3>{c.title}</h3>
-          <p>{c.copy}</p>
-          <span class="solution-link">{copy.compareLink}&nbsp;→</span>
-        </a>
-      ))}
-    </div>
-  </section>
-
-  {posts.length > 0 && (
-    <section class="articles">
-      <div class="section-head">
-        <div>
-          <p class="section-kicker">{copy.insightsKicker}</p>
-          <h2 set:html={ph(copy.insightsTitle)} />
-        </div>
-        <a class="btn btn-ghost" href={blogPath(locale)}>{copy.insightsLink} <span>→</span></a>
-      </div>
-      {/* One row of topic chips (#411): the three topic hubs, then the five
-          guides. The CRM and manufacturing topics are left out because the
-          guides of the same name are in the row. */}
-      <nav class="insight-links" aria-label={copy.insightsTitle}>
-        {insightTerms.map((term) => (
-          <a class="pill-nav" href={termHref(locale, term!)}>
-            {termLabel(term!.slug, locale)}
-          </a>
-        ))}
-        {CLUSTERS.map((cluster) => (
-          <a class="pill-nav" href={clusterPath(locale, cluster.slug)}>{clusterCopy(cluster, locale).shortTitle}</a>
-        ))}
-      </nav>
-      <div class="article-grid">
-        {posts.map((post) => (
-          <a class="article" href={postPath(locale, post.slug)}>
-            {post.entry.data.cover &&
-              (post.entry.data.cover.format === 'svg' ? (
-                post.coverDark ? (
-                  <>
-                    <img
-                      class="cover-light"
-                      src={post.entry.data.cover.src}
-                      alt={post.entry.data.title}
-                      width={post.entry.data.cover.width}
-                      height={post.entry.data.cover.height}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <img
-                      class="cover-dark"
-                      src={post.coverDark.src}
-                      alt={post.entry.data.title}
-                      width={post.coverDark.width}
-                      height={post.coverDark.height}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  </>
-                ) : (
-                  <img
-                    src={post.entry.data.cover.src}
-                    alt={post.entry.data.title}
-                    width={post.entry.data.cover.width}
-                    height={post.entry.data.cover.height}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                )
-              ) : (
-                <Image
-                  src={post.entry.data.cover}
-                  alt={post.entry.data.title}
-                  width={Math.min(ARTICLE_WIDTHS.at(-1)!, post.entry.data.cover.width)}
-                  widths={ARTICLE_WIDTHS}
-                  sizes={ARTICLE_SIZES}
-                  format="webp"
-                  loading="lazy"
-                  decoding="async"
-                />
-              ))}
-            <div>
-              <time datetime={post.entry.data.date.toISOString().slice(0, 10)}>
-                {formatDate(locale, post.entry.data.date)}
-              </time>
-              <h3>{post.entry.data.title}</h3>
-              <p>{post.entry.data.description}</p>
-            </div>
-          </a>
-        ))}
-      </div>
-    </section>
-  )}
-
-  <section class="closing panel-dark on-dark">
-    <p class="section-kicker">{copy.closingKicker}</p>
-    <h2 set:html={ph(copy.closingTitle)} />
-    <p>{copy.closingCopy}</p>
-    {/* A business reader's three next steps (#411): start free on ObjectOS
-        Cloud, see the use cases, or talk to someone — /contact/, through
-        CONTACT_URL like every contact CTA (#397). The developer path is one
-        text link under the row. */}
-    <div class="closing-actions">
-      <a class="btn btn-primary" href={CLOUD_SIGNUP_URL}>{copy.closingCta} <span aria-hidden="true">→</span></a>
-      <a class="btn btn-secondary" href={useCasesHref}>{copy.closingUseCasesCta}</a>
-      <a class="btn btn-secondary" href={CONTACT_URL[locale]}>{ui[locale].contactUs}</a>
-    </div>
-    <p class="closing-dev"><a class="btn btn-ghost" href={agentDeveloperHref}>{copy.closingDeveloperLink} <span aria-hidden="true">→</span></a></p>
   </section>
 </div>
 
 <style>
-  /* Colours, type and boxes are the Base.astro tokens: --green is the
-     emphasis (eyebrows, indexes, the hero's trailing phrase), --brand the
-     interaction (card hover, arrows), --ink the action (buttons). */
-  .home :global(h1),
-  .home :global(h2),
-  .home :global(h3),
-  .home :global(p) {
-    margin-top: 0;
+  .home {
+    margin-bottom: -4.5rem;
   }
-  .home :global(h1),
-  .home :global(h2) {
-    font-family: var(--font-display);
+  h1,
+  h2,
+  h3,
+  p,
+  ul,
+  figure {
+    margin: 0;
+  }
+  ul {
+    padding: 0;
+    list-style: none;
+  }
+  h1,
+  h2,
+  h3 {
     font-weight: 700;
+    line-height: 1.2;
     text-wrap: balance;
   }
-  /* A two-part heading is two block lines, each balanced on its own. A forced
-     <br> between them kept the desktop shape but, once a part wrapped on a
-     phone, left one word of it alone on a line ("model,", "agents."). */
-  .title-line {
-    display: block;
+  h1 {
+    font-size: clamp(2.25rem, 5.4vw, 4rem);
+    line-height: 1.12;
+    letter-spacing: -0.01em;
   }
-  /* zh and ja headings break only at the <wbr> between phrases, so a word
-     such as ソフトウェア or 网络 is never split across lines; a phrase wider
-     than the line still breaks, as a last resort. ko breaks at its own
-     spaces, so keep-all alone keeps 시스템 whole; no <wbr>. The ko card
-     titles (h3) take it too: they carry no <wbr>, so zh and ja h3 cannot. */
-  .home :global(h1:lang(zh)),
-  .home :global(h1:lang(ja)),
-  .home :global(h1:lang(ko)),
-  .home :global(h2:lang(zh)),
-  .home :global(h2:lang(ja)),
-  .home :global(h2:lang(ko)),
-  .home :global(h3:lang(ko)),
-  .hero-lead:is(:lang(zh), :lang(ja)),
-  .hero-category:is(:lang(zh), :lang(ja)) {
-    word-break: keep-all;
-    overflow-wrap: anywhere;
+  h2 {
+    font-size: clamp(1.7rem, 3.2vw, 2.5rem);
   }
-  /* Single column since the overview video took over as the page's opening
-     visual: the copy block runs full width and the video sits directly under
-     it. No `min-height` floor here on purpose — the old one reserved a
-     viewport's worth of space for the side image and would now do nothing but
-     push the video below the fold. */
-  /* Flex column so the phone breakpoint can reorder these six children with
-     `order` alone. Centred, like the docs site hero: left-aligned copy in a
-     single column left ~680px of a 1440px viewport empty where the side image
-     used to be, and put the text on a different axis from the video. */
-  .hero {
+  h3 {
+    font-size: var(--fs-24);
+  }
+  p {
+    line-height: 1.7;
+    text-wrap: pretty;
+  }
+  .actions {
     display: flex;
-    flex-direction: column;
-    padding: 0.5rem 0 2.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .more {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0.4rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .more:hover {
+    text-decoration: underline;
+  }
+
+  /* A ground that runs to both edges of the window: `main` is a centred column,
+     and a painted border image, unlike a wider box, adds no scroll width. */
+  .band {
+    padding-block: clamp(3rem, 6vw, 5.75rem);
+    border-image: conic-gradient(var(--ground) 0 0) fill 0 / 0 / 0 100vw;
+  }
+
+  .hero {
+    margin-top: -1.5rem;
     text-align: center;
   }
-  .hero > .eyebrow,
-  .hero > h1 {
-    width: 100%;
-    max-width: var(--measure-wide);
-    margin-inline: auto;
-  }
-  /* No `justify-content` for the eyebrow: it is inline content now (see the
-     `.eyebrow` rule below), centred by the hero's own `text-align: center`. */
-  .hero > .hero-category,
-  .hero > .hero-lead {
-    margin-inline: auto;
-  }
-  .hero > .hero-actions {
-    justify-content: center;
-  }
-  /* Wider than the copy column, and the gap the old separate video section
-     used to get from the hero's bottom padding. */
-  .hero-shot,
-  .hero-video,
-  .hero > .proof {
-    width: 100%;
-    max-width: var(--measure-media);
-    margin-inline: auto;
-  }
-  .hero-shot {
-    margin-top: 2rem;
-    margin-bottom: 0;
-  }
-  .hero-video {
-    margin-top: 3rem;
-    margin-bottom: 0;
-  }
-  /* A product screenshot, framed as a card: the card's surface, line and
-     radius, clipped to the radius. The hero's takes the large shadow the run
-     recording's frame has; the strip's take the card's resting shadow. The
-     `height: auto` is load-bearing, as on the article covers: the `height`
-     attribute would otherwise beat the image's own 16:10. In the dark theme
-     the light UI is dimmed with the covers' filter. */
-  /* The line is a 1px ring in the shadow, not a border: a border took 2px
-     from the image, and the 960px hero file drawn at 958px was resampled. */
-  .shot-frame {
-    overflow: hidden;
-    background: var(--surface);
-    border-radius: var(--r-card);
-    box-shadow: 0 0 0 1px var(--line), var(--shadow-sm);
-  }
-  .hero-shot .shot-frame {
-    box-shadow: 0 0 0 1px var(--line), var(--shadow-lg);
-  }
-  .shot-frame img {
-    display: block;
-    width: 100%;
-    height: auto;
-    filter: var(--cover-filter);
-  }
-  .hero-shot figcaption,
-  .screens-section > .screens-note {
-    color: var(--muted);
-    font-size: var(--fs-13);
-    line-height: var(--lh-prose);
-  }
-  .hero-shot figcaption {
-    margin-top: 0.85rem;
-  }
-  .screens-section > .screens-note {
-    margin: 1.5rem 0 0;
-  }
-  .hero-shot figcaption a,
-  .screens-note a {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--brand) 55%, transparent);
-    text-underline-offset: 0.2em;
-  }
-  .hero-shot figcaption a:hover,
-  .screens-note a:hover {
-    color: var(--brand);
-  }
-  /* The strip: three screens in a row, each over its one-line caption. */
-  .screens {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.25rem;
-  }
-  .screen {
-    min-width: 0;
-    margin: 0;
-  }
-  .screen figcaption {
-    margin-top: 0.85rem;
-    color: var(--ink);
-    font-size: var(--fs-14);
-    font-weight: 700;
-    line-height: var(--lh-ui);
-  }
-  /* The rule is a lead-in glued to the first word, not a column of its own.
-     As a flex row the rule and the text were two flex items: the text item
-     took all the remaining width and centred itself inside it, so the moment
-     the eyebrow wrapped — every locale at ≤390px, measured — the rule was
-     stranded at the far left, 37-55px from the nearest word and floating at
-     the vertical middle of the two lines, reading as a stray mark rather than
-     a lead-in. Laid out as inline content instead, the rule stays on the
-     first line immediately before the first word, wherever `text-align:
-     center` puts that line.
-
-     This is deliberately not a phone-only override. At ≥414px, where the
-     eyebrow is a single line in every locale, inline flow reproduces the flex
-     row's geometry: same 8.8px gap (`margin-right` replaces the `gap`), rule
-     centred on the line to within 0.06px, and the eyebrow box the same height
-     — which is what keeps the video below it from moving. */
-  .eyebrow {
-    display: block;
-    margin-bottom: 1.35rem;
-    overflow-wrap: anywhere;
-    text-wrap: balance;
-  }
-  .eyebrow span {
-    display: inline-block;
-    width: 26px;
-    height: 1px;
-    margin-right: 0.55rem;
-    vertical-align: middle;
-    background: currentColor;
-  }
-  .hero h1 {
-    /* Sized by whichever axis is tighter. The headline was sized off width
-       alone, so a 1366x768 laptop got a 74px two-line headline — ~216px, the
-       single largest thing between the top of the page and the video. The
-       `8vh` term is self-limiting: 8vh reaches the 5rem ceiling at 1000px of
-       viewport height, so a tall desktop computes exactly what it computed
-       before, and the size meets the old value continuously rather than
-       stepping at a breakpoint.
-       (`vh` is the large viewport height, so a collapsing mobile URL bar does
-       not resize it — and phones take the fixed 2.7rem below anyway.) */
-    font-size: var(--fs-hero);
-    line-height: var(--lh-display);
-    letter-spacing: -0.01em;
-    margin-bottom: 0.9rem;
-    /* The single-column hero gives the headline a wider measure than the old
-       two-column one did, which left a one-word orphan on its second line. */
-    text-wrap: balance;
-  }
-  /* The emphasis stays inline (#360): the headline is one line on a desktop
-     and wraps at its own word or phrase breaks on a phone, so it takes the
-     h1's size rather than a smaller second-line size. */
-  .hero h1 strong {
-    color: color-mix(in srgb, var(--green) 88%, var(--ink));
-    font-weight: inherit;
-    overflow-wrap: anywhere;
-  }
-  /* The category line (#392) names the product for a business reader before
-     T2 explains the mechanism: one plain sentence in the ink colour, a step
-     above the lead so it reads as the headline's answer rather than as more
-     body copy. It sits 0.9rem under the headline (the h1's margin), close
-     to the headline it explains. */
-  .hero-category {
-    color: var(--ink);
-    font-size: var(--fs-20);
+  .slogan {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0.35rem;
     font-weight: 600;
-    line-height: var(--lh-heading);
-    max-width: var(--measure-prose);
-    margin-bottom: 0.9rem;
-    text-wrap: balance;
+    text-decoration: none;
   }
-  /* The lead is T2 alone — two lines at this measure in en, three in de — and
-     the CTA row follows it directly, with the 1.8rem clearance the protocol
-     link used to provide when it sat between them. */
-  .hero-lead {
+  .slogan:hover {
+    text-decoration: underline;
+  }
+  .lead {
+    max-width: 36em;
+    margin: 1.1rem auto 1.6rem;
     color: var(--ink-soft);
-    font-size: var(--fs-17);
-    line-height: var(--lh-prose);
-    max-width: var(--measure-lead);
-    margin-bottom: 1.8rem;
-    /* Balanced like the headline: unbalanced, the zh lead broke after 你拥 at
-       35rem and left 有它。 alone on its second line, in the first screen. */
-    text-wrap: balance;
+    font-size: clamp(1.05rem, 1.6vw, 1.2rem);
   }
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.7rem;
+  .stage {
+    margin-top: clamp(1.75rem, 3.2vw, 2.75rem);
+    padding-bottom: clamp(1.25rem, 2.6vw, 2.25rem);
+    border-image: linear-gradient(transparent 30%, var(--field) 30%) fill 0 / 0 / 0 100vw;
   }
-  /* Four chips, one per promise of the README's T3 line, so four columns at
-     desktop width — at the strip's 940px that is ~220px a column, which holds
-     the longest title (`de` "Von Agents bedienbar", `ja` the twelve-kana
-     agent chip) on one line. 2-up on tablets, 1-up on phones below. */
-  .proof {
+  .pair {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1rem;
-    margin: 2.25rem 0 0;
-    padding-top: 1.1rem;
-    border-top: 1px solid var(--line);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1rem, 2vw, 1.75rem);
   }
-  .proof div {
-    display: flex;
-    flex-direction: column;
-  }
-  .proof dt {
-    color: var(--ink);
+  .note {
+    margin-top: 1.1rem;
+    color: var(--on-panel-soft);
     font-size: var(--fs-14);
-    font-weight: 700;
+    text-align: center;
   }
-  .proof dd {
-    color: var(--muted);
-    font-size: var(--fs-12);
-    margin: 0.1rem 0 0;
+
+  /* The product's own screens are light in both themes, and so is their frame. */
+  .shot {
+    overflow: hidden;
+    border: 1px solid rgb(0 0 0 / 10%);
+    border-radius: 14px;
+    color: #151a17;
+    background: #fff;
+    box-shadow: 0 22px 50px -18px rgb(11 18 64 / 40%);
   }
-  .hero-media {
-    margin: 3rem 0 0;
-  }
-  /* The offset outline behind the media box, drawn by the box itself so the
-     caption under it stays outside the outline. */
-  .demo-frame::before {
-    content: '';
-    position: absolute;
-    inset: -18px 22px 28px -20px;
-    z-index: -1;
-    border: 1px solid color-mix(in srgb, var(--green) 28%, transparent);
-    border-radius: var(--r-card);
-  }
-  /* The recording's own 1200:674 box. The poster and the video fill it at
-     the same size, the video on top; until the video has a frame (or ever,
-     under reduced motion) it is transparent and the poster shows through.
-     The recording is real, mostly dark product UI, so unlike the old
-     illustration it is not dimmed in the dark theme. */
-  .demo-frame {
-    position: relative;
-    isolation: isolate;
-    aspect-ratio: 1200 / 674;
-    background: var(--panel-ink);
-    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
-    border-radius: var(--r-card);
-    box-shadow: var(--shadow-lg);
-  }
-  .demo-frame img,
-  .demo-frame video {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    border-radius: var(--r-control);
-  }
-  /* The caption row: the pause/play toggle, then the section caption. Both
-     sit under the recording; anything over it would cover the product. */
-  .demo-bar {
-    display: flex;
-    align-items: flex-start;
-    justify-content: flex-end;
-    gap: 0.75rem;
-    margin-top: 0.9rem;
-  }
-  /* Pause and play, for a loop that would otherwise run for as long as it is
-     on screen. */
-  .demo-toggle {
-    display: grid;
-    flex: 0 0 auto;
-    place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    margin-right: auto;
-    padding: 0;
-    color: var(--ink);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--r-pill);
-    cursor: pointer;
-  }
-  .demo-toggle[hidden] {
-    display: none;
-  }
-  .demo-toggle:hover {
-    border-color: var(--green);
-  }
-  .demo-toggle .icon-pause,
-  .demo-toggle[data-state='playing'] .icon-play {
-    display: none;
-  }
-  .demo-toggle[data-state='playing'] .icon-pause {
-    display: block;
-  }
-  /* The section caption. It used to float over the illustration's corner;
-     over a recording that would cover the product, so it sits under it. */
-  .media-note {
-    max-width: 320px;
-    display: flex;
-    gap: 0.65rem;
-    align-items: flex-start;
-    padding: 0.75rem 0.85rem;
-    color: var(--ink);
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
-    border-radius: var(--r-card);
-    box-shadow: var(--shadow-sm);
-    font-size: var(--fs-12);
-    line-height: var(--lh-ui);
-    text-align: left;
-  }
-  .media-note strong {
-    display: block;
-    font-size: var(--fs-13);
-  }
-  .live-dot {
-    width: 7px;
-    height: 7px;
-    margin-top: 0.3rem;
-    flex: 0 0 auto;
-    border-radius: var(--r-pill);
-    background: var(--green);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 13%, transparent);
-  }
-  /* The 90-second overview. It is a `figure` in the hero's flex column now,
-     so its width and spacing live with the other hero children above. */
-  .hero-video {
-    margin-left: auto;
-    margin-right: auto;
-  }
-  .hero-video video {
+  .shot img {
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--r-card);
-    background: #000;
-    box-shadow: var(--shadow-lg);
   }
-  .hero-video figcaption {
+  figcaption {
+    padding: 0.85rem 1.2rem;
+    border-bottom: 1px solid #e3e6f0;
+    color: #515b55;
+    font-size: var(--fs-15);
+    line-height: 1.45;
+  }
+  figcaption strong {
+    display: block;
+    color: #151a17;
+    font-size: var(--fs-18);
+  }
+
+  .steps {
+    display: grid;
+    gap: clamp(3.5rem, 7vw, 6.5rem);
+    padding-block: var(--space-section);
+  }
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: clamp(1.5rem, 4.5vw, 4rem);
+    align-items: center;
+  }
+  .step:nth-child(even) {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  }
+  .step:nth-child(even) > :first-child {
+    order: 2;
+  }
+  .step h2 {
+    margin-bottom: 0.85rem;
+    font-size: clamp(1.6rem, 2.7vw, 2.15rem);
+  }
+  .step p {
+    color: var(--ink-soft);
+  }
+  .step .where {
+    margin-top: 0.6rem;
+    color: var(--ink);
+    font-size: var(--fs-14);
+    font-weight: 600;
+  }
+  .pad {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(0.75rem, 2.2vw, 1.9rem);
+    border-radius: 20px;
+    background: var(--brand-soft);
+  }
+
+  .films {
+    --ground: var(--deep);
+    color: var(--on-panel);
+  }
+  .head {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem 1.15rem;
-    margin-top: 0.95rem;
-    font-size: var(--fs-14);
-  }
-  .video-name {
-    color: var(--ink-soft);
-    font-weight: 700;
-  }
-  .section-head h2,
-  .ai-copy h2,
-  .workflow-intro h2,
-  .security-copy h2,
-  .closing h2 {
-    font-size: var(--fs-h2);
-    line-height: var(--lh-heading);
-    letter-spacing: 0;
-    margin-bottom: 1.3rem;
-  }
-  .positioning-copy,
-  .editions-copy,
-  .ai-note,
-  .security-copy > p:last-child,
-  .closing > p {
-    max-width: var(--measure-prose);
-    color: var(--ink-soft);
-    font-size: var(--fs-17);
-    line-height: var(--lh-prose);
-  }
-  /* The intro column is a block, not a flex head, so the shared text-link
-     needs its own vertical spacing here. */
-  .positioning-link {
-    display: inline-block;
-    margin-top: 0.5rem;
-  }
-  .answers-section,
-  .less-section,
-  .screens-section,
-  .ai-section,
-  .workflow,
-  .security-section,
-  .solution-section,
-  .articles {
-    padding: var(--space-section) 0;
-    border-top: 1px solid var(--line);
-  }
-  /* Five questions: one row each in the security block's hairline grid, the
-     capability cards' mono index, the question in the card titles' size and
-     face (sans, like every h3 here) and the answer beside it. One column of rows; the answer drops under the
-     question on a phone. */
-  .answers,
-  .sizes {
-    margin: 0;
-  }
-  .answer {
-    display: grid;
-    grid-template-columns: 40px minmax(0, 0.8fr) minmax(0, 1.2fr);
-    gap: 0 1.5rem;
-    align-items: baseline;
-    padding: 1.35rem 1.5rem;
-  }
-  .answer .cap-index {
-    grid-row: auto;
-    padding-top: 0;
-  }
-  .answer dt {
-    color: var(--ink);
-    font-size: var(--fs-18);
-    font-weight: 700;
-    line-height: var(--lh-ui);
-  }
-  .answer dd {
-    margin: 0;
-    color: var(--ink-soft);
-    font-size: var(--fs-16);
-    line-height: var(--lh-prose);
-  }
-  /* Why there is less to write: two lane cards, each a label and three steps
-     joined by arrows, then the three size rows. The second lane takes the
-     green of the workflow map's outcome cells; the first stays neutral. */
-  .lanes {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
-    margin-bottom: 3rem;
-  }
-  .lane {
-    padding: 1.5rem;
-  }
-  .lane-label {
-    margin-bottom: 1rem;
-    color: var(--muted);
-    font-size: var(--fs-12);
-    font-weight: 700;
-  }
-  .lane-ours .lane-label {
-    color: var(--green);
-  }
-  .lane-steps {
-    list-style: none;
-    display: grid;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0;
-  }
-  .lane-steps li {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    min-height: 54px;
-    padding: 0.6rem 0.9rem;
-    color: var(--ink-soft);
-    background: var(--surface-sunk);
-    border: 1px solid var(--line);
-    border-radius: var(--r-control);
-    font-size: var(--fs-14);
-    font-weight: 700;
-    line-height: var(--lh-ui);
-  }
-  .lane-steps li::before {
-    content: '↓';
-    flex: 0 0 auto;
-    color: var(--muted);
-    font-weight: 400;
-  }
-  .lane-steps li:first-child::before {
-    content: '•';
-  }
-  .lane-ours .lane-steps li {
-    color: color-mix(in srgb, var(--green) 90%, var(--ink));
-    background: color-mix(in srgb, var(--green) 6%, var(--surface));
-    border-color: color-mix(in srgb, var(--green) 25%, var(--line));
-  }
-  .lane-ours .lane-steps li::before {
-    color: inherit;
-  }
-  .sizes-title {
-    font-size: var(--fs-18);
-    margin-bottom: 1rem;
-  }
-  .size {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 13.5rem minmax(0, 1.25fr);
-    gap: 0 1.5rem;
-    align-items: baseline;
-    padding: 1.2rem 1.5rem;
-  }
-  .size dt {
-    font-size: var(--fs-16);
-    font-weight: 700;
-    line-height: var(--lh-ui);
-  }
-  .size dt a {
-    color: inherit;
-    text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--brand) 55%, transparent);
-    text-underline-offset: 0.2em;
-  }
-  .size dt a:hover {
-    color: var(--brand);
-  }
-  .size dd {
-    margin: 0;
-  }
-  .size-value {
-    color: var(--ink);
-    font: 700 var(--fs-20)/1.2 var(--font-display);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-  .size:not(:first-child) .size-value {
-    color: color-mix(in srgb, var(--green) 90%, var(--ink));
-  }
-  .size-note {
-    color: var(--ink-soft);
-    font-size: var(--fs-14);
-    line-height: var(--lh-prose);
-  }
-  .less-section > .less-method {
-    max-width: var(--measure-wide);
-    margin: 1rem 0 0;
-    color: var(--muted);
-    font-size: var(--fs-13);
-    line-height: var(--lh-prose);
-  }
-  .less-section > .less-closing {
-    max-width: var(--measure-prose);
-    margin: 1.75rem 0 0;
-    color: var(--ink-soft);
-    font-size: var(--fs-17);
-    line-height: var(--lh-prose);
-  }
-  .section-head {
-    display: flex;
     align-items: end;
     justify-content: space-between;
-    gap: 2rem;
-    margin-bottom: 3rem;
+    gap: 1rem 2rem;
+    margin-bottom: 2rem;
   }
-  .section-head h2 {
-    margin-bottom: 0;
-  }
-  .section-head .btn-ghost {
-    flex: 0 0 auto;
-  }
-  .capability-list {
-    list-style: none;
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    margin: 0;
-    padding: 0;
-    border-top: 1px solid var(--line);
-  }
-  .capability-list li {
-    display: grid;
-    grid-template-columns: 40px 1fr;
-    /* A row's taller card stretches its neighbour; without this the extra
-       height is shared into the title row and pushes the body down. */
-    align-content: start;
-    gap: 0 1rem;
-    padding: 2rem 1.5rem 2.2rem 0;
-    border-bottom: 1px solid var(--line);
-    transition: background 0.16s ease;
-  }
-  .capability-list li:hover {
-    background: color-mix(in srgb, var(--surface) 42%, transparent);
-  }
-  .capability-list li:nth-child(odd) {
-    border-right: 1px solid var(--line);
-  }
-  .capability-list li:nth-child(even) {
-    padding-left: 1.5rem;
-  }
-  .cap-index {
-    grid-row: span 2;
-    color: var(--green);
-    font: 700 var(--fs-12)/1 var(--font-mono);
-    padding-top: 0.35rem;
-  }
-  .capability-list h3 {
-    font-size: var(--fs-18);
-    line-height: var(--lh-ui);
-    margin-bottom: 0.55rem;
-  }
-  .capability-list h3 a,
-  .ai-card h3 a {
-    color: inherit;
-    text-decoration: none;
-  }
-  /* The title link covers its whole card: the card is the tap target, not
-     the 20px title line, and it is the only link in the card. */
-  .capability-list li,
-  .ai-card {
-    position: relative;
-  }
-  .capability-list h3 a::after,
-  .ai-card h3 a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-  }
-  .capability-list h3 a:hover,
-  .ai-card h3 a:hover {
-    text-decoration: underline;
-  }
-  .card-arrow {
-    color: var(--brand);
-    font-size: 0.85em;
-  }
-  .capability-list p {
-    color: var(--ink-soft);
-    font-size: var(--fs-14);
-    line-height: var(--lh-prose);
-    margin-bottom: 0;
-  }
-  .ai-section {
-    display: grid;
-    grid-template-columns: minmax(280px, 0.86fr) minmax(460px, 1.14fr);
-    gap: 4rem;
-    align-items: start;
-  }
-  .ai-copy .btn-ghost {
-    display: inline-flex;
+  .head p {
     margin-top: 0.6rem;
-  }
-  .ai-grid {
-    display: grid;
-    gap: 0.9rem;
-  }
-  .ai-card {
-    display: grid;
-    grid-template-columns: 54px 1fr;
-    gap: 0 1rem;
-    padding: 1.35rem;
-  }
-  .ai-card span {
-    grid-row: span 2;
-    color: var(--green);
-    font: 700 var(--fs-12)/1 var(--font-mono);
-    padding-top: 0.35rem;
-  }
-  .ai-card h3 {
-    font-size: var(--fs-18);
-    margin-bottom: 0.55rem;
-  }
-  .ai-card p {
-    color: var(--ink-soft);
-    font-size: var(--fs-14);
-    line-height: var(--lh-prose);
-    margin-bottom: 0;
-  }
-  .workflow {
-    display: grid;
-    grid-template-columns: minmax(280px, 0.75fr) minmax(440px, 1.25fr);
-    gap: 5rem;
-    align-items: center;
-  }
-  .workflow > * {
-    min-width: 0;
-  }
-  /* The "how it connects" block (#411) is the workflow grid with two more
-     rows: the two capability cards and the run recording, each across both
-     columns. The recording keeps the 54rem measure it had as the old
-     positioning block's last child, centred under the cards. */
-  .connect {
-    row-gap: 3.5rem;
-  }
-  .connect > .capability-list,
-  .connect > .hero-media {
-    grid-column: 1 / -1;
-  }
-  .connect > .hero-media {
-    width: 100%;
-    max-width: var(--measure-wide);
-    margin: 0 auto;
-  }
-  .workflow-map {
-    padding: 2rem;
-  }
-  .map-row {
-    display: grid;
-    gap: 0.8rem;
-  }
-  .map-label {
-    color: var(--muted);
-    font-size: var(--fs-12);
-    font-weight: 700;
-  }
-  .map-items {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.45rem;
-  }
-  .map-items span {
-    display: grid;
-    min-height: 54px;
-    place-items: center;
-    color: var(--ink-soft);
-    background: var(--surface-sunk);
-    border: 1px solid var(--line);
-    border-radius: var(--r-control);
-    font-size: var(--fs-12);
-    font-weight: 700;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .outputs .map-items {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  /* The outcome cells: green on its own 6% tint. The text is the green
-     leaned 10% toward the ink, 5.0:1 on the tint (axe measured the plain
-     green at 4.48 on an 8% tint). */
-  .outputs .map-items span {
-    color: color-mix(in srgb, var(--green) 90%, var(--ink));
-    background: color-mix(in srgb, var(--green) 6%, var(--surface));
-    border-color: color-mix(in srgb, var(--green) 25%, var(--line));
-  }
-  .connector {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 0.7rem;
-    align-items: center;
-    margin: 1rem 0;
-    color: var(--muted);
-  }
-  .connector span {
-    height: 1px;
-    background: var(--line);
-  }
-  .connector b {
-    font-size: var(--fs-12);
-    font-weight: 700;
-  }
-  .object-layer {
-    display: grid;
-    gap: 0.45rem;
-    padding: 1.25rem;
-    color: var(--on-panel);
-    background: var(--panel-ink);
-    border-radius: var(--r-control);
-    box-shadow: var(--shadow-sm);
-    text-align: center;
-  }
-  .object-layer small {
-    color: var(--on-panel-accent);
-    font: 700 var(--fs-12)/1 var(--font-mono);
-  }
-  .object-layer strong {
-    font-size: var(--fs-14);
-  }
-  .security-section {
-    display: grid;
-    grid-template-columns: minmax(280px, 0.8fr) minmax(460px, 1.2fr);
-    gap: 4rem;
-    align-items: start;
-  }
-  .security-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .security-item {
-    min-height: 230px;
-    padding: 1.45rem;
-    transition: background 0.18s ease;
-  }
-  .security-item:hover {
-    background: color-mix(in srgb, var(--surface) 88%, var(--brand-soft));
-  }
-  .security-item span {
-    display: block;
-    width: 28px;
-    height: 4px;
-    margin-bottom: 2.2rem;
-    background: var(--green);
-    border-radius: var(--r-pill);
-  }
-  .security-item h3 {
-    font-size: var(--fs-18);
-    margin-bottom: 0.65rem;
-  }
-  .security-item p {
-    color: var(--ink-soft);
-    font-size: var(--fs-14);
-    line-height: var(--lh-prose);
-    margin-bottom: 0;
-  }
-  .solution-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1rem;
-  }
-  /* No min-height: a floor taller than the content only reserved empty space
-     (94px of it above every title, when the mark took the slack). */
-  .solution {
-    display: flex;
-    flex-direction: column;
-    padding: 1.5rem;
-    color: var(--ink);
-    text-decoration: none;
-  }
-  .solution-mark {
-    width: 34px;
-    height: 5px;
-    margin-bottom: 1.6rem;
-    background: var(--green);
-    border-radius: var(--r-pill);
-  }
-  .solution h3 {
-    font-size: var(--fs-20);
-    margin-bottom: 0.65rem;
-  }
-  .solution p {
-    color: var(--ink-soft);
-    font-size: var(--fs-14);
-    line-height: var(--lh-prose);
-    margin-bottom: 1.4rem;
-  }
-  /* The card's slack goes above the link, so titles sit under the mark and
-     the links line up along the bottom of a row. */
-  .solution-link {
-    margin-top: auto;
-    color: var(--green);
-    font-size: var(--fs-13);
-    font-weight: 700;
-  }
-  /* The templates catalog, one link under the cards: a ghost link at least
-     24px from the cards above it, so its target clears the cards' (axe
-     target-size). Two classes: `.home p` above resets margin-top. */
-  .solution-section > .solution-more {
-    margin: 2rem 0 0;
-  }
-  /* E1 and its two links (#411), between the section head and the
-     comparison cards. */
-  .editions {
-    margin-bottom: 2.75rem;
-  }
-  .editions > .editions-copy {
-    margin-bottom: 1.1rem;
-  }
-  .editions > .editions-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem 1.75rem;
-    margin: 0;
-  }
-  .article-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1.25rem;
-  }
-  .insight-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    margin: -1.7rem 0 2rem;
-  }
-  .article {
-    color: var(--ink);
-    text-decoration: none;
-  }
-  /* `height: auto` is load-bearing: the `height` attribute maps to a CSS
-     height, which beats `aspect-ratio` and cut each 16:9 cover to a 344×500
-     sliver. The box is the covers' own 16:9; `contain` letterboxes the odd
-     16:10 cover instead of cropping its title. */
-  .article img {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-    object-fit: contain;
-    margin-bottom: 1rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-card);
-    background: var(--surface-sunk);
-    box-shadow: var(--shadow-sm);
-    filter: var(--cover-filter);
-  }
-  /* One cover per theme (src/lib/cover-variant.ts); the dark variant is drawn
-     dark and takes no --cover-filter dimming. */
-  :global(:root:not([data-theme='dark'])) .article .cover-dark,
-  :global(:root[data-theme='dark']) .article .cover-light {
-    display: none;
-  }
-  .article img.cover-dark {
-    filter: none;
-  }
-  .article time {
-    color: var(--muted);
-    font: 600 var(--fs-12)/1 var(--font-mono);
-  }
-  .article h3 {
-    font-size: var(--fs-18);
-    line-height: var(--lh-ui);
-    margin: 0.65rem 0 0.4rem;
-    transition: color 0.16s ease;
-  }
-  .article:hover h3 {
-    color: var(--brand);
-  }
-  .article p {
-    color: var(--ink-soft);
-    font-size: var(--fs-13);
-    line-height: var(--lh-body);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .closing {
-    margin-top: var(--space-section);
-    padding: 5rem;
-    background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--on-panel) 8%, transparent) 0 1px, transparent 1px 64px);
-  }
-  /* The kicker is a <p> too, so it is named here: the panel's own rule for
-     kickers (Base.astro .panel-dark) has less weight than this scoped `> p`. */
-  .closing > p {
     color: var(--on-panel-soft);
   }
-  .closing .section-kicker {
-    color: var(--on-panel-accent);
+  .films ul,
+  .editions ul {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(1.25rem, 2.4vw, 2rem);
   }
-  .closing-actions {
+
+  .editions {
+    padding-block: var(--space-section);
+  }
+  .editions ul {
+    margin-top: 2.25rem;
+  }
+  .editions li {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.7rem;
-    margin-top: 1rem;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 1.1rem;
+    border-top: 2px solid var(--ink);
   }
-  /* The developer path, one text link under the buttons (#411). The ghost
-     link is ink on ink here without this: it takes the panel's text tokens. */
-  .closing > .closing-dev {
-    margin: 1.75rem 0 0;
+  .editions li strong {
+    margin: 0.5rem 0 0.25rem;
+    font-weight: 600;
   }
-  .closing .btn-ghost {
+  .editions li p {
+    color: var(--ink-soft);
+  }
+  .editions .more {
+    margin-top: auto;
+  }
+
+  .faq {
+    --ground: var(--brand-soft);
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: clamp(1.25rem, 4vw, 3.75rem);
+  }
+  details {
+    border-bottom: 1px solid color-mix(in srgb, var(--brand) 22%, transparent);
+  }
+  summary {
+    min-height: 44px;
+    padding: 1.05rem 0;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  details p {
+    padding-bottom: 1.25rem;
+    color: var(--ink-soft);
+  }
+
+  .closing {
+    --ground: var(--field);
+    padding-block: clamp(3.25rem, 7vw, 6.25rem);
     color: var(--on-panel);
-    border-color: color-mix(in srgb, var(--on-panel) 45%, transparent);
+    text-align: center;
   }
-  .closing .btn-ghost:hover {
-    color: var(--on-panel-accent);
-    border-color: var(--on-panel-accent);
+  .closing p {
+    margin: 1rem 0 1.75rem;
   }
-  /* On phones and small tablets (`max-width: 900px`) the hero's children are
-     ordered explicitly: eyebrow, headline, category line, lead, CTAs,
-     screenshot, proof, video. Since
-     E1 and the protocol link left the hero for the editions block (#411)
-     that is also the source order; the explicit order stays so the phone
-     layout does not depend on it.
 
-     This rule used to move the video up to directly under the headline, ahead
-     of the lead, when the lead ran T2, T4 and E1 together — about nine lines
-     on a phone — which put the CTA row at 1114px on a 390px phone, 1.3
-     screens down. With the lead one sentence the CTA row is in the first
-     screen and the video follows it.
-
-     A wide but short screen keeps the source order. This rule used to fire on
-     `max-height: 1040px` too, to get the video into a laptop's first screen,
-     and that put the primary CTA under a 529px frame: its bottom was at
-     1207px on a 1366x625 laptop and 1256px at 1920x945. The CTA is the
-     screen's job. */
-  @media (max-width: 900px) {
-    .hero > .eyebrow {
-      order: 1;
+  @media (max-width: 860px) {
+    .pair,
+    .step,
+    .step:nth-child(even),
+    .editions ul,
+    .faq {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .hero > h1 {
-      order: 2;
+    .films ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .hero > .hero-category {
-      order: 3;
+    .step:nth-child(even) > :first-child {
+      order: 0;
     }
-    .hero > .hero-lead {
-      order: 4;
+    .stage {
+      border-image-source: linear-gradient(transparent 14%, var(--field) 14%);
     }
-    .hero > .hero-actions {
-      order: 5;
-    }
-    .hero-shot {
-      order: 6;
-      margin-top: 1.75rem;
-    }
-    .hero > .proof {
-      order: 7;
-    }
-    .hero-video {
-      order: 8;
-      margin-top: 2.25rem;
-      margin-bottom: 0;
-    }
-    .screens {
-      grid-template-columns: 1fr;
-      gap: 2rem;
-      max-width: 40rem;
-    }
-  }
-  @media (max-width: 900px) {
-    .hero {
-      padding-top: 1.5rem;
-    }
-    .hero > .eyebrow,
-    .hero > h1 {
-      max-width: var(--measure-prose);
-    }
-    .workflow {
-      grid-template-columns: 1fr;
-      gap: 2.5rem;
-    }
-    .ai-section,
-    .security-section {
-      grid-template-columns: 1fr;
-      gap: 2rem;
-    }
-    /* The answer and the size note drop under their row's first line. */
-    .answer {
-      grid-template-columns: 40px minmax(0, 1fr);
-    }
-    .answer dd {
-      grid-column: 2;
-      margin-top: 0.4rem;
-    }
-    .size {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .size-note {
-      grid-column: 1 / -1;
-      margin-top: 0.4rem;
-    }
-    .solution-grid,
-    .article-grid {
-      grid-template-columns: 1fr 1fr;
-    }
-    .solution:last-child {
-      grid-column: span 2;
-    }
-    /* Four chips in two rows of two: at tablet widths four columns would be
-       ~150px each, which breaks the longer titles onto two lines. */
-    .proof {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-  .home.lang-de .hero h1,
-  .home.lang-fr .hero h1,
-  .home.lang-es .hero h1 {
-    font-size: var(--fs-h1);
-  }
-  /* A Japanese heading breaks only between phrases, and a phrase keeps its
-     particle (オペレーションを、 is nine characters), so the section headings
-     are sized for the narrowest column they sit in: the workflow column is
-     372px at 1366, which held 6.5 characters at 3.55rem and broke inside
-     オペレーション. 2.5rem holds nine. Phones keep 2rem. */
-  .home.lang-ja .section-head h2,
-  .home.lang-ja .ai-copy h2,
-  .home.lang-ja .workflow-intro h2,
-  .home.lang-ja .security-copy h2,
-  .home.lang-ja .closing h2 {
-    font-size: var(--fs-30);
   }
   @media (max-width: 640px) {
-    /* The two CTAs share one row and grow to fill it. A locale whose labels
-       do not fit side by side (French below about 400px) wraps to two
-       full-width rows rather than two ragged, centred buttons. */
-    .hero-actions .btn {
-      flex: 1 1 auto;
+    .home {
+      margin-bottom: -3.5rem;
     }
-    .home.lang-de .hero h1,
-    .home.lang-fr .hero h1,
-    .home.lang-es .hero h1 {
-      font-size: var(--fs-36);
-    }
-    /* The trailing phrase, ソフトウェアである, is one phrase of nine
-       characters: at the hero floor it was wider than a 390px phone's column
-       and broke inside it. At 30px it fits the 312px column of a 360px phone. */
-    .home.lang-ja .hero h1 {
-      font-size: var(--fs-30);
-    }
-    .media-note {
-      flex: 1 1 auto;
-      max-width: none;
-    }
-    .demo-frame::before {
-      inset: -10px 12px 18px -10px;
-    }
-    /* One column on phones. Two columns survive down here only by getting
-       narrower than their own content: at 390px each column is ~175px,
-       which breaks the longer titles (`de`, `fr`) onto two lines and runs
-       the `dd` to three. The value below is a row gap separating four
-       stacked entries.
-
-       640px is this file's existing phone breakpoint rather than a new
-       number. The strip is the last child in both the source order and the
-       phone reorder, so this moves nothing above it — the video included. */
-    .proof {
-      grid-template-columns: 1fr;
-      gap: 0.9rem;
-    }
-    .answers-section,
-    .less-section,
-    .ai-section,
-    .workflow,
-    .security-section,
-    .solution-section,
-    .articles {
-      padding: var(--sp-8) 0;
-    }
-    .answer,
-    .size {
-      padding: 1.1rem 1rem;
-    }
-    .answer {
-      grid-template-columns: 28px minmax(0, 1fr);
-      gap: 0 0.75rem;
-    }
-    .lanes {
-      grid-template-columns: 1fr;
-      margin-bottom: 2.25rem;
-    }
-    .lane {
-      padding: 1rem;
-    }
-    .size {
-      grid-template-columns: 1fr;
-    }
-    .size-value {
-      margin-top: 0.3rem;
-      white-space: normal;
-    }
-    .section-head {
-      display: block;
-    }
-    .section-head .btn-ghost {
-      margin-top: 1.25rem;
-    }
-    .capability-list {
-      grid-template-columns: 1fr;
-    }
-    .capability-list li,
-    .capability-list li:nth-child(odd),
-    .capability-list li:nth-child(even) {
-      padding: 1.5rem 0;
-      border-right: none;
-    }
-    .workflow-map {
-      padding: 1rem;
-    }
-    .security-grid {
-      grid-template-columns: 1fr;
-    }
-    .security-item {
-      min-height: auto;
-    }
-    .map-items {
-      grid-template-columns: repeat(2, 1fr);
-    }
-    .solution-grid,
-    .article-grid {
-      grid-template-columns: 1fr;
-    }
-    .solution,
-    .solution:last-child {
-      grid-column: auto;
-    }
-    .closing {
-      margin: var(--sp-8) -0.5rem 0;
-      padding: 2.2rem 1.5rem;
-    }
-  }
-  @media (max-width: 360px) {
-    .home.lang-de .hero h1,
-    .home.lang-fr .hero h1,
-    .home.lang-es .hero h1 {
-      font-size: var(--fs-30);
+    .films ul {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>
-
-{/* The recording's player script, as a same-origin file rather than a
-    component `<script>`: Vite inlines a script that small into the page, and
-    an inline script runs only if the site's Content-Security-Policy lists its
-    hash. `?url&no-inline` keeps it a hashed file under /_astro/, which
-    `script-src 'self'` already allows. */}
-<script is:inline type="module" src={demoScript}></script>

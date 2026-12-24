@@ -307,3 +307,13 @@ export const CONVERSION_CASES: readonly (readonly [string, string])[] = [
   ['道里区', '道里區'],
   ['万里长城', '萬里長城'],
 ];
+
+/** Every string inside a copy object, converted. */
+export const s2tDeep = <T>(value: T): T => {
+  if (typeof value === 'string') return s2t(value) as T;
+  if (Array.isArray(value)) return value.map(s2tDeep) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, s2tDeep(part)])) as T;
+  }
+  return value;
+};
