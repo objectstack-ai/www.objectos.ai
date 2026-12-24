@@ -1,7 +1,8 @@
 ---
 title: 管好销售
 description: 线索谁跟、折扣谁批、客户给谁看、要多记一项怎么办，四支短片各讲一件事。
-status: draft
+status: published
+date: 2026-12-24
 films: [lead-form, discount-approval, row-access, add-field]
 ---
 
