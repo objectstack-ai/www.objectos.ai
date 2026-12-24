@@ -2,12 +2,19 @@
 title: 同一张表每人看到的不同
 description: 同一张客户表，经理看到九个客户，欧洲区的销售只看到两个。
 hook: 客户名单，该让所有人都看到吗？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+date: 2026-12-24
+duration: 40
+video:
+  url: https://media.objectos.ai/row-access/zh-Hans/27346c39bb-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 40317621
 ---
 
 客户名单是公司的家底，不是每个人都该看到全部。这支短片用两个账号打开同一张表，看到的内容各不相同。

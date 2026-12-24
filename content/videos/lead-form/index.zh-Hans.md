@@ -2,12 +2,19 @@
 title: 官网表单自动变线索
 description: 客户在官网留言，系统自动记成线索，分给一位销售，并提醒三天内跟进。
 hook: 客户留了言，谁来跟进？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+date: 2026-12-24
+duration: 45
+video:
+  url: https://media.objectos.ai/lead-form/zh-Hans/9598d0bb08-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 49772959
 ---
 
 客户在官网留了言，如果没人马上接住，线索就凉了。这支短片看一条留言怎么从官网走到销售手里，中间不用人转手。
