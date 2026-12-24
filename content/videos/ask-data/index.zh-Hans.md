@@ -2,7 +2,7 @@
 title: 在 HotCRM 里，用一句话问出数字
 description: 问业务数据，直接拿到带图表、带出处的数字，每个人只算自己看得到的记录。
 hook: 一个数字，要翻几张报表？
-status: draft
+status: published
 category: ai
 voice: ai
 recordedWith: HotCRM 7.1.0，ObjectOS Enterprise（本地构建）
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 83913032
+date: 2026-12-24
 ---
 
 老板临时要一个数字，往常要翻几张报表再自己加。这支片子看怎么在 HotCRM 里用一句话问出来，还能看清数字是怎么算的。
