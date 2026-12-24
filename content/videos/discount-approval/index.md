@@ -1,13 +1,20 @@
 ---
-title: "Over 30% off? The manager signs off first"
-description: "A rep enters a 35% discount. The quote locks and goes to the manager, who approves it with the numbers in view."
-hook: "Who checks a discount that goes too far?"
-status: draft
+title: Over 30% off? The manager signs off first
+description: A rep enters a 35% discount. The quote locks and goes to the manager, who approves it with the numbers in view.
+hook: Who checks a discount that goes too far?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 42
+video:
+  url: https://media.objectos.ai/discount-approval/en/17db27ed18-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 49645205
+date: 2026-12-24
 ---
 
 Big discounts often get agreed in a chat, and nobody can find the message later. In this short, a discount over 30% goes to the sales manager by itself, and the quote stays locked until the manager decides.
