@@ -2,10 +2,11 @@
 title: 一份数据，配几种视图
 description: 同一批采购申请，用列表、看板和日历各看一遍。
 hook: 采购看明细，经理看进度，要做两份表吗？
-status: draft
+status: published
 category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
+cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 66
 video:
@@ -13,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 72104554
+date: 2026-12-24
 ---
 
 采购要看明细，经理要看进度，还得盯着哪天要用。数据只有一份，看法可以有好几种。

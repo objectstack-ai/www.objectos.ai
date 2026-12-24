@@ -2,10 +2,11 @@
 title: 建出采购的三张表
 description: 新建一个采购应用，用三张表把供应商、采购申请和明细管起来。
 hook: 不写代码，能建出一套系统吗？
-status: draft
+status: published
 category: build
 recordedWith: ObjectOS 19.0.0
 voice: ai
+cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 80
 video:
@@ -13,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 67019483
+date: 2026-12-24
 ---
 
 采购还在用表格传来传去：一份供应商名单，一份申请，明细又是另一份。第一课把它们搬进系统，建成三张互相关联的表。
