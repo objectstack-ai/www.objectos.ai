@@ -8,7 +8,8 @@ may:
 - `published` (the default): live from 00:00 UTC (08:00 Beijing) on its `date`.
   Merged earlier, it waits: no page, no listing, no feed or sitemap entry. The
   deploy workflow rebuilds the site every day at 02:07 UTC to publish what is due.
-- `draft`: never built. `pnpm dev` shows drafts and waiting posts with a pill.
+- `draft`: never on the site. `pnpm dev` shows drafts and waiting posts with a pill;
+  a build with `SHOW_DRAFTS=1` includes drafts, for previews.
 - `archived`: was live; kept in the repository, off the site.
 
 `pnpm content:lint` lists every post that is not live yet, with its day. To see

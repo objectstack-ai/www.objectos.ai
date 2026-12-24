@@ -18,6 +18,8 @@ export interface PostGroup {
 type PostData = CollectionEntry<'blog'>['data'];
 
 const includeArchived = import.meta.env.CONTENT_INCLUDE_ARCHIVED === 'true';
+// Set by PR preview builds only, never by a production build.
+const showDrafts = process.env.SHOW_DRAFTS === '1';
 
 /** Published, and its `date` has come (src/lib/release.ts). */
 export function isPublicPost(data: PostData): boolean {
@@ -31,7 +33,10 @@ export function isPublicPost(data: PostData): boolean {
  */
 export function shouldExposePost(data: PostData): boolean {
   return (
-    import.meta.env.DEV || isPublicPost(data) || (includeArchived && data.status === 'archived')
+    import.meta.env.DEV ||
+    isPublicPost(data) ||
+    (showDrafts && data.status === 'draft') ||
+    (includeArchived && data.status === 'archived')
   );
 }
 
