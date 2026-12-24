@@ -72,16 +72,18 @@ pnpm videos cover discount-approval zh-Hans
 
 ## 发布一支片子
 
-审片通过后再上传：
+先上传，发地址给负责人看，确认后再发布：
 
 ```bash
-pnpm videos release discount-approval zh-Hans /path/to/film.mp4 --date 2027-01-05
+pnpm videos upload discount-approval zh-Hans /path/to/film.mp4
+pnpm videos release discount-approval zh-Hans
 ```
 
-脚本把原片传到 R2，不重新压缩，核对线上文件的大小，填好状态、日期、时长和地址。然后把改动提成 PR。
+`upload` 把原片传到 R2，不重新压缩，核对线上文件的大小，填好时长和地址，状态仍是草稿。它打印的地址点开就能播。`release` 把状态改成发布，日期是当天。两步的改动都提成 PR。
 
+- 还没发布的内容都在预览站 `https://preview.blog-objectos-ai.pages.dev/zh-Hans/videos/`：main 加上所有打开的 PR，草稿和没到日期的也显示。PR 有更新就自动重建（`.github/workflows/preview.yml`）。
 - 发布前填好 `recordedWith`（录制时的产品和版本），并画好封面。
-- 不写 `--date` 就是当天上线；`--dry-run` 只看结果，不上传。
+- 要定时上线，给 `release` 加 `--date 2027-01-05`；`--dry-run` 只看结果，不上传。
 - 上传需要环境变量 `R2_ACCOUNT_ID`、`R2_BUCKET`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`，它们不进仓库。
 
 `pnpm videos list` 列出全部片子和当前状态。

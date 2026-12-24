@@ -2,12 +2,19 @@
 title: 不写代码加一个字段
 description: 管理员给商机加一个「竞品报价」字段，保存后销售马上就能填。
 hook: 多记一项，要等开发排期吗？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+date: 2026-12-24
+duration: 37
+video:
+  url: https://media.objectos.ai/add-field/zh-Hans/0f684f9a69-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 46235160
 ---
 
 业务上想多记一项内容，常常要排队等开发。这支短片里，管理员自己给商机加了一个「竞品报价」字段。

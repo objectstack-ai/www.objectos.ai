@@ -2,6 +2,7 @@ import type { ImageMetadata } from 'astro';
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { LOCALES, videosPath, type Locale } from './i18n';
 import { YOUTUBE_CHANNEL_URL } from './positioning';
+import draftCover from '../assets/film-draft-cover.png';
 import { isLive } from './release';
 import { VIDEO_CATEGORIES } from './video-categories';
 import { s2t } from './zhconvert';
@@ -43,9 +44,13 @@ export interface Film {
   voice: 'ai' | 'human' | 'none';
   voiceLocale: Locale;
   date: Date;
+  /** 0 while the film is not made. */
   duration: number;
   cover: ImageMetadata;
-  video: { url: string; width: number; height: number; bytes: number };
+  /** Always there on the site; a preview also shows films that are not made. */
+  video?: { url: string; width: number; height: number; bytes: number };
+  /** Only a preview shows drafts. */
+  draft: boolean;
   captions: { locale: Locale; src: string }[];
 }
 
@@ -82,7 +87,14 @@ function bySlug<T extends { id: string }>(entries: T[]): Map<string, Partial<Rec
   return map;
 }
 
-const live = ({ data }: { data: { status: string; date?: Date } }) => data.status === 'published' && isLive(data);
+/**
+ * Set for the preview site (.github/workflows/preview.yml), which shows drafts
+ * and scheduled films beside the live ones. Never set for the site itself.
+ */
+const SHOW_DRAFTS = process.env.SHOW_DRAFTS === '1';
+
+const live = ({ data }: { data: { status: string; date?: Date } }) =>
+  SHOW_DRAFTS ? data.status !== 'archived' : data.status === 'published' && isLive(data);
 
 /** The locales whose files serve `locale`, best first. */
 const sources = (locale: Locale): Locale[] => (locale === 'en' ? ['en'] : [locale === 'zh-Hant' ? 'zh-Hans' : locale, 'en']);
@@ -130,7 +142,7 @@ export async function filmsIn(locale: Locale): Promise<Film[]> {
   const films: Film[] = [];
   for (const [slug, langs] of await filmEntries) {
     const text = pick(langs, locale);
-    const recorded = pick(langs, locale, (entry) => entry.data.video !== undefined);
+    const recorded = pick(langs, locale, (entry) => entry.data.video !== undefined) ?? (SHOW_DRAFTS ? text : undefined);
     if (!text || !recorded) continue;
     const { data } = recorded.entry;
     films.push({
@@ -139,15 +151,18 @@ export async function filmsIn(locale: Locale): Promise<Film[]> {
       category: labels.find((category) => category.id === data.category)!,
       voice: data.voice,
       voiceLocale: recorded.source,
-      // The schema refuses a published film with a `video` and without these.
-      date: data.date!,
-      duration: data.duration!,
-      cover: text.entry.data.cover ?? data.cover!,
-      video: data.video!,
+      // The schema refuses a published film with a `video` and without these,
+      // so only a preview takes the values on the right.
+      date: data.date ?? new Date(),
+      duration: data.duration ?? 0,
+      cover: text.entry.data.cover ?? data.cover ?? draftCover,
+      video: data.video,
+      draft: data.status === 'draft',
       captions: captionsOf(slug),
     });
   }
-  return films.sort((a, b) => b.date.getTime() - a.date.getTime() || a.slug.localeCompare(b.slug));
+  // Drafts last, so that a preview's order is the site's.
+  return films.sort((a, b) => Number(a.draft) - Number(b.draft) || b.date.getTime() - a.date.getTime() || a.slug.localeCompare(b.slug));
 }
 
 let courseEntries: Promise<ReturnType<typeof bySlug<CourseEntry>>> | undefined;

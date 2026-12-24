@@ -2,12 +2,19 @@
 title: 大折扣先过经理
 description: 折扣超过 30% 自动转给销售经理，审批期间报价锁定，谁批的、什么时间都有记录。
 hook: 折扣给多了，谁来把关？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+date: 2026-12-24
+duration: 46
+video:
+  url: https://media.objectos.ai/discount-approval/zh-Hans/a4fa226ad3-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 50534973
 ---
 
 销售给客户报了 65 折，这个价能不能给，不该只靠口头打招呼。这支短片看一张大折扣报价怎么走完审批。

@@ -4,10 +4,12 @@
  *
  *   node scripts/videos.mjs list                              what is live, scheduled or a draft
  *   node scripts/videos.mjs cover <film> <locale>             draw the cover from hook and screen picture
- *   node scripts/videos.mjs release <film> <locale> <file>    upload the film and mark it published
- *        [--date YYYY-MM-DD] [--dry-run]   the day it goes live; today when left out
+ *   node scripts/videos.mjs upload <film> <locale> <file>     upload the film; it stays a draft
+ *   node scripts/videos.mjs release <film> <locale> [<file>]  mark it published, uploading <file> first
+ *        [--date YYYY-MM-DD]        the day it goes live; today when left out
+ *        [--dry-run]                upload nothing, change nothing
  *
- * `release` needs ffmpeg, curl 7.75 or later, and R2_ACCOUNT_ID, R2_BUCKET,
+ * An upload needs ffmpeg, curl 7.75 or later, and R2_ACCOUNT_ID, R2_BUCKET,
  * R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY.
  */
 import { execFileSync } from 'node:child_process';
@@ -24,7 +26,7 @@ import { splitFrontmatter } from './lib/frontmatter.mjs';
 
 const ROOT = fileURLToPath(new URL('../content/videos/', import.meta.url));
 const MEDIA_BASE = 'https://media.objectos.ai';
-const USAGE = 'usage: videos.mjs list | cover <film> <locale> | release <film> <locale> <file.mp4>';
+const USAGE = 'usage: videos.mjs list | cover <film> <locale> | upload <film> <locale> <file.mp4> | release <film> <locale> [<file.mp4>]';
 // The languages that are recorded. Files of other languages hold words only.
 const LOCALES = { en: 'index.md', 'zh-Hans': 'index.zh-Hans.md' };
 // Dates stay the strings that were written, so a rewrite does not reformat them.
@@ -93,16 +95,10 @@ async function cover([film, locale]) {
   console.log(path.relative(process.cwd(), out));
 }
 
-function release([film, locale, source], options) {
-  const page = pageOf(film, locale);
-  if (!source) die(USAGE);
-  for (const file of [page, source]) if (!existsSync(file)) die(`no such file: ${file}`);
-  if (options.date && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) die('--date must be YYYY-MM-DD');
-  const { data, body } = read(page);
-  if (!data.cover || !existsSync(path.join(ROOT, film, data.cover))) die(`${page}: no cover; run videos.mjs cover ${film} ${locale}`);
-  if (!data.recordedWith) die(`${page}: recordedWith is empty; name the product and version on screen`);
+/** Puts the file on media.objectos.ai and returns the fields that describe it, or nothing on a dry run. */
+function upload(film, locale, source, dryRun) {
   const missing = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'].filter((name) => !process.env[name]);
-  if (missing.length && !options['dry-run']) die(`not set: ${missing.join(', ')}`);
+  if (missing.length && !dryRun) die(`not set: ${missing.join(', ')}`);
 
   const work = mkdtempSync(path.join(tmpdir(), 'videos-'));
   try {
@@ -118,22 +114,38 @@ function release([film, locale, source], options) {
     const hash = createHash('sha256').update(readFileSync(movie)).digest('hex').slice(0, 10);
     const key = `${film}/${locale}/${hash}-${height}p.mp4`;
     const video = { url: `${MEDIA_BASE}/${key}`, width, height, bytes: statSync(movie).size };
-    // A re-cut keeps the day the film was first published, unless told otherwise.
-    const date = options.date ?? data.date ?? today();
-    console.log(`${key} (${(video.bytes / 1e6).toFixed(1)} MB, ${duration} s), live from ${date}`);
-    if (options['dry-run']) return console.log('dry run: nothing uploaded, no file changed');
+    console.log(`${video.url} (${(video.bytes / 1e6).toFixed(1)} MB, ${duration} s)`);
+    if (dryRun) return undefined;
 
     putObject({ file: movie, key, type: 'video/mp4' });
     const served = run('curl', ['--silent', '--show-error', '--fail', '--head', video.url]);
     const length = Number(/^content-length:\s*(\d+)/im.exec(served)?.[1]);
     if (length !== video.bytes) throw new Error(`${video.url} serves ${length} bytes, expected ${video.bytes}`);
-
-    const next = { ...data, status: 'published', date, duration, video };
-    writeFileSync(page, `---\n${yaml.dump(next, { ...YAML, lineWidth: -1 })}---${body}`);
-    console.log(`${path.relative(process.cwd(), page)}: published, live from ${date}`);
+    return { duration, video };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+/** `upload` and `release`: the first leaves the status alone, the second publishes. */
+function publish(command, [film, locale, source], options) {
+  const page = pageOf(film, locale);
+  if (command === 'upload' && !source) die(USAGE);
+  for (const file of [page, source]) if (file && !existsSync(file)) die(`no such file: ${file}`);
+  if (options.date && !/^\d{4}-\d{2}-\d{2}$/.test(options.date)) die('--date must be YYYY-MM-DD');
+  const { data, body } = read(page);
+  if (command === 'release') {
+    if (!data.cover || !existsSync(path.join(ROOT, film, data.cover))) die(`${page}: no cover; run videos.mjs cover ${film} ${locale}`);
+    if (!data.recordedWith) die(`${page}: recordedWith is empty; name the product and version on screen`);
+    if (!source && !data.video) die(`${page}: nothing uploaded yet; give the film's file`);
+  }
+  const uploaded = source ? upload(film, locale, source, options['dry-run']) : {};
+  // A re-cut keeps the day the film was first published, unless told otherwise.
+  const live = command === 'release' ? { status: 'published', date: options.date ?? data.date ?? today() } : {};
+  const next = { ...data, ...live, ...uploaded };
+  if (options['dry-run']) return console.log('dry run: nothing uploaded, no file changed');
+  writeFileSync(page, `---\n${yaml.dump(next, { ...YAML, lineWidth: -1 })}---${body}`);
+  console.log(`${path.relative(process.cwd(), page)}: ${next.status}${next.date ? `, live from ${next.date}` : ''}`);
 }
 
 function list() {
@@ -156,6 +168,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const [command, ...args] = positionals;
   if (command === 'list') list();
   else if (command === 'cover') await cover(args);
-  else if (command === 'release') release(args, values);
+  else if (command === 'upload' || command === 'release') publish(command, args, values);
   else die(USAGE);
 }
