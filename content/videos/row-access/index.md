@@ -1,13 +1,20 @@
 ---
-title: "Same list, different view for each person"
-description: "The manager sees nine customers. The rep in Europe opens the same list and sees two. The totals follow."
-hook: "Should everyone see your whole customer list?"
-status: draft
+title: Same list, different view for each person
+description: The manager sees nine customers. The rep in Europe opens the same list and sees two. The totals follow.
+hook: Should everyone see your whole customer list?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 35
+video:
+  url: https://media.objectos.ai/row-access/en/8f1aee58b7-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 39698305
+date: 2026-12-24
 ---
 
 A shared customer list is handy until someone asks who can read it. In this short, a manager and a sales rep open the same list, and each sees only the records they have access to.

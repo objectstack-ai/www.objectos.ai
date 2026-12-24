@@ -1,13 +1,20 @@
 ---
-title: "Import an Excel list, and undo it if it's wrong"
-description: "Upload the sheet, and the columns match by themselves. Fix what's missing before you import, and undo the whole batch if you need to."
-hook: "Back from a trade show with a list of leads. Type them in one by one?"
-status: draft
+title: Import an Excel list, and undo it if it's wrong
+description: Upload the sheet, and the columns match by themselves. Fix what's missing before you import, and undo the whole batch if you need to.
+hook: Back from a trade show with a list of leads. Type them in one by one?
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 42
+video:
+  url: https://media.objectos.ai/excel-import/en/1ae2a0209b-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 60530315
+date: 2026-12-24
 ---
 
 A list from a trade show is useful only once it's in the system. This short imports five leads from an Excel file, fixes a missing company name on the way, then undoes the whole import.
