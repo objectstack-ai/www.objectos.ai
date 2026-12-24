@@ -1,0 +1,287 @@
+---
+# @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
+title: "AI 上下文層是什麼？本體語義層已經給了哪些"
+description: "AI 上下文層實測：同一個應用，銷售的 Agent 拿到 6 種記錄型別，市場人員的拿到 3 種；內容裡只有 16% 和 7% 講的是業務本身。"
+author: ObjectStack Team
+date: 2027-01-15
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - 上下文層
+  - 本體
+  - 語義層
+  - AI Agent
+  - Agent 權限
+---
+
+**簡短的回答**。 AI 上下文層告訴 AI Agent：你的業務資料是什麼意思，它可以做什麼。如果你的 Agent 只在一個業務應用裡工作，這個應用的定義（也就是它的本體）可能已經給出了其中很大一部分。所以，再買一層之前，先列出你的 Agent 收到了什麼。在我們的測試裡，銷售代表的 Agent 收到六種記錄型別、五條規則和三個指標；市場人員的收到三種、兩條和零個。兩邊都沒有收到任何文件，也不知道例外由誰批准。如果答案在合同、工單和員工的腦子裡，你還需要別的東西。
+
+*2026 年 12 月 21 日在 ObjectStack 19.0.0 上實測，用的是開源 CRM 示例，外加我們自己新增的一個市場角色。沒有 AI 模型參與：腳本以兩個測試使用者的身份，傳送 Agent 會發出的請求。所以本文說明的是 Agent 收到了什麼，不是它的回答有沒有變好。每一類請求和結果見[證據](#證據)。*
+
+## 三家廠商，三種定義
+
+「上下文層」（context layer）是個新詞，含義還沒有定下來。中繼資料平台廠商 DataHub 在自己的說明文章裡就這麼說：[<span lang="en">"the term means different things depending on who is using it"</span>](https://datahub.com/blog/context-layer-vs-semantic-layer/)（我們的翻譯：這個詞的意思因使用者而異）。下面是另外三家廠商的定義，原文為英文，括號裡是我們的翻譯。
+
+| 廠商 | 它的定義 | 這一層圍繞什麼而建 |
+|:--|:--|:--|
+| [Atlan](https://docs.atlan.com/agents/concepts/context-layer) | <span lang="en">"the governed layer that makes your existing data understandable and usable by AI at runtime"</span>（受治理的一層，讓 AI 在執行時能理解並使用你已有的資料） | 關於已有資料的資訊：<span lang="en">"metadata, lineage, glossary, and governance"</span>（中繼資料、血緣、術語表和治理）。血緣是資料從哪裡來的記錄。 |
+| [Cube](https://cube.dev/articles/ai-context-layer) | <span lang="en">"the governed layer that gives AI agents the business meaning they cannot infer reliably from raw tables"</span>（受治理的一層，向 AI Agent 提供它們無法從原始表中可靠推斷出的業務含義） | 指標，以及指標上的訪問規則。它的語義層 "is the core"（是核心），外面是詞彙、血緣、測試問題，以及工單之類的外部來源。 |
+| [Contextual AI](https://contextual.ai/blog/semantic-layer-vs-context-layer) | <span lang="en">"infrastructure designed to make all enterprise data — structured and unstructured — usable by AI agents and applications"</span>（一種基礎設施，讓 AI Agent 和應用能使用企業的全部資料，結構化和非結構化都包括在內） | 文件。它列出了文件處理、檢索，以及把答案追溯到出處。 |
+
+三家對位置的看法一致：它處在公司資訊和 Agent 之間，在 Agent 工作時提供含義。分歧在於裡面裝什麼。一個買家需要讀合同，另一個買家需要定義收入，兩人都可以說自己要「上下文層」，指的卻是不同的產品。我們在 2026 年 12 月 21 日閱讀了這些廠商的公開頁面，沒有執行它們的產品，本文也沒有任何內容在測量它們。
+
+DataHub 的頁面還有一點值得記住：上下文層是一種模式，不是單一的產品。
+
+所以，不妨問得更窄一些：**我的 Agent 收到了什麼，還缺什麼？** 下文就針對一個應用來回答。
+
+## 先把幾個詞說清楚
+
+- [**本體**](/zh-Hant/glossary/ontology/)是一家企業的共同定義：有哪些記錄，它們怎樣關聯，可以對它們做什麼，由誰來做。
+- [**語義層**](/zh-Hant/glossary/semantic-layer/)是業務數字的共同定義，例如「平均商機金額」。
+- **記錄型別**是一類記錄，例如客戶。**欄位**是記錄上的一項內容，例如網站。
+- **操作**是按名稱提供的一個動作，例如「把這條線索轉成商機」。
+
+本體、語義層和知識圖譜有什麼區別，見[另一篇文章](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)。常說的「本體語義層」，就是把數字的定義寫在本體之上。在 ObjectStack 裡，本體同時就是軟體本身：介面、規則和 Agent 看到的內容，都來自同一份定義。
+
+## 上下文清單
+
+我們列了一份清單：Agent 連上來、詢問有什麼可用時，在開啟任何一條記錄之前，伺服器發給它什麼。我們把它叫作**上下文清單**（context receipt）：這個 Agent 代表這個人時，逐項被告知了什麼。它不是產品功能，是我們的腳本用六類請求拼出來的，六類請求都列在證據部分。
+
+示例 CRM 裡有兩個人。**Rita** 是銷售代表。**Mark** 是處理線索的市場人員，可以看客戶和聯絡人，但不能看商機，也不能看客戶的年收入。腳本分別用兩個人自己的訪問金鑰連線。
+
+| 我們替每個人問了什麼 | 系統怎麼回答 | 對你意味著什麼 |
+|:--|:--|:--|
+| 有哪些業務記錄型別？ | Rita：**6** 種。Mark：**3** 種。商機、商機明細和活動不在他的列表裡 | Mark 無權開啟的記錄，不會提供給他的 Agent。 |
+| 這些記錄上有什麼？ | Rita：**49** 個欄位。Mark：**21** 個。他看到的客戶沒有「年收入」 | 訪問規則不只管資料，也管對資料的描述。 |
+| 適用哪些規則？ | Rita：**5** 條，例如 `Discount cannot exceed 40% without an approved exception`（折扣不得超過 40%，經批准的例外除外）。Mark：**2** 條 | Agent 可以在違反限制之前就知道它。 |
+| 我可以執行應用的哪些操作？ | Rita：`Convert Lead`（轉換線索），是我們為這次測試開放給 Agent 的。Mark：在我們加上限制之後，沒有 | 每個操作誰能執行，必須有人寫明。見下文。 |
+| 定義了哪些業務指標？ | Rita：**3** 個銷售指標，帶說明和同義詞。Mark：**沒有** | 無權看商機的人，看不到銷售指標。 |
+| 總共有多大？ | Rita：**117 KB**，即 27,205 個 token。Mark：**97 KB**，即 22,412 個 token | Rita 的只有 16% 在講業務，Mark 的只有 7%。其餘是平台的工具和說明。見下文。 |
+| 折扣例外的政策寫在哪裡？ | 什麼也沒找到 | 規則送到了，規則背後的政策沒有。 |
+| 每個欄位是什麼意思？ | 示例的 49 個欄位**沒有一個**帶說明，因為它的作者沒有寫 | Agent 拿到名稱、標籤和型別，其餘只能猜。 |
+
+**token** 是語言模型計算文本長度的單位。我們用的是 OpenAI 的 `o200k_base` 編碼。其他模型的演算法不同，所以 token 數請當作近似值，位元組數是精確值。
+
+## 大部分上下文與你的業務無關
+
+Rita 的 117 KB 裡，大約 18 KB 描述這家公司的記錄、指標和操作，佔 16%。Mark 的大約是 7 KB，佔 7%。
+
+其餘都是平台自己的內容：每個工具怎麼用、通用說明、28 個內建賬戶操作（例如邀請同事），以及平台給每種記錄型別加上的八個列，例如由誰在何時建立。其中一部分是 Agent 工作所必需的，它也不必全部讀完。說明和工具列表在連線時傳送，其餘在它詢問時才傳送。
+
+有用的是這個比例。任何人，包括我們自己，說出 Agent 收到的內容有多大時，都請問一句：其中有多少是你的業務。當你的 Agent 誤解了一條商機，先看較小的那一部分。應用本身比 Rita 的清單還小：用同樣的演算法，它的原始檔共 22,332 個 token。[之前的一篇文章](/zh-Hant/blog/business-app-in-16k-tokens/)說它較小的一個版本約 16,000，那是按每個 token 四個字元估算的，不是數出來的。大小怎樣限制 Agent 的處理能力，見[講上下文視窗的文章](/en/blog/context-window-is-the-constraint/)。
+
+## 名稱不用另外寫，含義必須有人寫
+
+表格的最後一行最值得注意。示例的三個指標都帶著仔細寫好的說明，例如 `Total Amount`（總金額）寫明它既不是未結商機的總額，也不是已入賬的收入。而它的 49 個欄位一條說明也沒有，構建時也沒有就此發出警告。
+
+於是，Rita 的 Agent 被告知商機有一個金額欄位，標籤是 `Deal Value`（成交金額）。它沒有被告知這是合同的一年還是全部三年，是折扣前還是折扣後。
+
+我們給這個欄位寫了一句說明：`First-year contract value before discount. Renewals are entered as separate opportunities.`（折扣前的首年合同金額，續約另建商機。）重新構建之後，這句話就出現在 Rita 的 Agent 收到的內容裡，增加了 115 位元組。Mark 的清單一個位元組也沒有變，因為他看不到商機。
+
+據我們所知，這是給上下文層添東西最便宜的辦法。加了之後回答會不會變好，我們沒有測。它不需要新產品，只需要一個知道欄位含義的人。它也有侷限：寫錯的說明，同樣會穩穩地送到。
+
+## 市場人員的清單一開始是錯的
+
+示例本來沒有把 `Convert Lead` 操作提供給 Agent。我們為測試打開了它，第一次執行就暴露了我們忘記的事。這個操作會建立一個客戶和一條商機，而 Mark 兩樣都無權建立。可它還是出現在他的列表裡，我們的腳本執行它時，第一步也打開了。我們停在那裡，所以不知道他能不能走完。
+
+我們沒有寫明誰可以執行它，系統也就沒有說。隨後我們給這個操作加上一項具名權限，並把它授予銷售角色。之後，這個操作從 Mark 的列表裡消失，按名稱直接執行也被拒絕。
+
+這類錯誤，把兩份清單並排讀就能發現。找兩個權限本應不同的人，列印各自的 Agent 收到的內容，找出不該出現的那一行。
+
+## 本體給不了什麼
+
+- **文件**。 我們在應用的手冊裡搜尋「退款政策」（`refund policy`）和「折扣例外」（`discount exception`），什麼也沒有，因為示例沒有附帶手冊。ObjectStack 可以[按含義搜尋已建索引的文本](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/knowledge-rag.mdx#L244)，也能讀取附在記錄上的檔案，但需要有人去配置。這次我們沒有測。
+- **沒寫下來的經驗**。 折扣規則提到「經批准的例外」。Rita 的 Agent 收到的內容裡，沒有一處說由誰批准。同事會知道該問誰，Agent 不會，除非有人寫下來。
+- **寫下來的全部內容**。 應用的原始碼裡其實描述了一個財務審批人：`authorised to approve discounts above 30%`（有權批准 30% 以上的折扣；示例自己的兩個數字並不一致）。這句話從未送到 Agent 那裡。寫在定義裡，和發給了 Agent，是兩回事。
+- **怎樣滿足規則**。 Agent 被告知有一條規則管著階段變更，但沒有被告知允許哪些變更。我們的腳本從第一個階段直接跳到「贏單」時，回答是 `Invalid stage transition`（無效的階段變更），沒有列出允許的下一步。
+- **其他系統**。 這份清單隻覆蓋一個應用。它不涉及你的資料倉儲（彙集各系統資料的地方）、郵件或工單系統。
+
+## 什麼時候專門的產品更合適
+
+如果公司執行在幾十個系統上，Agent 需要的上下文就分散在所有這些系統裡，沒有哪一個應用能描述全部。這是支援專門一層的最清楚的理由，而且很有力。
+
+- **目錄與治理層**適合這樣的問題：「這麼多表，哪些可以信任，歸誰負責？」例如，Atlan 的頁面說，它的這一層要填補的空白是定義、血緣、政策和歸屬。
+- **資料倉儲之上的指標層**適合這樣的情況：各部門的報表和 Agent 必須對數字達成一致。
+- **以文件為中心的一層**適合答案是合同中的一條、手冊中的一行的情況。Contextual AI 自己舉的例子，是一個 Agent 搜尋產品資料手冊和以往工單來解決技術問題。
+- **血緣、測試和審計**本身就是一個理由。Atlan 和 Cube 的頁面都列出了血緣。Cube 還列出了帶已知答案的測試問題，Atlan 還為大型企業列出了訪問控制、資產認證和審計日誌。我們的清單裡沒有血緣，沒有測試問題，也沒有審計日誌。
+
+這些可以和本體一起用，不一定是二選一。這樣的一層瞭解你的整體資料，應用則瞭解自己的記錄、規則和操作。有一點提醒適用於任何上下文，包括我們的：[上下文改善的是 Agent 讀到的內容](/en/blog/context-bottleneck-read-half/)。一層也可以控制 Agent 能讀什麼；Cube 的頁面說，它的這一層在查詢執行之前就應用訪問規則。修改記錄則不同：只有儲存這條記錄的系統才能拒絕修改。在我們的測試裡，Rita 的 Agent 已被告知 40% 的上限。我們的腳本仍然嘗試 45%，應用攔住了它。
+
+## 按順序建立你的上下文層
+
+1. 選一個應用，和兩個權限本應不同的人。
+2. 列印每個人的 Agent 收到的內容。這就是清單。
+3. 去掉不該出現的，先從沒有人限制過的操作開始。
+4. 新員工會問到的每個欄位，寫一句說明。
+5. 列出 Agent 仍然答不了的問題並分類：缺定義、缺文件，還是在另一個系統裡。
+6. 到這一步再決定要不要新產品。定義可以自己寫；文件和眾多系統，才是專門一層發揮價值的地方。
+
+## 這次測試沒有說明什麼
+
+- **模型的回答是否更好**。 我們測的是傳送了什麼，不是模型拿它做了什麼。
+- **你那裡的大小**。 這些數字來自六種不大的記錄型別。更大的應用會發送更多。
+- **記錄級別的權限**。 兩個人都能看到自己有權閱讀的型別的全部記錄。「只看自己的客戶」這類規則我們沒有測。
+- **與商機有關的內容完全到不了 Mark**。 商機的記錄和欄位確實沒有到，但他的線索上仍有一個欄位叫 `Converted Opportunity`（轉換後的商機）。
+- **每次拒絕都說得清楚**。 腳本以 Mark 的身份點名要年收入時，答案直接少了那一列，沒有說明。要商機時，拒絕資訊說他沒有權限，同時又讓 Agent 告訴使用者資料 `not recorded`（沒有記錄）。照著轉述的 Agent 會誤導 Mark。
+- **上面提到的產品**。 我們讀了它們的公開頁面，沒有執行它們。
+
+## 把你的 Agent 指向它
+
+用兩個人各自的訪問金鑰，分別[把你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)。每次都讓它列出自己拿到了什麼、哪些欄位沒有說明。然後像回答新同事那樣，把這些說明寫上。由 Agent 來起草說明，我們沒有測過。
+
+{/* the-proof */}
+## 證據
+
+2026-12-21 在 ObjectStack **19.0.0** 上實測。所有呼叫都由腳本發出。響應只保留相關欄位，`…` 表示有刪節。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 準備
+
+CRM 示例取自標籤 `@objectstack/cli@19.0.0`（提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)），其中 `workspace:*` 依賴改為 `19.0.0`。我們加了一個市場角色，並把已有的操作開放給 Agent：
+
+```typescript
+export const MarketingUserPermissionSet = definePermissionSet({
+  name: 'crm_marketing_user',
+  label: 'CRM Marketing User',
+  objects: {
+    crm_lead: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: false },
+    crm_account: { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false },
+    crm_contact: { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false },
+  },
+  fields: { 'crm_account.annual_revenue': { readable: false, editable: false } },
+});
+
+// src/actions/convert-lead.action.ts
+ai: {
+  exposed: true,
+  description: 'Convert a qualified lead into an account, a contact and an opportunity. Use it only when the user asks to convert a specific lead.',
+},
+```
+
+然後執行 `npx os build --update-access-matrix` 和 `npx objectstack dev --no-watch -p 3500 -d file:./crm.sqlite --fresh`；之後的啟動不帶 `--fresh`。管理員建立了 Rita（`crm_sales_rep`）和 Mark（`crm_marketer`）。兩人各自登入並建立自己的訪問金鑰，腳本用金鑰向 `/api/v1/mcp` 傳送 JSON-RPC 請求。
+
+### 1. 兩份清單的大小
+
+位元組數是客戶端收到的文本的 UTF-8 位元組數。token 用 `js-tiktoken` 1.0.21 的 `o200k_base` 編碼計算；換一種分詞器，結果會不同。這些數字來自操作已加限制的那次執行（第 3 節）。
+
+| 部分 | Rita，位元組 | Rita，token | Mark，位元組 | Mark，token |
+|:--|--:|--:|--:|--:|
+| 伺服器說明（`initialize`） | 3,745 | 810 | 3,745 | 810 |
+| 工具定義（`tools/list`，20 個工具） | 42,132 | 9,531 | 42,132 | 9,531 |
+| `list_objects` | 1,193 | 315 | 660 | 178 |
+| `describe_object`，列出的每個 `crm_` 物件 | 28,678 | 7,258 | 13,713 | 3,476 |
+| `list_actions` | 35,411 | 8,151 | 34,609 | 7,954 |
+| `list_datasets` | 5,355 | 1,140 | 2,142 | 463 |
+| **合計** | **116,514** | **27,205** | **97,001** | **22,412** |
+
+業務部分的演算法：`describe_object` 一行去掉平台給每個物件加的八個列，再加上最後兩行裡屬於應用自己的條目。Rita 是 14,348 + 746 + 3,037 = 18,131 位元組（16%），Mark 是 6,544 位元組（7%）。兩人的列表裡還有一個平台物件 `sys_user`，它的描述沒有計入總數。應用 `src` 下的 `.ts` 檔案，在 19.0.0 標籤上用同樣方法計算，不含我們的改動和測試檔案，共 32 個檔案、90,606 位元組、22,332 個 token。
+
+### 2. 同樣的問題，兩個人
+
+```text
+# list_objects                        RITA                        MARK
+crm_account                           13 fields                   12 fields
+crm_activity                          19 fields                   not listed
+crm_contact                           13 fields                   13 fields
+crm_lead                              22 fields                   22 fields
+crm_opportunity                       21 fields                   not listed
+crm_opportunity_line_item             14 fields                   not listed
+
+# list_datasets, the app's own        crm_opportunity_metrics     none
+#   measures                          Opportunities, Total Amount, Avg Deal Size
+
+# describe_object {"objectName":"crm_account"}   the only difference:
+      "name": "annual_revenue",
+      "type": "currency",
+      "label": "Annual Revenue",
+      …                               present                     absent
+
+# describe_object {"objectName":"crm_opportunity"}
+                                      6,431 bytes                 Object "crm_opportunity" not found
+```
+
+這裡的欄位數包含平台給每個物件加的列。去掉它們，應用自己的欄位是 Rita 49 個、Mark 21 個。`validations` 裡傳送的五條規則：
+
+```text
+crm_lead         lead_status_transitions   "Invalid lead status transition."
+crm_lead         lead_score_range          "Lead score must be between 0 and 100."
+crm_opportunity  discount_cap              "Discount cannot exceed 40% without an approved exception."
+crm_opportunity  opp_close_date_not_past   "Close Date must be today or a future date."
+crm_opportunity  opp_stage_transitions     "Invalid stage transition."
+```
+
+Mark 收到前兩條。
+
+### 3. 那個操作，限制前後
+
+```text
+# before: no permission named on the action
+MARK  list_actions                      29 actions, "crm_convert_lead" among them
+MARK  run_action crm_convert_lead       "ok": true … "status": "paused" … "title": "Step 1 of 2 · Customer"
+```
+
+```diff
+# src/actions/convert-lead.action.ts
++  requiredPermissions: ['crm.convert_leads'],
+# src/security/sales-positions.ts, permission set crm_sales_user
++  systemPermissions: ['crm.convert_leads'],
+```
+
+這個名稱還用 `defineCapability` 做了宣告。在同一個資料庫上重新構建並重啟之後：
+
+```text
+RITA  list_actions                      29 actions, "crm_convert_lead" among them
+MARK  list_actions                      28 actions, without it
+MARK  run_action crm_convert_lead       403 PERMISSION_DENIED
+      "Action 'crm_convert_lead' on 'crm_lead' requires capability [crm.convert_leads] — caller is missing [crm.convert_leads]"
+```
+
+限制之前的那次執行，我們沒有提交第一個介面，所以不聲稱 Mark 能完成轉換。
+
+### 4. 一個欄位，一句說明
+
+```diff
+# src/objects/opportunity.object.ts, field amount
+       label: 'Amount',
++      description: 'First-year contract value before discount. Renewals are entered as separate opportunities.',
+```
+
+```text
+                                      RITA                        MARK
+describe_object, all crm_ objects     28,678 -> 28,793 bytes      13,713 -> 13,713 bytes
+own fields with a description         0 of 49 -> 1 of 49          0 of 21 -> 0 of 21
+```
+
+標籤送到 Agent 時是 `Deal Value`，因為應用的英文翻譯檔案把 `Amount` 改了名。
+
+### 5. 沒有的東西，和被拒絕的請求
+
+```text
+RITA  search_package_docs ["discount exception"]                  "results": []
+RITA  search_package_docs ["refund policy"]                       "results": []
+RITA  search_package_docs ["who approves a discount above 40%"]   "results": []
+RITA  update_record discount_percent: 45     "Discount cannot exceed 40% without an approved exception."
+RITA  update_record stage: prospecting -> closed_won              "Invalid stage transition."
+MARK  query_records crm_account ["name","annual_revenue"]         3 records, name only, no notice
+MARK  query_records crm_opportunity          403 PERMISSION_DENIED … "ifNotRecorded": "… tell the user this data is not recorded …"
+```
+
+財務審批人那段文字在[示例的原始碼](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/security/sales-positions.ts#L32-L37)裡。我們在 Rita 的 Agent 收到的全部內容裡搜尋 `Finance`，只匹配到客戶的一個行業選項。
+
+### 出處
+
+- 19.0.0 標籤的 ObjectStack 文件：[Agent 能拿到什麼](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L275-L296)、[操作怎樣提供給 Agent](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx#L65)、[知識搜尋](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/knowledge-rag.mdx#L244)。
+- 2026-12-21 閱讀：<span lang="en">[Atlan, "Context layer"](https://docs.atlan.com/agents/concepts/context-layer)</span>；<span lang="en">[Cube, "What Is a Context Layer?"](https://cube.dev/articles/ai-context-layer)</span>；<span lang="en">[Contextual AI, "Semantic Layer vs. Context Layer: Why Enterprise AI Needs Both"](https://contextual.ai/blog/semantic-layer-vs-context-layer)</span>；<span lang="en">[DataHub, "Context Layer vs Semantic Layer: What the Debate Gets Right and What It Misses"](https://datahub.com/blog/context-layer-vs-semantic-layer/)</span>。
+
+Atlan、Cube、Contextual AI 和 DataHub 是各自所有者的名稱或商標。ObjectStack 與它們均無關聯，也未獲其認可或贊助。引文來自 2026 年 12 月 21 日閱讀的公開頁面，此後頁面可能已有改動。中文翻譯是我們自己做的。

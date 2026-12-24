@@ -1,0 +1,286 @@
+---
+title: "AI エージェントのコンテキストレイヤー：オントロジーが渡すもの"
+description: "AI エージェントのコンテキストレイヤーを実測。営業のエージェントには 6 種類、マーケティングには 3 種類のレコードが渡り、業務の内容は全体の 16% と 7% だけだった。"
+author: ObjectStack Team
+date: 2027-01-15
+status: published
+topic: ai-agents
+audience: business
+solutions:
+  - crm
+industries: []
+cover: ./cover.svg
+tags:
+  - コンテキストレイヤー
+  - オントロジー
+  - セマンティックレイヤー
+  - AI エージェント
+  - エージェントの権限
+---
+
+**手短な答え**。 AI エージェントのコンテキストレイヤーは、業務データが何を意味し、何をしてよいかをエージェントに伝えます。エージェントが一つの業務アプリの中で働くなら、そのアプリの定義（オントロジー）が、すでに多くを渡しているかもしれません。もう一つのレイヤーを買う前に、エージェントが何を受け取っているかを書き出してください。私たちのテストでは、営業担当のエージェントはレコードの種類を六つ、ルールを五つ、指標を三つ受け取りました。マーケティング担当は三つ、二つ、ゼロでした。どちらにも文書は届かず、例外を誰が承認するかも伝わりませんでした。答えが契約書やチケット、人の頭の中にあるなら、別のものが必要です。
+
+*2026 年 12 月 21 日に ObjectStack 19.0.0 で測定。オープンソースの CRM サンプルに、マーケティングの役割を追加して使った。AI モデルは関わっていない。エージェントが送るはずのリクエストを、二人のテストユーザーそれぞれとしてスクリプトが送った。したがって、ここで分かるのはエージェントに何が送られるかであり、回答が良くなるかどうかではない。リクエストの種類と結果はすべて[証拠](#証拠)にある。*
+
+## 三つのベンダー、三つの定義
+
+「コンテキストレイヤー」（context layer）は新しい言葉で、意味はまだ定まっていません。メタデータ基盤のベンダーである DataHub は、自社の解説でそう述べています。[<span lang="en">"the term means different things depending on who is using it"</span>](https://datahub.com/blog/context-layer-vs-semantic-layer/)（私たちの訳：この言葉は、使う人によって違うものを指す）。ほかの三社の定義は次のとおりです。引用は英語の原文のままで、かっこ内は私たちの訳です。
+
+| ベンダー | 定義 | 何を中心に作られているか |
+|:--|:--|:--|
+| [Atlan](https://docs.atlan.com/agents/concepts/context-layer) | <span lang="en">"the governed layer that makes your existing data understandable and usable by AI at runtime"</span>（既存のデータを、実行時に AI が理解し使えるようにする、管理されたレイヤー） | 既存のデータについての情報。<span lang="en">"metadata, lineage, glossary, and governance"</span>（メタデータ、来歴、用語集、ガバナンス）。来歴とは、データがどこから来たかの記録です。 |
+| [Cube](https://cube.dev/articles/ai-context-layer) | <span lang="en">"the governed layer that gives AI agents the business meaning they cannot infer reliably from raw tables"</span>（AI エージェントが元のテーブルからは確実に読み取れない業務上の意味を与える、管理されたレイヤー） | 指標と、指標へのアクセスルール。セマンティックレイヤーが "is the core"（中核）で、その周りに語彙、来歴、テスト用の質問、チケットなどの外部の情報源がある。 |
+| [Contextual AI](https://contextual.ai/blog/semantic-layer-vs-context-layer) | <span lang="en">"infrastructure designed to make all enterprise data — structured and unstructured — usable by AI agents and applications"</span>（構造化・非構造化を問わず、企業のすべてのデータを AI エージェントとアプリが使えるようにするための基盤） | 文書。文書の処理、検索、回答を出典までたどる仕組みを挙げている。 |
+
+位置についての見方は一致しています。会社の情報とエージェントの間にあり、エージェントが働いている間に意味を渡すものです。違うのは中身です。契約書を読ませたい人と、売上を定義したい人が、どちらも「コンテキストレイヤー」と言いながら、別の製品を思い描くことがあります。私たちは 2026 年 12 月 21 日に各社の公開ページを読みました。製品は動かしておらず、この記事のどの部分も製品を測ったものではありません。
+
+DataHub のページには、覚えておきたい点がもう一つあります。コンテキストレイヤーは一つの考え方の型であり、単一の製品ではないということです。
+
+そこで、問いを絞りましょう。**自分のエージェントは何を受け取り、何が足りないのか。** ここから先は、一つのアプリについてその答えを示します。
+
+## 用語をやさしく言うと
+
+- [**オントロジー**](/ja/glossary/ontology/)は、業務についての共有された定義です。どんなレコードがあり、どうつながり、何をしてよく、誰がしてよいかを決めます。
+- [**セマンティックレイヤー**](/ja/glossary/semantic-layer/)は、「平均商談規模」のような数字についての共有された定義です。
+- **レコードの種類**は、取引先のような一つの分類です。**項目**は、その上の一つの情報で、たとえばウェブサイトです。
+- **アクション**は、「このリードを商談に変換する」のように、名前で提供される操作です。
+
+オントロジー、セマンティックレイヤー、ナレッジグラフの違いは[別の記事](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)にあります。ObjectStack ではオントロジーがソフトウェアそのものでもあります。画面もルールもエージェントから見える内容も、一つの定義から作られます。
+
+## コンテキストの明細書
+
+エージェントが接続して「何があるか」を尋ねたとき、レコードを一件も開かないうちにサーバーが何を送るかを一覧にしました。これを**コンテキストの明細書**（context receipt）と呼びます。この人のために、このエージェントに何が伝えられたかを一項目ずつ書いたものです。製品の機能ではありません。六種類のリクエストからスクリプトで組み立てたもので、種類は証拠の節に挙げました。
+
+サンプルの CRM には二人がいます。**Rita** は営業担当です。**Mark** はリードを扱うマーケティング担当で、取引先と取引先責任者は読めますが、商談と取引先の年間売上は読めません。スクリプトは、それぞれ本人のアクセスキーで接続しました。
+
+| それぞれについて尋ねたこと | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| 業務レコードにはどんな種類があるか | Rita：**6**。Mark：**3**。商談、商談の明細、活動は彼の一覧にない | Mark が開けないレコードは、彼のエージェントに提示されない。 |
+| そこには何があるか | Rita：**49** 項目。Mark：**21** 項目。彼から見た取引先には年間売上がない | アクセスルールは、データだけでなく説明の形も決める。 |
+| どのルールが適用されるか | Rita：**5**。たとえば `Discount cannot exceed 40% without an approved exception`（承認された例外がない限り、値引きは 40% まで）。Mark：**2** | エージェントは、制限に触れる前にそれを知ることができる。 |
+| アプリのどのアクションを実行できるか | Rita：`Convert Lead`（リードの変換）。このテストのためにエージェントに公開したもの。Mark：制限を加えた後は、なし | 各アクションを誰が実行できるか、誰かが決めて書く必要がある。後で説明する。 |
+| どんな業務指標が定義されているか | Rita：営業指標が **3**。説明と同義語つき。Mark：**なし** | 商談を読めない人には、営業指標は現れなかった。 |
+| 全体の大きさは | Rita：**117 KB**、27,205 トークン。Mark：**97 KB**、22,412 トークン | 業務を説明しているのは Rita で 16%、Mark で 7% だけ。残りはプラットフォームのツールと説明。後で説明する。 |
+| 値引きの例外の方針はどこに書いてあるか | 何も見つからない | ルールは届いた。その背後の方針は届かなかった。 |
+| 各項目は何を意味するか | サンプルの 49 項目に、説明は**一つもない**。作者が書いていないため | エージェントが受け取るのは名前、ラベル、型だけで、残りは推測になる。 |
+
+**トークン**は、言語モデルが文章の量を数える単位です。OpenAI の `o200k_base` という方式で数えました。ほかのモデルでは数え方が違うので、トークン数はおおよその値、バイト数は正確な値として読んでください。
+
+## コンテキストの大半は、あなたの業務の話ではない
+
+Rita の 117 KB のうち、この会社のレコード、指標、アクションを説明しているのは約 18 KB で、16% です。Mark では約 7 KB、7% です。
+
+残りはプラットフォーム自身のものです。各ツールの使い方、一般的な説明、同僚の招待のような組み込みのアカウント操作が 28 個、そして誰がいつ作成したかなど、レコードの種類ごとに追加される八つの列です。その一部は、エージェントが働くのに欠かせません。また、すべてを読む必要はありません。説明とツールの一覧は接続時に送られ、残りは尋ねたときに届きます。
+
+役に立つのは比率です。エージェントが受け取る量を誰かが示したら、私たちの場合も含めて、そのうちどれだけが自社の業務なのかを尋ねてください。エージェントが商談を取り違えたときは、まず小さいほうの部分を見てください。アプリ自体は Rita の明細書より小さく、同じ数え方でソースファイルは 22,332 トークンです。[以前の記事](/ja/blog/business-app-in-16k-tokens/)では、もっと小さかった版を約 16,000 としましたが、これは数えた値ではなく、1 トークン 4 文字とした見積もりです。大きさがエージェントの能力をどう制限するかは、[コンテキストウィンドウの記事](/en/blog/context-window-is-the-constraint/)で扱っています。
+
+## 名前は自然に届く。意味は書かなければ届かない
+
+表の最後の行が、いちばん大事です。サンプルの三つの指標には丁寧な説明がついています。たとえば `Total Amount`（合計金額）の説明には、進行中の商談の総額でも計上済みの売上でもないと書かれています。ところが 49 の項目には一つも説明がなく、ビルドもそれを警告しませんでした。
+
+そのため Rita のエージェントには、商談に `Deal Value`（商談の金額）というラベルの金額項目があることは伝わります。それが契約の一年分なのか三年分すべてなのか、値引き前なのか後なのかは伝わりません。
+
+私たちはその項目に一文を書きました。`First-year contract value before discount. Renewals are entered as separate opportunities.`（値引き前の初年度契約額。更新は別の商談として登録する。）ビルドし直すと、Rita のエージェントが受け取る内容にこの文が入り、115 バイト増えました。Mark の明細書は 1 バイトも変わりませんでした。彼には商談が見えないからです。
+
+コンテキストレイヤーへの追加として、私たちが知る中でこれがいちばん安上がりです。これで回答が良くなるかどうかはテストしていません。新しい製品は不要で、項目の意味を知っている人がいれば足ります。限界もあります。間違った説明も、同じように確実に届いてしまいます。
+
+## マーケティング担当の明細書は、最初は間違っていた
+
+サンプルは、`Convert Lead` アクションをエージェントに公開していません。テストのためにこれを有効にしたところ、最初の実行で私たちの見落としが分かりました。このアクションは取引先と商談を作りますが、Mark はどちらも作れません。それでも彼の一覧に載っていて、スクリプトで実行すると最初のステップが開きました。そこで止めたので、最後まで進められたかどうかは分かりません。
+
+誰が実行できるかを私たちが書いていなかったので、システムも何も言いませんでした。そこでアクションに名前つきの権限を加え、営業の役割に与えました。するとアクションは Mark の一覧から消え、名前を指定した実行も拒否されました。
+
+この種の誤りは、明細書を並べて読むと見つかります。アクセスが違うはずの二人を選び、それぞれのエージェントが受け取るものを出力し、あってはならない行を探してください。
+
+## オントロジーが渡さないもの
+
+- **文書**。 アプリのマニュアルで `refund policy`（返金の方針）と `discount exception`（値引きの例外）を検索しましたが、何も出ませんでした。サンプルにマニュアルがないためです。ObjectStack は[索引を作った文章を意味で検索](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/knowledge-rag.mdx#L244)でき、レコードに添付されたファイルも読めますが、誰かが設定する必要があります。今回はテストしていません。
+- **書かれていない知識**。 値引きのルールには「承認された例外」とあります。しかし、誰が承認するかは Rita のエージェントが受け取ったどこにも書かれていません。同僚なら誰に聞けばよいか分かります。エージェントには、誰かが書かない限り分かりません。
+- **書かれているものすべて**。 アプリのソースには、財務の承認者についての記述があります。`authorised to approve discounts above 30%`（30% を超える値引きを承認できる。サンプルの中の数字は互いに一致していない）。この文はエージェントに届きませんでした。定義に書いてあることと、エージェントに送られることは別です。
+- **ルールの通り抜け方**。 エージェントに伝わったのは、段階の変更を管理するルールがあることだけで、どの変更が許されるかは伝わりませんでした。スクリプトが最初の段階から「受注」へ一気に進めようとすると、答えは `Invalid stage transition`（無効な段階の変更）で、許される次の段階の一覧はありませんでした。
+- **ほかのシステム**。 この明細書は一つのアプリだけのものです。データウェアハウス（全システムのデータを集める場所）、メール、チケットシステムについては何も語りません。
+
+## 専用の製品のほうがよい場合
+
+会社が何十ものシステムで動いているなら、エージェントに必要なコンテキストはそのすべてに散らばっています。一つのアプリでは説明しきれません。これが専用のレイヤーを選ぶいちばん明確な理由で、説得力のある理由です。
+
+- **カタログとガバナンスのレイヤー**は、「たくさんあるテーブルのうち、どれが信頼でき、誰のものか」という問いに向いています。たとえば Atlan のページは、定義、来歴、方針、所有者を、自社のレイヤーが埋めるすき間として挙げています。
+- **データウェアハウスの上の指標レイヤー**は、部門をまたいだレポートとエージェントの数字を一致させたいときに向いています。
+- **文書を中心にしたレイヤー**は、答えが契約の一条項やマニュアルの一行にあるときに向いています。Contextual AI が自ら挙げている例は、技術的な問題を解決するために、データシートと過去のチケットを検索するエージェントです。
+- **来歴、テスト、監査**は、それ自体が理由になります。Atlan と Cube のページは来歴を挙げています。Cube は答えの分かっているテスト用の質問も、Atlan は大企業向けのアクセス制御、資産の認定、監査ログも挙げています。私たちの明細書には、来歴もテスト用の質問も監査ログもありませんでした。
+
+これらはオントロジーの代わりになるだけでなく、一緒に使うこともできます。そうしたレイヤーは会社のデータ全体を知り、アプリは自分のレコード、ルール、アクションを知っています。私たちのものも含め、どのコンテキストにも当てはまる注意が一つあります。[コンテキストが良くするのは、エージェントが読む内容です](/en/blog/context-bottleneck-read-half/)。レイヤーは、エージェントが何を読めるかを制御することもできます。Cube のページは、自社のレイヤーはクエリの実行前にアクセスルールを適用すると述べています。レコードの変更は別の話です。変更を拒否できるのは、そのレコードを持つシステムだけです。テストでは、Rita のエージェントに 40% の上限が伝わっていました。それでもスクリプトが 45% を試すと、アプリが止めました。
+
+## コンテキストレイヤーの作り方、順番に
+
+1. アプリを一つと、アクセスが違うはずの二人を選ぶ。
+2. それぞれのエージェントが受け取るものを出力する。それが明細書になる。
+3. あってはならないものを取り除く。まず、誰も制限していないアクションから。
+4. 新入社員が尋ねそうな項目ごとに、一文を書く。
+5. エージェントがまだ答えられない質問を書き出し、定義がない、文書がない、別のシステムにある、に分ける。
+6. ここで初めて新しい製品を検討する。定義は自分で書ける。専用のレイヤーが生きるのは、文書や多数のシステムがあるところ。
+
+## このテストで分からないこと
+
+- **モデルの回答が良くなるか**。 測ったのは送られる内容で、モデルがそれをどう使うかではありません。
+- **あなたの場合の大きさ**。 これらの数字は、小さなレコードの種類六つによるものです。大きなアプリなら、送られる量も増えます。
+- **レコード単位のアクセス**。 二人とも、読める種類のレコードはすべて見えました。「自分の顧客だけ」のようなルールはテストしていません。
+- **商談に関することが Mark に何も届かないか**。 商談のレコードと項目は届きませんでしたが、彼のリードには今も `Converted Opportunity`（変換後の商談）という名前の項目があります。
+- **拒否がいつも明確か**。 Mark として年間売上を名指しで求めると、答えは何も言わずにその列を省きました。商談を求めると、権限がないと拒否しながら、データは `not recorded`（記録されていない）と伝えるようエージェントに指示していました。そのまま繰り返すエージェントは、Mark を誤解させます。
+- **上に挙げた製品**。 公開ページは読みましたが、動かしてはいません。
+
+## あなたのエージェントをここに向ける
+
+二人それぞれのアクセスキーで一度ずつ、[エージェントを ObjectStack に向けてください](/en/blog/how-to-point-your-agent-at-objectstack/)。毎回、何を受け取ったか、どの項目に説明がないかを挙げさせます。そして、新しい同僚に答えるつもりで説明を書いてください。エージェントに下書きさせることはテストしていません。
+
+{/* the-proof */}
+## 証拠
+
+2026-12-21 に ObjectStack **19.0.0** で測定しました。呼び出しはすべてスクリプトによるものです。レスポンスは必要な項目だけに絞り、省略箇所は `…` で示します。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### 準備
+
+タグ `@objectstack/cli@19.0.0`（コミット [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）の CRM サンプルで、`workspace:*` の依存関係を `19.0.0` にしました。マーケティングの役割を追加し、既存のアクションをエージェントに公開しました。
+
+```typescript
+export const MarketingUserPermissionSet = definePermissionSet({
+  name: 'crm_marketing_user',
+  label: 'CRM Marketing User',
+  objects: {
+    crm_lead: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: false },
+    crm_account: { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false },
+    crm_contact: { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false },
+  },
+  fields: { 'crm_account.annual_revenue': { readable: false, editable: false } },
+});
+
+// src/actions/convert-lead.action.ts
+ai: {
+  exposed: true,
+  description: 'Convert a qualified lead into an account, a contact and an opportunity. Use it only when the user asks to convert a specific lead.',
+},
+```
+
+続いて `npx os build --update-access-matrix` と `npx objectstack dev --no-watch -p 3500 -d file:./crm.sqlite --fresh` を実行しました。以後の起動では `--fresh` を外しています。管理者が Rita（`crm_sales_rep`）と Mark（`crm_marketer`）を作成しました。二人はそれぞれサインインして自分のアクセスキーを作り、スクリプトはそのキーで `/api/v1/mcp` に JSON-RPC リクエストを送りました。
+
+### 1. それぞれの明細書の大きさ
+
+バイト数は、クライアントが受け取るテキストの UTF-8 バイト数です。トークンは `js-tiktoken` 1.0.21 の `o200k_base` で数えました。ほかのトークナイザーでは値が変わります。アクションを制限した後の実行（第 3 節）の数字です。
+
+| 部分 | Rita、バイト | Rita、トークン | Mark、バイト | Mark、トークン |
+|:--|--:|--:|--:|--:|
+| サーバーの説明（`initialize`） | 3,745 | 810 | 3,745 | 810 |
+| ツールの定義（`tools/list`、20 個） | 42,132 | 9,531 | 42,132 | 9,531 |
+| `list_objects` | 1,193 | 315 | 660 | 178 |
+| `describe_object`、一覧にある `crm_` オブジェクトすべて | 28,678 | 7,258 | 13,713 | 3,476 |
+| `list_actions` | 35,411 | 8,151 | 34,609 | 7,954 |
+| `list_datasets` | 5,355 | 1,140 | 2,142 | 463 |
+| **合計** | **116,514** | **27,205** | **97,001** | **22,412** |
+
+業務の部分は、`describe_object` の行からプラットフォームが各オブジェクトに追加する八つの列を除き、最後の二行にあるアプリ自身の分を足したものです。Rita は 14,348 + 746 + 3,037 = 18,131 バイト（16%）、Mark は 6,544 バイト（7%）です。どちらの一覧にもプラットフォームのオブジェクト `sys_user` が一つ含まれますが、その説明は合計に入れていません。アプリの `src` にある `.ts` ファイルを、19.0.0 のタグで同じように数えると（私たちの変更とテストを除く）、32 ファイル、90,606 バイト、22,332 トークンです。
+
+### 2. 同じ質問、二人の人
+
+```text
+# list_objects                        RITA                        MARK
+crm_account                           13 fields                   12 fields
+crm_activity                          19 fields                   not listed
+crm_contact                           13 fields                   13 fields
+crm_lead                              22 fields                   22 fields
+crm_opportunity                       21 fields                   not listed
+crm_opportunity_line_item             14 fields                   not listed
+
+# list_datasets, the app's own        crm_opportunity_metrics     none
+#   measures                          Opportunities, Total Amount, Avg Deal Size
+
+# describe_object {"objectName":"crm_account"}   the only difference:
+      "name": "annual_revenue",
+      "type": "currency",
+      "label": "Annual Revenue",
+      …                               present                     absent
+
+# describe_object {"objectName":"crm_opportunity"}
+                                      6,431 bytes                 Object "crm_opportunity" not found
+```
+
+ここでの項目数には、プラットフォームが各オブジェクトに追加する列が含まれます。それを除くと、アプリ自身の項目は Rita が 49、Mark が 21 です。`validations` として送られた五つのルールは次のとおりです。
+
+```text
+crm_lead         lead_status_transitions   "Invalid lead status transition."
+crm_lead         lead_score_range          "Lead score must be between 0 and 100."
+crm_opportunity  discount_cap              "Discount cannot exceed 40% without an approved exception."
+crm_opportunity  opp_close_date_not_past   "Close Date must be today or a future date."
+crm_opportunity  opp_stage_transitions     "Invalid stage transition."
+```
+
+Mark が受け取ったのは最初の二つです。
+
+### 3. アクション、制限の前と後
+
+```text
+# before: no permission named on the action
+MARK  list_actions                      29 actions, "crm_convert_lead" among them
+MARK  run_action crm_convert_lead       "ok": true … "status": "paused" … "title": "Step 1 of 2 · Customer"
+```
+
+```diff
+# src/actions/convert-lead.action.ts
++  requiredPermissions: ['crm.convert_leads'],
+# src/security/sales-positions.ts, permission set crm_sales_user
++  systemPermissions: ['crm.convert_leads'],
+```
+
+この名前は `defineCapability` でも宣言しています。同じデータベースのまま、ビルドし直して再起動した後の結果です。
+
+```text
+RITA  list_actions                      29 actions, "crm_convert_lead" among them
+MARK  list_actions                      28 actions, without it
+MARK  run_action crm_convert_lead       403 PERMISSION_DENIED
+      "Action 'crm_convert_lead' on 'crm_lead' requires capability [crm.convert_leads] — caller is missing [crm.convert_leads]"
+```
+
+制限前の実行では最初の画面を送信していないので、Mark が変換を完了できたとは主張しません。
+
+### 4. 一つの項目に一文
+
+```diff
+# src/objects/opportunity.object.ts, field amount
+       label: 'Amount',
++      description: 'First-year contract value before discount. Renewals are entered as separate opportunities.',
+```
+
+```text
+                                      RITA                        MARK
+describe_object, all crm_ objects     28,678 -> 28,793 bytes      13,713 -> 13,713 bytes
+own fields with a description         0 of 49 -> 1 of 49          0 of 21 -> 0 of 21
+```
+
+ラベルが `Deal Value` としてエージェントに届くのは、アプリの英語の翻訳ファイルが `Amount` を言い換えているためです。
+
+### 5. なかったものと、拒否されたもの
+
+```text
+RITA  search_package_docs ["discount exception"]                  "results": []
+RITA  search_package_docs ["refund policy"]                       "results": []
+RITA  search_package_docs ["who approves a discount above 40%"]   "results": []
+RITA  update_record discount_percent: 45     "Discount cannot exceed 40% without an approved exception."
+RITA  update_record stage: prospecting -> closed_won              "Invalid stage transition."
+MARK  query_records crm_account ["name","annual_revenue"]         3 records, name only, no notice
+MARK  query_records crm_opportunity          403 PERMISSION_DENIED … "ifNotRecorded": "… tell the user this data is not recorded …"
+```
+
+財務の承認者の文章は[サンプルのソース](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/security/sales-positions.ts#L32-L37)にあります。Rita のエージェントが受け取ったすべての内容で `Finance` を検索すると、一致したのは取引先の業種の選択肢だけでした。
+
+### 出典
+
+- 19.0.0 のタグの ObjectStack ドキュメント：[エージェントが受け取るもの](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L275-L296)、[アクションの提供のされ方](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx#L65)、[ナレッジ検索](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/knowledge-rag.mdx#L244)。
+- 2026-12-21 に閲覧：<span lang="en">[Atlan, "Context layer"](https://docs.atlan.com/agents/concepts/context-layer)</span>、<span lang="en">[Cube, "What Is a Context Layer?"](https://cube.dev/articles/ai-context-layer)</span>、<span lang="en">[Contextual AI, "Semantic Layer vs. Context Layer: Why Enterprise AI Needs Both"](https://contextual.ai/blog/semantic-layer-vs-context-layer)</span>、<span lang="en">[DataHub, "Context Layer vs Semantic Layer: What the Debate Gets Right and What It Misses"](https://datahub.com/blog/context-layer-vs-semantic-layer/)</span>。
+
+Atlan、Cube、Contextual AI、DataHub は、それぞれの所有者の名称または商標です。ObjectStack はいずれとも提携しておらず、承認や後援も受けていません。引用は 2026 年 12 月 21 日に閲覧した公開ページによるもので、その後ページが変わっている可能性があります。訳は私たちによるものです。
