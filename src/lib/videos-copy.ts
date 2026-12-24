@@ -9,6 +9,9 @@ export interface VideosCopy {
   lead: string;
   all: string;
   categories: string;
+  /** The section of topic pages, and how many films one holds. */
+  topics: string;
+  films: (n: number) => string;
   courses: string;
   course: string;
   lessons: (n: number) => string;
@@ -34,6 +37,8 @@ const zhHans: VideosCopy = {
   lead: '画面都录自真实运行的产品，片中的客户和数据均为虚构。',
   all: '全部',
   categories: '视频分类',
+  topics: '专题',
+  films: (n) => `${n} 支片子`,
   courses: '系列课程',
   course: '课程',
   lessons: (n) => `${n} 节`,
@@ -54,6 +59,7 @@ const zhHans: VideosCopy = {
 const convert = (copy: VideosCopy): VideosCopy => ({
   ...(Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, typeof value === 'string' ? s2t(value) : value])) as unknown as VideosCopy),
   lessons: (n) => s2t(copy.lessons(n)),
+  films: (n) => s2t(copy.films(n)),
   voiceIn: { en: s2t(copy.voiceIn.en), 'zh-Hans': s2t(copy.voiceIn['zh-Hans']) },
 });
 
@@ -64,6 +70,8 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     lead: 'Every screen is recorded in the running product. The customers and figures are made up.',
     all: 'All',
     categories: 'Video categories',
+    topics: 'Topics',
+    films: (n) => `${n} ${n === 1 ? 'video' : 'videos'}`,
     courses: 'Courses',
     course: 'Course',
     lessons: (n) => (n === 1 ? '1 lesson' : `${n} lessons`),
@@ -88,6 +96,8 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     lead: '画面はすべて実際に動いている製品を録画したものです。登場する顧客とデータは架空のものです。',
     all: 'すべて',
     categories: '動画のカテゴリー',
+    topics: '特集',
+    films: (n) => `動画 ${n} 本`,
     courses: 'コース',
     course: 'コース',
     lessons: (n) => `全 ${n} 回`,
@@ -110,6 +120,8 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     lead: 'Alle Bilder stammen aus dem laufenden Produkt. Kunden und Zahlen sind erfunden.',
     all: 'Alle',
     categories: 'Videokategorien',
+    topics: 'Themen',
+    films: (n) => `${n} ${n === 1 ? 'Video' : 'Videos'}`,
     courses: 'Kurse',
     course: 'Kurs',
     lessons: (n) => (n === 1 ? '1 Lektion' : `${n} Lektionen`),
@@ -132,6 +144,8 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     lead: 'Todas las pantallas se grabaron con el producto en funcionamiento. Los clientes y las cifras son ficticios.',
     all: 'Todos',
     categories: 'Categorías de vídeos',
+    topics: 'Temas',
+    films: (n) => `${n} ${n === 1 ? 'vídeo' : 'vídeos'}`,
     courses: 'Cursos',
     course: 'Curso',
     lessons: (n) => (n === 1 ? '1 lección' : `${n} lecciones`),
@@ -154,6 +168,8 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     lead: 'Tous les écrans sont enregistrés dans le produit en fonctionnement. Les clients et les chiffres sont fictifs.',
     all: 'Toutes',
     categories: 'Catégories de vidéos',
+    topics: 'Dossiers',
+    films: (n) => `${n} ${n > 1 ? 'vidéos' : 'vidéo'}`,
     courses: 'Cours',
     course: 'Cours',
     lessons: (n) => (n === 1 ? '1 leçon' : `${n} leçons`),
@@ -176,6 +192,8 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     lead: '모든 화면은 실제로 실행 중인 제품을 녹화한 것입니다. 고객과 수치는 가상입니다.',
     all: '전체',
     categories: '동영상 분류',
+    topics: '주제별',
+    films: (n) => `동영상 ${n}개`,
     courses: '강좌',
     course: '강좌',
     lessons: (n) => `${n}강`,
