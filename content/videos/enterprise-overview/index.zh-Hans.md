@@ -2,7 +2,7 @@
 title: ObjectOS 企业版
 description: 装在自己的服务器上，权限跟着组织架构走，AI 的每一次调用都有记录。
 hook: 数据不能出门，AI 还能用吗？
-status: draft
+status: published
 category: enterprise
 voice: ai
 recordedWith: ObjectOS Enterprise（本地构建镜像，测试许可证）
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 78559546
+date: 2026-12-24
 ---
 
 业务数据不能离开公司，又想用上 AI，这支片子看 ObjectOS 企业版怎么做到两头兼顾。
