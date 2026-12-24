@@ -1,5 +1,5 @@
 ---
-import { Image } from 'astro:assets';
+import { getImage, Image } from 'astro:assets';
 import demoPoster from '../assets/objectos-home-demo-poster.png';
 import demoVideo from '../assets/objectos-home-demo.mp4';
 import demoScript from '../assets/objectos-home-demo.js?url&no-inline';
@@ -13,7 +13,7 @@ import shotConnectZh from '../assets/home/hotcrm-connect-zh.png';
 import shotConnectEn from '../assets/home/hotcrm-connect-en.png';
 import { getPostsInLocale } from '../lib/posts';
 import { darkCover } from '../lib/cover-variant';
-import { blogPath, formatDate, postPath, pricingPath, securityPath, ui, type Locale } from '../lib/i18n';
+import { blogPath, formatDate, postPath, pricingPath, securityPath, ui, videosPath, type Locale } from '../lib/i18n';
 import { s2t } from '../lib/zhconvert';
 import { homeCopy } from '../lib/home';
 import { CLOUD_SIGNUP_URL, heroLineJoin, OBJECTSTACK_URL, positioning, YOUTUBE_CHANNEL_URL } from '../lib/positioning';
@@ -22,11 +22,14 @@ import { phraseHtml } from '../../scripts/lib/cjk-phrases.mjs';
 import { termBySlug, termHref, termLabel } from '../lib/terms';
 import { CLUSTERS, clusterPath } from '../lib/clusters';
 import { clusterCopy } from '../lib/cluster-i18n';
+import { filmPath, filmsIn, videosCopy } from '../lib/videos';
 import { marketingPagePath } from '../content-pages/registry';
 import VideoEmbed from './VideoEmbed.astro';
 
-// The 90-second overview. Same video and same channel as the docs site
-// homepage — these URLs are identical in every locale.
+// The overview film. A language that has its own film of content/videos/ shows
+// that one; the others play the 90-second English film, the same video and the
+// same channel as the docs site homepage.
+const OVERVIEW_FILM = 'objectos-overview';
 const OVERVIEW_VIDEO_ID = 'CX_FlOoOtr0';
 // The words on the video poster, drawn as HTML over the artwork (see
 // VideoEmbed.astro). The title is this locale's video caption, which every
@@ -41,6 +44,8 @@ interface Props {
 
 const { locale } = Astro.props;
 const copy = homeCopy[locale];
+const overview = (await filmsIn(locale)).find((film) => film.slug === OVERVIEW_FILM && film.textLocale === locale);
+const overviewPoster = overview && (await getImage({ src: overview.cover, width: 1280, format: 'jpg', quality: 82 }));
 // The one protocol link on the page: E1 names the three ObjectOS editions in
 // the editions block (#411), and this link, right under E1, says what they are
 // built on and sends the developer to objectstack.ai. Nothing else on the home
@@ -280,25 +285,50 @@ const [noteBefore, noteAfter = ''] = copy.screensNote.split('HotCRM');
     <dl class="proof">
       {copy.proof.map(([title, detail]) => <div><dt>{title}</dt><dd>{detail}</dd></div>)}
     </dl>
-    <figure class="hero-video">
-      <VideoEmbed
-        videoId={OVERVIEW_VIDEO_ID}
-        title={copy.videoCaption}
-        poster="/images/objectstack-overview-poster-art.svg"
-        playLabel={copy.videoPlayLabel}
-        posterText={{
-          eyebrow: copy.videoPosterEyebrow,
-          title: posterTitle,
-          note: copy.videoPosterNote,
-        }}
-      />
-      <figcaption>
-        <span class="video-name">{copy.videoCaption}</span>
-        <a class="btn btn-ghost" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">
-          {copy.videoMoreLink} <span aria-hidden="true">→</span>
-        </a>
-      </figcaption>
-    </figure>
+    {
+      overview?.video && overviewPoster ? (
+        <figure class="hero-video">
+          {/* preload="none": the film is about 100 MB, so nothing of it is
+              fetched until the reader presses play. */}
+          <video
+            controls
+            playsinline
+            preload="none"
+            poster={overviewPoster.src}
+            src={overview.video.url}
+            width={overview.video.width}
+            height={overview.video.height}
+            aria-label={overview.title}
+          />
+          <figcaption>
+            <a class="video-name" href={filmPath(locale, overview.slug)}>{overview.title}</a>
+            <a class="btn btn-ghost" href={videosPath(locale)}>
+              {videosCopy[locale].title} <span aria-hidden="true">→</span>
+            </a>
+          </figcaption>
+        </figure>
+      ) : (
+        <figure class="hero-video">
+          <VideoEmbed
+            videoId={OVERVIEW_VIDEO_ID}
+            title={copy.videoCaption}
+            poster="/images/objectstack-overview-poster-art.svg"
+            playLabel={copy.videoPlayLabel}
+            posterText={{
+              eyebrow: copy.videoPosterEyebrow,
+              title: posterTitle,
+              note: copy.videoPosterNote,
+            }}
+          />
+          <figcaption>
+            <span class="video-name">{copy.videoCaption}</span>
+            <a class="btn btn-ghost" href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">
+              {copy.videoMoreLink} <span aria-hidden="true">→</span>
+            </a>
+          </figcaption>
+        </figure>
+      )
+    }
   </section>
 
   {/* Five questions, answered first: what a first-time business reader asks,
@@ -1061,6 +1091,15 @@ const [noteBefore, noteAfter = ''] = copy.screensNote.split('HotCRM');
   .hero-video {
     margin-left: auto;
     margin-right: auto;
+  }
+  .hero-video video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--r-card);
+    background: #000;
+    box-shadow: var(--shadow-lg);
   }
   .hero-video figcaption {
     display: flex;
