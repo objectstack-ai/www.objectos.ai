@@ -158,7 +158,7 @@ export const videosCopy: Record<Locale, VideosCopy> = {
     next: 'Siguiente',
     more: 'Vídeos relacionados',
     breadcrumb: 'Ruta de navegación',
-    tryTitle: 'Pruébelo usted mismo',
+    tryTitle: 'Pruébalo tú mismo',
     tryAction: 'Empezar',
     channel: 'Más en YouTube',
   },

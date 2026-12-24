@@ -206,7 +206,7 @@ const pricingEn: PricingCopy = {
             'AI through MCP — bring your own model; 20 requests / min and 1,000 / day per environment',
             'Approval workflows',
           ],
-          cta: 'Get started',
+          cta: 'Start free',
           ctaHref: GET_STARTED,
         },
         {
@@ -531,7 +531,7 @@ const pricingZhHans: PricingCopy = {
             'AI 经 MCP — 自带模型；每环境每分钟 20 次、每天 1,000 次请求',
             '审批流',
           ],
-          cta: '开始使用',
+          cta: '免费试用',
           ctaHref: GET_STARTED,
         },
         {
