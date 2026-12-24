@@ -2,7 +2,7 @@
 title: 谁能看，谁能改
 description: 用权限集管住成交价，同一条申请，两个人看到的不一样。
 hook: 成交价，该让所有人都看到吗？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
@@ -14,6 +14,7 @@ video:
   width: 3840
   height: 2160
   bytes: 58471540
+date: 2026-12-24
 ---
 
 成交价比较敏感，不该人人都看到。这一课设好采购员和申请人两种权限，再用两个账号打开同一条申请，对比一下。开始前，给采购申请加了一个「成交价」字段，做法和第一课一样。

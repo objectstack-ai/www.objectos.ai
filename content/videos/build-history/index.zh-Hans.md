@@ -2,12 +2,19 @@
 title: 改错了，能退回去
 description: 每次保存都留下一个版本，改坏了，回滚到之前的那一版。
 hook: 上线以后改坏了，怎么办？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 59
+video:
+  url: https://media.objectos.ai/build-history/zh-Hans/5e10a02292-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 62229671
+date: 2026-12-24
 ---
 
 系统上线以后还会一直改，保存就生效。这一课看每次改动记在哪里，改坏了怎么退回去。

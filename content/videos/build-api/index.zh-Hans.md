@@ -2,12 +2,19 @@
 title: 建完表，接口就有了
 description: 每张表自带接口，别的系统拿着密钥就能读写。
 hook: 别的系统要接进来，得另写一套接口吗？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 57
+video:
+  url: https://media.objectos.ai/build-api/zh-Hans/7009167f5b-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 55356051
+date: 2026-12-24
 ---
 
 门户网站要提交申请，财务软件要读取金额。这一课看建好的表怎样直接给别的系统用。
