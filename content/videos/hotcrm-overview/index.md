@@ -1,13 +1,20 @@
 ---
-title: "HotCRM: from first lead to final payment"
-description: Leads, deals, approvals, contracts, invoices and payments in one system. See the whole path in under ninety seconds.
+title: 'HotCRM: from first lead to final payment'
+description: Leads, deals, approvals, contracts, invoices and payments in one system. See the whole path in about eighty seconds.
 hook: How many systems does it take to get from the first lead to the final payment?
-status: draft
+status: published
 category: overview
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+date: 2026-12-24
+duration: 81
+video:
+  url: https://media.objectos.ai/hotcrm-overview/en/cb0e67ca95-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 90547659
 ---
 
 Leads live in a spreadsheet, contracts on a shared drive, and payments in yet another file. This film follows the path from the first lead to the final payment and shows how HotCRM keeps it all in one system. HotCRM is a CRM built on ObjectOS.

@@ -12,4 +12,4 @@ Voice-over is AI-generated. The companies, people and data shown are fictional.
 
 ## LinkedIn
 
-How many systems does it take to get from the first lead to the final payment? With HotCRM, just one. Lead conversion, approval of large deals, contracts, invoices and payments, in under ninety seconds.
+How many systems does it take to get from the first lead to the final payment? With HotCRM, just one. Lead conversion, approval of large deals, contracts, invoices and payments, in about eighty seconds.
