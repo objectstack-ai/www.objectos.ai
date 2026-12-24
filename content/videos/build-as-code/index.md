@@ -1,13 +1,20 @@
 ---
-title: "Built with clicks, ready for developers"
-description: "Everything built in the browser has source. Keep it in Git, and let Claude Code take it further."
-hook: "Can developers take over an app built with clicks?"
-status: draft
+title: Built with clicks, ready for developers
+description: Everything built in the browser has source. Keep it in Git, and let Claude Code take it further.
+hook: Can developers take over an app built with clicks?
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.0.0
 cover: ./cover.en.jpg
 channels: []
+duration: 56
+video:
+  url: https://media.objectos.ai/build-as-code/en/af1e66f84b-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 54983028
+date: 2026-12-24
 ---
 
 Business people build in the browser, developers continue with their own tools, and both work on the same definition. The last lesson hands the app to the developers.
