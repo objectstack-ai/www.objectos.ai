@@ -161,4 +161,22 @@ const courses = defineCollection({
   }),
 });
 
-export const collections = { blog, videos, courses };
+// A page that gathers films on one subject, in the order to watch them:
+// `content/topics/<topic>/index[.<locale>].md`.
+const topics = defineCollection({
+  loader: glob({
+    pattern: '*/index*.md',
+    base: './content/topics',
+    generateId: ({ entry }) => entry.replace(/\.md$/, '').replace(/\/index(\.[\w-]+)?$/, '$1'),
+  }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    status: z.enum(['draft', 'published', 'archived']),
+    date: z.coerce.date().optional(),
+    // Folder names in content/videos. A film may be in more than one topic.
+    films: z.array(z.string()).min(1),
+  }),
+});
+
+export const collections = { blog, videos, courses, topics };
