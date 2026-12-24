@@ -1,0 +1,264 @@
+---
+title: "Snowflake、Databricks 本体语义层建设：什么时候就够了？"
+description: "数据平台上的本体语义层说明数据是什么意思，运营本体还能动手改记录。实测中，一次暂停把未结订单总额从 134,000 降到 92,000。"
+author: ObjectStack Team
+date: 2027-01-08
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 本体
+  - 语义层
+  - Snowflake
+  - Databricks
+---
+
+**简短的回答。** 如果要做的事是「回答」，Snowflake 或 Databricks 里的本体语义层就够了：每个业务用语和数字只有一个公认的含义，数据就用已经在那里的数据。如果要做的事是「动手」，就再加一个运营本体：暂停一张订单、批准一笔退款，每次改动都有具名的人负责，也有规则把关。需要后者，不等于要丢掉前者。在我们的测试里，同一份小小的应用定义先回答了未结订单有多少钱，又让采购员暂停了一张订单，拒绝了分析师，再问一次时给出了更低的合计。
+
+*基于 ObjectStack 19.0.0 实测，即 2026 年 12 月 21 日新安装得到的版本。所有调用都由脚本发出，没有语言模型参与。Snowflake 和 Databricks 都没有实测：本文关于它们的说法来自各自的公开页面，阅读日期为 2026 年 12 月 21 日。ObjectStack 是我们做的产品。*
+
+## 同叫「本体」，做的是两件事
+
+这里说的**本体**，是对你的业务的一份书面定义：有哪些东西（订单、供应商、客户），描述它们的词是什么意思，它们之间有什么关系。现在有两类产品都用这个词，做的却是不同的事。
+
+- **数据平台上的本体层**架在数据仓库的表之上。数据仓库是公司汇集数据做分析的大型存储。它告诉人和 AI Agent（替人办事的 AI 程序）「净收入」或「活跃客户」是什么意思，该信哪张表、哪个指标。
+- **运营本体**是一个在用的应用所依据的定义。它保存正在使用的记录，还定义**动作**（有名字的改动，例如「把这张订单暂停」）、谁可以执行这些动作，以及改动必须满足的规则。
+
+一个循环就能把两者分开，我们叫它「**问、做、再问**」测试：提一个问题，根据答案采取行动，再问同一个问题。如果同一份定义能带你走完三步，它就是运营本体。如果中间那一步发生在别的系统里，它就是用来回答问题的一层。这是描述，不是打分。很多公司只需要答案。
+
+## Snowflake 和 Databricks 自己怎么说
+
+**Snowflake：Business Ontology。** [官方文档](https://docs.snowflake.com/en/user-guide/snowflake-horizon/business-ontology)称它是 Horizon Catalog 中受治理的含义层（原文：`the governed meaning layer in Horizon Catalog`）。它目前是公开预览版（开放给客户试用，尚未定型），正在分阶段推出。数据管家，也就是负责维护定义的人，为每个概念批准一份定义，建立概念之间的关系，再把每个概念关联到实现它的表、视图、列和 Semantic Views。[Semantic Views](https://docs.snowflake.com/en/user-guide/views-semantic/overview) 是定义和计算指标的地方，文档说它们仍是可执行的指标层（`remain the executable metric layer`）。这一页也写明了该功能不是什么：它不是运营动作层（`an operational action layer`），当前预览版也不提供带动作的运营本体（`an operational ontology with actions`）。本文划的线与此相近。
+
+**Databricks：Unity Ontology。** 它[于 2026 年 12 月 16 日推出](https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every)，由 Genie Ontology 演进而来，文档称它是为你所有 AI Agent 打造的统一上下文层（[`the unified context layer built for all of your AI agents`](https://docs.databricks.com/aws/en/unity-ontology)），受 Unity Catalog 权限管理。公告说，它现在已可在所有 Databricks 工作区使用。它把人定义的知识（指标视图、域、页面）与从仪表板和查询中自动学到的知识合在一起。AI Agent 通过[五个工具](https://docs.databricks.com/aws/en/agents/mcp-tools/unity-ontology)使用它：搜索本体、读取一项内容、列出域、保存一份由人来发布的草稿页面，以及发送反馈。所以 Agent 可以改进本体里的知识。按那里的描述，这五个工具都不会改动订单之类的业务记录。Databricks 已宣布这一点会改变：[2026 年 12 月 16 日的一篇文章](https://www.databricks.com/blog/introducing-ontology-manager-control-plane-your-enterprise-ontology)说，动作很快会成为本体的新组成部分（`Soon, actions will become a new building block of the ontology.`）。在我们阅读的那一天，这还是计划，不是可以使用的功能。Databricks 确实把本体说成是为「答案和行动」提供上下文（[`answers and actions`](https://www.databricks.com/product/unity-ontology)）；在我们读过的页面里，行动本身要通过其他工具完成。至于在其他应用中执行操作，Databricks [指向](https://www.databricks.com/blog/introducing-unity-ontology-open-governed-context-layer-enterprise-ai) Unity Gateway，由它管理 Agent 与这些应用的实时连接。
+
+| | 数据平台上的本体层 | 运营本体（这里指 ObjectStack） |
+|:--|:--|:--|
+| 主要工作 | 统一含义，找到可信的数字 | 运行流程，并记录每次改动 |
+| 定义什么 | 术语、指标、实体、关系、写成文字的政策和业务规则、到数据的关联 | 记录、关系、动作、权限、每次改动时都会检查的规则 |
+| 最擅长的数据 | 来自多个系统的大量历史数据 | 它所运行流程的当前记录 |
+| AI Agent 从中得到什么 | 用于回答、也用于在别处行动的定义、来源和上下文 | 可读取的记录，以及可调用的具名动作。每次调用都按其用户的权限检查 |
+| 通常由谁负责 | 数据管家和分析师 | 负责该流程的团队，与 IT 一起 |
+
+更完整的定义见[本体、语义层与知识图谱的比较](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)，以及[可执行本体与知识本体的比较](/zh-Hans/blog/executable-ontology-vs-knowledge-ontology/)。
+
+## 我们运行了什么
+
+我们做了一个小型采购应用，有六张订单和三家供应商。订单存在应用里。供应商各有一个风险评分，存在另一个独立的数据库中，用来代替数据仓库：它只是一个小小的本地文件，不是 Snowflake，也不是 Databricks。应用读取这个文件，但不可以写入。有两个人使用这个应用：分析师 Ana，可以读订单和供应商；采购员 Bea，还可以修改订单。每个问题和每个动作都走 AI Agent 会用的那条连接，使用本人自己的访问密钥。准备数据和读取审计日志（应用对谁做了什么的记录），则由脚本通过应用的普通程序接口完成。
+
+| 我们做了什么 | 系统怎么回答 | 对你意味着什么 |
+|:--|:--|:--|
+| 以 Ana 的身份，按状态询问订单金额 | 未结：134,000，5 张订单。已收货：9,000，1 张订单。 | 分析类问题能回答。到这里为止，仓库里的本体层同样胜任。 |
+| 以 Ana 的身份，询问哪些供应商的风险评分在 70 以上 | 一家，Birch Fasteners，82 分。它有两张未结订单。 | 评分实时来自外部数据库，订单来自应用。 |
+| 以 Ana 的身份，试着暂停其中金额较大的那张 | 被拒绝：没有权限。 | 能看到数字，不等于有权据此行动。 |
+| 以 Bea 的身份做同样的事，并给出理由 | 完成。订单已暂停，理由存在订单上。 | 回答问题的那份定义，也承载了这次改动。 |
+| 以 Ana 的身份，把第一个问题再问一次 | 未结：**92,000**，4 张订单。暂停：42,000，1 张订单。 | 下一个答案已经包含这次动作。中间不需要复制或刷新任何东西。 |
+| 以 Bea 的身份，试着暂停一张已收货的订单 | 被拒绝：`A received order cannot change status.`（已收货的订单不能改变状态） | 有权限的人也要遵守规则。 |
+| 打开被暂停订单的审计日志 | Bea 的改动（含新旧值）和 Ana 被拒绝的尝试，各带用户 ID 和时间 | 你可以说明谁改了什么，以及谁试过。 |
+| 先以 Bea、再以管理员的身份，试着修改供应商的风险评分 | 都被拒绝：应用把外部来源当作只读。 | 无论谁提出，应用都不能覆盖评分。拒绝来自应用中对该来源的只读设置。 |
+
+重点在第四行和第五行。总额减少 42,000，是因为一个有权行动的人，在规则之下，在回答问题的同一个系统里动了手。
+
+有一个限制必须和这个结果放在一起说。暂停动作并不是修改订单的唯一途径。Bea 可以编辑订单，所以她的 Agent 也有一个通用的「更新记录」工具，我们用它把一张订单的金额从 15,500 改成了 1，系统没有要求给理由。要堵住这条路，得由你在权限或规则里写明，它不会自动发生。
+
+## 仓库一侧的本体层要做到后半段，还需要什么
+
+两个平台都不只能做分析，也都提供构建应用的部件。以下是我们对其文档的解读，不是测试。
+
+- **存放当前记录的地方。** Snowflake 提供 [hybrid tables](https://docs.snowflake.com/en/user-guide/tables-hybrid)，列出的用途包括轻量的事务型应用（`Lightweight transactional applications`），还有 [Snowflake Postgres](https://docs.snowflake.com/en/user-guide/snowflake-postgres/about)。Databricks 提供 [Lakebase](https://docs.databricks.com/aws/en/oltp/projects)，这是一个托管的 Postgres 数据库，面向实时事务型应用（`real-time transactional applications`）。
+- **动作本身。** 在 Snowflake 中，[自定义工具](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-manage)让 Agent 调用你编写的存储过程（保存在数据库里的程序）。在 Databricks 中，你可以[构建自定义工具](https://docs.databricks.com/aws/en/agents/mcp-tools)，或用 [Databricks Apps](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/) 做一个完整的界面。
+- **按谁的权限算。** Snowflake 的存储过程[默认以所有者的权限运行，也可以选择调用者的权限](https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-rights)。Databricks 的应用可以[以自身的身份，或以使用者的身份行动](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)。两种都可行，但每个动作都得有人有意识地做出选择。
+- **规则。** 「已收货的订单不能暂停」要写进动作的代码，或写成表上的检查。
+- **谁做了什么的记录。** Snowflake 的 [Access History](https://docs.snowflake.com/en/user-guide/access-history)（需 Enterprise Edition 或更高版本）可以查出是哪个用户对某张表执行了写入。Databricks 的[审计日志](https://docs.databricks.com/aws/en/admin/account-settings/audit-logs)记录账户和工作区事件；对于在 Lakebase 数据库内部运行的 SQL，该页面描述的日志适用于使用其合规安全配置文件并选用 HIPAA 标准的工作区。Lakebase 还可以保存完整的变更历史（公开预览功能）。我们没有核对其中哪些覆盖哪种表，而暂停的理由要由你自己存。
+
+有能力的团队可以把这些全做出来，结果应该能通过「问、做、再问」测试。我们没有做过。到了那一步，团队是在设计并维护一个应用。在我们读过的文档里，本体层提供含义，也包括作为上下文写下来的业务规则：Snowflake 有「政策」这种概念，Databricks 则把业务规则列为其本体会学习的内容之一。动作、执行规则的检查以及身份的选择，由你的代码提供。这说的是我们阅读时已经可用的部分；在 Databricks 上，已宣布的动作可能会把其中一部分工作移进本体。
+
+## 你需要哪一个？
+
+**留在仓库里的本体层，如果**人们主要是提问，问题跨越多个系统和多年历史，后续处理也已经在你满意的系统里进行。如果你的问题是两张仪表板的收入对不上，运营本体解决不了它。
+
+**加一个运营本体，如果**答案本该触发工作，而这些工作现在靠电子表格、邮件或旧工具完成，并且你需要说明是谁做的。如果 AI Agent 不只要回答、还要行动，也是同样的道理。如果你用的是 Databricks，先看看它宣布的动作是否已经推出、能否覆盖你的场景。
+
+**两个都用，如果**仓库计算出的东西正是流程所需要的。这就是我们测试的模式，只是用一个本地文件代替了仓库：评分在一处产生，在另一处只读取、不编辑。我们没有连接 Snowflake 或 Databricks。我们把外部数据库里的评分从 82 改成 55 之后，Ana 下一次读取看到的就是 55。让每个事实只有一个家：评分和历史在仓库，订单及其状态在应用。来源数据是实时读取还是按计划复制，是[另一个决定](/zh-Hans/blog/should-you-federate-external-data-or-copy-it-in/)；[在现有数据库上加一层业务层的文章](/zh-Hans/blog/ai-business-layer-over-an-existing-database/)详细讲了实时读取这个选项。
+
+## 全部放在仓库里做的理由
+
+什么都不加，也有很充分的理由。
+
+- **数据已经在那里**，连同它的访问规则、负责人和懂它的人。多一个系统，就多一套要维护正确的权限。
+- **改动可以直接落在分析旁边。** Snowflake 说 hybrid tables 可以与它的其他表做连接，而且不需要联邦查询（[`No federation is required`](https://docs.snowflake.com/en/user-guide/tables-hybrid)）。Databricks 说 Lakebase 可以[把变更存成 Delta 表](https://docs.databricks.com/aws/en/oltp/projects)，也就是其湖仓使用的表，供之后分析（公开预览）。在那里构建的动作，可以让你没有任何东西需要从另一个系统同步回来。我们的则需要一条回传通道。
+- **分析师对它很熟。** 一份他们能读、能改的定义，胜过一份更好却看不懂的。
+- **它看得到整个公司。** 应用只了解自己的流程。仓库可以把这个流程与财务、客服和十年的历史连在一起。
+- **两家厂商都已提供 Agent。** Snowflake 和 Databricks 的 Agent 可以调用你构建的工具，所以对喜欢自己编写工具的团队来说，这个差距可能没那么重要。Databricks 还计划把动作放进本体本身。
+
+如果你只有一两个简单的动作，又有很强的数据工程团队，在现有平台上构建是合理的选择。动作、角色和规则越多，单独设一个运营本体的理由就越充分，因为在 ObjectStack 里，每一项都是一段可供审阅的简短定义。我们没有在这两个平台上构建同样的动作，所以无法比较工作量。
+
+## 这不解决什么
+
+- **具名动作不是唯一的入口。** Bea 可以编辑订单，所以她的 Agent 也有一个通用的「更新记录」工具，我们用它把一张订单的金额从 15,500 改成了 1。如果只应由该动作修改订单，就必须做出这个决定，并写进权限或规则。
+- **它不能取代数据仓库。** ObjectStack 不是为扫描几十个系统、多年的数据而设计的。我们只测了六张订单，没有测数据量和速度。
+- **它不能开箱即连 Snowflake 或 Databricks。** 19.0.0 文档中的数据库驱动不包括这两家。我们的外部来源是一个小小的本地文件，所以真实连接仍未测试。两家厂商也都提供 Postgres 数据库，ObjectStack 的文档里有 Postgres 驱动，但这条路我们同样没有试过。
+- **仓库不会自己知道订单被暂停了。** 改动在应用里。如果董事会报表来自仓库，你仍需要一条回传通道。
+- **Agent 可能会看到它无权执行的动作。** Ana 的 Agent 在列表里看到了 `Put on Hold`，直到尝试时才被拒绝。我们已[报告此问题](https://github.com/objectstack-ai/objectstack/issues/42678)。
+- **它不替你决定用语的含义。** 什么算未结订单，仍得有人来定。
+
+## 让你的 Agent 动手试
+
+挑一个流程：仓库给出的答案本该触发工作的那种。让编程 Agent 定义它的记录、一个动作、一条规则和两个角色，并把仓库里的表作为只读来源。在别人使用之前，先自己跑一遍「问、做、再问」测试。[如何让你的 Agent 使用 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) 讲了配置方法，[什么时候不该使用可执行业务本体](/zh-Hans/blog/when-not-to-use-an-executable-business-ontology/)列出了应当止步的情形。
+
+*Snowflake、Databricks 及其产品名称是其各自所有者的商标，本文提到的其他名称亦然。ObjectStack 与这两家公司均无关联。*
+
+{/* the-proof */}
+## 证据
+
+2026-12-21 在一个新应用上运行，应用由 `npm create objectstack@latest` 创建，用 `objectstack dev` 启动。一个 shell 脚本把每个问题和动作发给应用的 Agent 端点（MCP，AI Agent 调用工具所用的协议）。创建订单和用户、读取审计日志则通过 REST API 完成。响应有删减，`…` 表示删节。`npm view @objectstack/cli dist-tags` 的回答是 `{ next: '19.0.0', latest: '19.0.0' }`。
+
+### 定义
+
+外部来源，以及从中读取的供应商对象：
+
+```ts
+export const Warehouse = defineDatasource({
+  name: 'warehouse',
+  label: 'Warehouse (stand-in)',
+  driver: 'sqlite',
+  schemaMode: 'external',
+  config: { filename: './warehouse.db' },
+  external: { allowWrites: false, validation: { onMismatch: 'fail', checkOnBoot: true } },
+  active: true,
+});
+
+export const supplier = ObjectSchema.create({
+  name: 'procurement_supplier',
+  …
+  sharingModel: 'public_read',
+  datasource: 'warehouse',
+  external: {
+    remoteName: 'supplier_scores',
+    columnMap: { supplier_id: 'id', supplier_name: 'name' },
+  },
+  …
+});
+```
+
+订单的状态规则、动作，以及回答问题的指标：
+
+```ts
+validations: [
+  {
+    name: 'received_is_final',
+    type: 'state_machine',
+    field: 'status',
+    initialStates: ['open'],
+    transitions: { open: ['on_hold', 'received'], on_hold: ['open'], received: [] },
+    message: 'A received order cannot change status.',
+  },
+],
+```
+
+```ts
+const holdOrder: UI.Action = {
+  name: 'procurement_hold_order',
+  label: 'Put on Hold',
+  objectName: 'procurement_order',
+  operation: 'update',
+  patch: { status: 'on_hold' },
+  params: [{ field: 'hold_reason', required: true }],
+  visible: P`record.status == 'open'`,
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Put an open purchase order on hold, with the reason, …' },
+};
+```
+
+```ts
+measures: [
+  { name: 'order_value', label: 'Order value', aggregate: 'sum', field: 'amount', … },
+  { name: 'order_count', label: 'Orders', aggregate: 'count', … },
+],
+```
+
+Ana 的权限集允许读取两个对象。Bea 的权限集在订单上另加 `allowEdit: true` 和 `writeScope: 'org'`。`objectstack validate` 通过了 92 条规则，有五条警告：三个没有任何界面显示的供应商字段，以及两个没有列表视图的对象。
+
+### 问、做、再问
+
+```text
+# ANA  query_dataset procurement_order_metrics, order_value + order_count by status
+{"status":"Open","order_value":134000,"order_count":5}
+{"status":"Received","order_value":9000,"order_count":1}
+"sourceLine": "Metrics: Order value, Orders (dataset: Purchase Order Metrics); grouped by: Status"
+
+# ANA  query_records procurement_supplier where {"risk_score":{"$gte":70}}
+{"region":"NA","late_rate":0.31,"risk_score":82,"id":"S-02","name":"Birch Fasteners"}
+
+# ANA  query_records procurement_order where {"supplier":"S-02","status":"open"}
+(summary) 2 records: PO-1004 (15500), PO-1002 (42000)
+
+# ANA  run_action procurement_hold_order on PO-1002, hold_reason "Supplier risk score 82"
+{"error":{"code":"PERMISSION_DENIED","message":"You do not have permission to perform this action. …","status":403}}
+
+# BEA  the same call
+{"ok":true,"action":"procurement_hold_order", … "name":"PO-1002","supplier":"S-02","amount":42000,"status":"on_hold","hold_reason":"Supplier risk score 82"}
+
+# ANA  the first question again
+{"status":"On hold","order_value":42000,"order_count":1}
+{"status":"Open","order_value":92000,"order_count":4}
+{"status":"Received","order_value":9000,"order_count":1}
+```
+
+另外两次拒绝，都是以 Bea 的身份：
+
+```text
+# hold PO-1005, already received
+{"error":{"code":"VALIDATION_FAILED","message":"A received order cannot change status.","status":400}}
+
+# hold PO-1004 without a reason
+{"error":{"code":"VALIDATION_ERROR","message":"Invalid action params: Action param \"hold_reason\" is required","status":400}}
+```
+
+### PO-1002 的审计日志
+
+由管理员从 `sys_audit_log` 读取。日志存的是用户 ID，这里换成了姓名。时间为 UTC。Ana 自己读取日志的请求被拒绝了。
+
+```text
+22:55:06.692  create             admin
+22:55:11.522  action_invocation  Ana  {"action_name":"procurement_hold_order", … "outcome":"failed","status":403,"error_code":"PERMISSION_DENIED"}
+22:55:11.618  update             Bea  {"status":"open","hold_reason":null} -> {"status":"on_hold","hold_reason":"Supplier risk score 82"}
+22:55:11.622  action_invocation  Bea  {"action_name":"procurement_hold_order", … "outcome":"succeeded"}
+```
+
+### 外部来源保持只读，并且是实时的
+
+```text
+# BEA, then ADMIN  update_record procurement_supplier S-02 {"risk_score":10}   (same answer)
+{"error":{"code":"EXTERNAL_WRITE_FORBIDDEN","message":"Write 'update' blocked on object 'procurement_supplier': datasource 'warehouse' is external (schemaMode=external). Requires datasource.external.allowWrites=true (got false) AND object.external.writable=true (got false).","status":403}}
+
+# in the source file itself
+before: ('S-02', 'Birch Fasteners', 'NA', 0.31, 82)
+after:  ('S-02', 'Birch Fasteners', 'NA', 0.31, 55)
+
+# ANA  get_record procurement_supplier S-02
+{"region":"NA","late_rate":0.31,"risk_score":55,"id":"S-02","name":"Birch Fasteners"}
+```
+
+### 同样可行的通用更新
+
+```text
+# BEA  update_record procurement_order PO-1004 {"amount":1}
+{ … "name":"PO-1004","supplier":"S-02","amount":1,"status":"open", … }
+```
+
+### 没有测量的内容
+
+- Snowflake 和 Databricks：没有账户，没有查询，没有 Agent。
+- ObjectStack 到任何数据平台的连接。
+- 由语言模型来选择或组织这些调用。
+- 应用的界面；所有调用都走程序接口。
+- 通用更新工具能否在不给理由的情况下暂停订单，以及审计日志如何记录一次通用更新。
+- 数据量、速度，或多人同时使用。
+
+### 来源
+
+厂商页面于 2026 年 12 月 21 日阅读并保存，链接放在引用处。两款本体产品都很新，仍在变化，做决定前请查看最新页面。ObjectStack 部分取自 19.0.0 标签：[外部数据源](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/external-datasources.mdx)（实时读取，以及需要打开两个开关的写入）、[作为工具的动作](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx)和[数据库驱动](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/drivers.mdx)。

@@ -1,0 +1,264 @@
+---
+title: "Snowflake・Databricks のオントロジー層、どこまでで十分か？"
+description: "データ基盤のオントロジー層はデータの意味を定め、運用オントロジーは記録も変える。実測では保留 1 件で未処理の発注が 134,000 から 92,000 に減った。"
+author: ObjectStack Team
+date: 2027-01-08
+status: published
+topic: integration-data
+audience: it
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - オントロジー
+  - セマンティックレイヤー
+  - Snowflake
+  - Databricks
+---
+
+**短い答え。** 目的が「答えること」なら、Snowflake や Databricks のオントロジー層で十分です。業務用語と数字のそれぞれに、合意された意味を一つずつ、すでにあるデータの上に定めます。目的が「動くこと」なら、運用オントロジーを加えます。発注の保留や返金の承認のように、変更のたびに名前のある担当者と規則が付く仕事です。後者が必要でも、前者を捨てる理由にはなりません。私たちのテストでは、一つの小さなアプリ定義が未処理の発注額を答え、購買担当者に 1 件を保留させ、アナリストは拒否し、もう一度聞くと減った合計を返しました。
+
+*ObjectStack 19.0.0（2026 年 12 月 21 日の新規インストールで入ったバージョン）で測定。呼び出しはスクリプトによるもので、言語モデルは使っていません。Snowflake と Databricks は測定していません。両社に関する記述は、2026 年 12 月 21 日に読んだ公開ページに基づきます。ObjectStack は私たちの製品です。*
+
+## 「オントロジー」という一つの言葉、二つの仕事
+
+ここでいう**オントロジー**とは、業務を書き表した定義です。何が存在するか（発注、仕入先、顧客）、それを指す言葉が何を意味するか、互いにどう関係するかを定めます。いま 2 種類の製品がこの言葉を使っていますが、している仕事は違います。
+
+- **データ基盤上のオントロジー層**は、データウェアハウス（会社が分析用にデータを集める大きな保管場所）のテーブルの上に載ります。人や AI エージェント（人に代わって働く AI プログラム）に、「純売上」や「アクティブ顧客」が何を意味し、どのテーブルや指標を信頼すべきかを伝えます。
+- **運用オントロジー**は、動いているアプリケーションの土台になる定義です。現在の記録を持ち、さらに**アクション**（「この発注を保留にする」のような名前付きの変更）、それを実行できる人、変更が満たすべき規則も定めます。
+
+一つのループが両者を分けます。私たちは「**聞く・動く・また聞く**」テストと呼びます。質問し、答えに基づいて動き、同じ質問をもう一度します。同じ定義で三つの段階すべてを通せるなら、それは運用オントロジーです。真ん中の段階が別のシステムで起きるなら、答えるための層です。これは説明であって、採点ではありません。答えだけで足りる会社も多くあります。
+
+## Snowflake と Databricks 自身の説明
+
+**Snowflake：Business Ontology。** [ドキュメント](https://docs.snowflake.com/en/user-guide/snowflake-horizon/business-ontology)は、Horizon Catalog の統制された意味の層と説明しています（`the governed meaning layer in Horizon Catalog`）。現在はパブリックプレビュー（顧客が試せるが完成前の段階）で、段階的に提供されています。データスチュワード（定義を管理する人）が概念ごとに一つの定義を承認し、概念どうしを関係づけ、それを実装するテーブル、ビュー、列、Semantic Views に結び付けます。指標を定義し計算する [Semantic Views](https://docs.snowflake.com/en/user-guide/views-semantic/overview) は、引き続き実行可能な指標の層だとされています（`remain the executable metric layer`）。このページは、この機能が何でないかも述べています。業務アクションの層ではなく（`an operational action layer`）、このプレビューはアクションを備えた運用オントロジーも提供しません（`an operational ontology with actions`）。この記事もよく似た線を引いています。
+
+**Databricks：Unity Ontology。** Genie Ontology の発展形として [2026 年 12 月 16 日に発表](https://www.databricks.com/company/newsroom/press-releases/databricks-introduces-unity-ontology-open-governed-context-every)されました。すべての AI エージェントのための統一コンテキスト層と説明され（[`the unified context layer built for all of your AI agents`](https://docs.databricks.com/aws/en/unity-ontology)）、Unity Catalog の権限で管理されます。発表によれば、すべての Databricks ワークスペースですでに利用できます。人が定義する知識（メトリックビュー、ドメイン、ページ）と、ダッシュボードやクエリから自動で学ぶ知識を組み合わせます。AI エージェントは[五つのツール](https://docs.databricks.com/aws/en/agents/mcp-tools/unity-ontology)でこれを使います。オントロジーの検索、項目の読み取り、ドメインの一覧、人が公開するページの下書き保存、フィードバックの送信です。つまりエージェントはオントロジーの知識を改善できます。そこでの説明を読むかぎり、五つのどれも発注のような業務記録は変更しません。Databricks は、これが変わると発表しています。[2026 年 12 月 16 日付の記事](https://www.databricks.com/blog/introducing-ontology-manager-control-plane-your-enterprise-ontology)によれば、アクションは近くオントロジーの新しい構成要素になります（`Soon, actions will become a new building block of the ontology.`）。私たちが読んだ日の時点では計画であり、使える機能ではありませんでした。Databricks はオントロジーを「答えとアクション」のためのコンテキストとして紹介しています（[`answers and actions`](https://www.databricks.com/product/unity-ontology)）。私たちが読んだページでは、アクション自体は別のツールを通じて実行されます。ほかのアプリケーションで操作する場合について、Databricks は [Unity Gateway を挙げており](https://www.databricks.com/blog/introducing-unity-ontology-open-governed-context-layer-enterprise-ai)、これがエージェントとの実際の接続を管理します。
+
+| | データ基盤上のオントロジー層 | 運用オントロジー（ここでは ObjectStack） |
+|:--|:--|:--|
+| 主な仕事 | 意味をそろえ、信頼できる数字を見つける | プロセスを動かし、変更を一つずつ記録する |
+| 定義するもの | 用語、指標、エンティティ、関係、文章にした方針と業務ルール、データへのリンク | 記録、関係、アクション、権限、変更のたびに検査される規則 |
+| 得意なデータ | 多数のシステムから集めた大量の履歴 | 自分が動かすプロセスの現在の記録 |
+| AI エージェントが得るもの | 答えのため、またほかの場所でのアクションのための定義、出典、コンテキスト | 読める記録と、呼び出せる名前付きアクション。呼び出しごとに利用者の権限を検査 |
+| 通常の責任者 | データスチュワードとアナリスト | プロセスを持つチームと IT 部門 |
+
+より詳しい定義は、[オントロジー、セマンティックレイヤー、ナレッジグラフの比較](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)と、[実行可能オントロジーと知識オントロジーの比較](/ja/blog/executable-ontology-vs-knowledge-ontology/)にあります。
+
+## 実行したこと
+
+発注 6 件と仕入先 3 社を持つ小さな購買アプリを作りました。発注はアプリの中にあります。リスク点数を持つ仕入先は、ウェアハウスの代わりとなる別のデータベースにあります。実体は小さなローカルファイルで、Snowflake でも Databricks でもありません。アプリはこのファイルを読みますが、書き込みはできません。アプリを使うのは二人です。発注と仕入先を読めるアナリストの Ana と、発注の変更もできる購買担当者の Bea です。質問とアクションはすべて、AI エージェントが使う接続を通し、本人のアクセスキーで実行しました。データの準備と監査ログ（誰が何をしたかのアプリの記録）の読み取りは、アプリの通常のプログラム用インターフェースを使いました。
+
+| したこと | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| Ana として、状態ごとの発注額を質問 | 未処理：134,000、5 件。受領済み：9,000、1 件。 | 分析の質問に答えられる。ここまではウェアハウスの層でも同じように役立つ。 |
+| Ana として、リスク点数が 70 以上の仕入先を質問 | 1 社、Birch Fasteners、82 点。未処理の発注が 2 件あった。 | 点数は外部データベースからその場で、発注はアプリから届いた。 |
+| Ana として、2 件のうち大きいほうの保留を試みる | 拒否：権限がない。 | 数字を読めても、それに基づいて動く権利が付くわけではない。 |
+| Bea として、理由を添えて同じことを実行 | 完了。発注は保留になり、理由も保存された。 | 質問に答えた定義が、変更も担った。 |
+| Ana として、最初の質問をもう一度 | 未処理：**92,000**、4 件。保留：42,000、1 件。 | 次の答えにはアクションが反映済み。間にコピーも更新も要らなかった。 |
+| Bea として、受領済みの発注の保留を試みる | 拒否：`A received order cannot change status.`（受領済みの発注は状態を変えられない） | 権限のある人にも規則は適用される。 |
+| 保留にした発注の監査ログを開く | 新旧の値が付いた Bea の変更と、拒否された Ana の試み。どちらもユーザー ID と時刻付き | 誰が何を変え、誰が試みたかを示せる。 |
+| Bea として、次に管理者として、仕入先のリスク点数の変更を試みる | どちらも拒否：アプリは外部ソースを読み取り専用として扱う。 | 誰が頼んでもアプリは点数を上書きできない。拒否の元は、アプリ側でそのソースに付けた読み取り専用の設定。 |
+
+要点は 4 行目と 5 行目です。合計が 42,000 減ったのは、動く権利のある人が、規則のもとで、質問に答えたのと同じシステムの中で動いたからです。
+
+この結果のすぐ隣に、限界を一つ置いておきます。発注を変える方法は保留アクションだけではありませんでした。Bea は発注を編集できるので、彼女のエージェントは汎用の「レコード更新」ツールも持っていました。それを使って、私たちはある発注の金額を 15,500 から 1 に変えました。理由は聞かれませんでした。この経路を閉じるかどうかは、権限か規則に書いて決めることであり、自動では閉じません。
+
+## ウェアハウス側の層が後半をこなすには何が要るか
+
+どちらのプラットフォームも分析専用ではなく、アプリケーションを作る部品を提供しています。以下は両社のドキュメントを読んだもので、テストではありません。
+
+- **現在の記録の置き場所。** Snowflake には[ハイブリッドテーブル](https://docs.snowflake.com/en/user-guide/tables-hybrid)があり、用途の一つに軽量なトランザクション型アプリケーションが挙げられています（`Lightweight transactional applications`）。[Snowflake Postgres](https://docs.snowflake.com/en/user-guide/snowflake-postgres/about) もあります。Databricks には [Lakebase](https://docs.databricks.com/aws/en/oltp/projects) があります。リアルタイムのトランザクション型アプリケーション向けの、マネージド Postgres データベースです（`real-time transactional applications`）。
+- **アクションそのもの。** Snowflake では、[カスタムツール](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-agents-manage)を使って、自分で書いたストアドプロシージャ（データベースに保存したプログラム）をエージェントに呼び出させます。Databricks では、[カスタムツールを作る](https://docs.databricks.com/aws/en/agents/mcp-tools)ことも、[Databricks Apps](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/) で画面全体を作ることもできます。
+- **誰の権限で動くか。** Snowflake のプロシージャは、[既定では所有者の権限で、選べば呼び出し元の権限で](https://docs.snowflake.com/en/developer-guide/stored-procedure/stored-procedures-rights)動きます。Databricks のアプリは、[アプリ自身として、または使っている人として](https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth)動けます。どちらも使えますが、アクションごとに誰かが意識して選ぶ必要があります。
+- **規則。** 「受領済みの発注は保留にできない」は、アクションのコードか、テーブルの検査に書きます。
+- **誰がしたかの記録。** Snowflake の [Access History](https://docs.snowflake.com/en/user-guide/access-history)（Enterprise Edition 以上）は、テーブルに書き込んだユーザーを特定できます。Databricks の[監査ログ](https://docs.databricks.com/aws/en/admin/account-settings/audit-logs)はアカウントとワークスペースのイベントを記録します。Lakebase データベース内で実行された SQL については、コンプライアンスセキュリティプロファイルを HIPAA 標準で使うワークスペースでの記録が説明されています。Lakebase は変更履歴全体を保存することもできます（パブリックプレビューの機能）。どれがどの種類のテーブルを対象にするかは確認していません。保留の理由は自分で保存する必要があります。
+
+力のあるチームならすべて作れますし、結果は「聞く・動く・また聞く」テストに通るはずです。私たちは作っていません。そこまで来ると、チームはアプリケーションを設計し、保守していることになります。私たちが読んだドキュメントでは、オントロジー層は意味を提供し、そこにはコンテキストとして書かれた業務ルールも含まれます。Snowflake には「ポリシー」という概念があり、Databricks は業務ルールをオントロジーが学ぶものの一つに挙げています。アクション、規則を守らせる検査、どの身元で動くかの選択は、あなたのコードが担います。これは私たちが読んだ時点で使えたものの説明です。Databricks では、発表されたアクションがこの作業の一部をオントロジーに移す可能性があります。
+
+## どちらが必要か？
+
+**ウェアハウスのオントロジー層にとどまるのは**、主な用途が質問で、その質問が多数のシステムと何年もの履歴にまたがり、その後の作業はすでに満足しているシステムで行われている場合です。二つのダッシュボードで売上が合わないことが悩みなら、運用オントロジーでは直りません。
+
+**運用オントロジーを加えるのは**、答えが仕事のきっかけになるはずなのに、その仕事がいま表計算やメール、古いツールで行われていて、誰がしたかを示す必要がある場合です。答えるだけでなく動いてほしい AI エージェントにも、同じことが言えます。Databricks を使っているなら、発表されたアクションがすでに提供され、自分の用途に足りるかを先に確認してください。
+
+**両方を使うのは**、ウェアハウスの計算結果がプロセスに必要な場合です。私たちがテストしたのはこの形で、ウェアハウスの代わりにローカルファイルを使いました。点数は一か所で作られ、もう一方では読むだけで編集しません。Snowflake や Databricks には接続していません。外部データベースの点数を 82 から 55 に変えると、Ana の次の読み取りは 55 を示しました。事実ごとに置き場所を一つにします。点数と履歴はウェアハウス、発注とその状態はアプリです。ソースをその場で読むか定期的にコピーするかは[別の判断](/ja/blog/should-you-federate-external-data-or-copy-it-in/)で、[既存データベースに業務層を載せる記事](/ja/blog/ai-business-layer-over-an-existing-database/)がその場で読む方法を詳しく扱っています。
+
+## すべてウェアハウスで行うべき理由
+
+何も加えないことにも、強い論拠があります。
+
+- **データはすでにそこにあります。** アクセス規則も、責任者も、データをよく知る人もいます。二つ目のシステムは、正しく保つべき権限がもう一組増えることを意味します。
+- **変更が分析のすぐ隣に届きます。** Snowflake は、ハイブリッドテーブルをほかのテーブルと結合でき、フェデレーションは不要だとしています（[`No federation is required`](https://docs.snowflake.com/en/user-guide/tables-hybrid)）。Databricks は、Lakebase が[変更を Delta テーブルとして保存](https://docs.databricks.com/aws/en/oltp/projects)できるとしています。レイクハウスが使うテーブルで、後の分析に使えます（パブリックプレビュー）。そこに作ったアクションなら、別のシステムから同期し戻すものが何も残らないこともあります。私たちの方式には送り返す仕組みが要ります。
+- **アナリストが使い慣れています。** 自分で読んで直せる定義は、優れていても読めない定義より価値があります。
+- **会社全体が見えます。** アプリが知っているのは自分のプロセスです。ウェアハウスは、それを財務やサポート、10 年分の履歴と結び付けられます。
+- **両社ともすでにエージェントを提供しています。** Snowflake と Databricks のエージェントは、あなたが作ったツールを呼び出せます。ツールを書くのが好きなチームにとって、この差はあまり重要でないかもしれません。Databricks は、オントロジー自体にアクションを組み込むことも計画しています。
+
+単純なアクションが一つか二つで、強いデータエンジニアリングチームがあるなら、いまの基盤の上に作るのは妥当な選択です。別に運用オントロジーを置く理由は、アクション、役割、規則が増えるほど強くなります。ObjectStack では、その一つ一つがレビューできる短い定義だからです。どちらの基盤でも同じアクションは作っていないので、手間の比較はできません。
+
+## これが解決しないこと
+
+- **名前付きアクションだけが入口ではありません。** Bea は発注を編集できるので、彼女のエージェントは汎用の「レコード更新」ツールも持ち、それを使って発注の金額を 15,500 から 1 に変えました。発注を変えられるのをアクションだけにしたいなら、そう決めて、権限か規則に書く必要があります。
+- **ウェアハウスの代わりにはなりません。** ObjectStack は、数十のシステムから集めた何年分ものデータを走査するためのものではありません。テストしたのは発注 6 件で、量も速度も測っていません。
+- **そのままでは Snowflake や Databricks に接続できません。** 19.0.0 のドキュメントにあるデータベースドライバーは、どちらも対象外です。外部ソースは小さなローカルファイルだったので、実際の接続は未検証です。両社とも Postgres データベースを提供し、ObjectStack には Postgres ドライバーのドキュメントがありますが、その経路も試していません。
+- **ウェアハウスは保留を自動では知りません。** 変更はアプリの中にあります。取締役会の報告書がウェアハウスから出るなら、送り返す仕組みが引き続き必要です。
+- **実行できないアクションがエージェントに表示されることがあります。** Ana のエージェントの一覧には `Put on Hold` があり、拒否されたのは試したときでした。この点は[報告済み](https://github.com/objectstack-ai/objectstack/issues/42678)です。
+- **言葉の意味までは決めてくれません。** 何を未処理の発注と数えるかは、やはり誰かが決めます。
+
+## エージェントに任せてみる
+
+ウェアハウスの答えが仕事のきっかけになるはずのプロセスを一つ選びます。コーディングエージェントに、その記録、アクション一つ、規則一つ、役割二つを定義させ、ウェアハウスのテーブルは読み取り専用のソースにします。ほかの人が使う前に、「聞く・動く・また聞く」テストを自分で実行してください。設定方法は[エージェントを ObjectStack に向ける方法](/en/blog/how-to-point-your-agent-at-objectstack/)に、やめておくべき場合は[実行可能な業務オントロジーを使うべきでないとき](/ja/blog/when-not-to-use-an-executable-business-ontology/)にあります。
+
+*Snowflake、Databricks とその製品名は、それぞれの所有者の商標です。ここに挙げたほかの名称も同様です。ObjectStack は両社のいずれとも提携していません。*
+
+{/* the-proof */}
+## 証拠
+
+2026-12-21 に、`npm create objectstack@latest` で作り `objectstack dev` で起動した新しいアプリで実行しました。シェルスクリプトが、質問とアクションをすべてアプリのエージェント用エンドポイント（MCP、AI エージェントがツールを呼ぶためのプロトコル）に送りました。発注とユーザーの作成、監査ログの読み取りは REST API を使いました。応答は一部を省き、`…` が省略箇所を示します。`npm view @objectstack/cli dist-tags` の答えは `{ next: '19.0.0', latest: '19.0.0' }` でした。
+
+### 定義
+
+外部ソースと、そこから読む仕入先オブジェクト：
+
+```ts
+export const Warehouse = defineDatasource({
+  name: 'warehouse',
+  label: 'Warehouse (stand-in)',
+  driver: 'sqlite',
+  schemaMode: 'external',
+  config: { filename: './warehouse.db' },
+  external: { allowWrites: false, validation: { onMismatch: 'fail', checkOnBoot: true } },
+  active: true,
+});
+
+export const supplier = ObjectSchema.create({
+  name: 'procurement_supplier',
+  …
+  sharingModel: 'public_read',
+  datasource: 'warehouse',
+  external: {
+    remoteName: 'supplier_scores',
+    columnMap: { supplier_id: 'id', supplier_name: 'name' },
+  },
+  …
+});
+```
+
+発注の状態規則、アクション、質問に答える指標：
+
+```ts
+validations: [
+  {
+    name: 'received_is_final',
+    type: 'state_machine',
+    field: 'status',
+    initialStates: ['open'],
+    transitions: { open: ['on_hold', 'received'], on_hold: ['open'], received: [] },
+    message: 'A received order cannot change status.',
+  },
+],
+```
+
+```ts
+const holdOrder: UI.Action = {
+  name: 'procurement_hold_order',
+  label: 'Put on Hold',
+  objectName: 'procurement_order',
+  operation: 'update',
+  patch: { status: 'on_hold' },
+  params: [{ field: 'hold_reason', required: true }],
+  visible: P`record.status == 'open'`,
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Put an open purchase order on hold, with the reason, …' },
+};
+```
+
+```ts
+measures: [
+  { name: 'order_value', label: 'Order value', aggregate: 'sum', field: 'amount', … },
+  { name: 'order_count', label: 'Orders', aggregate: 'count', … },
+],
+```
+
+Ana の権限セットは両方のオブジェクトの読み取りを許可します。Bea の権限セットは、発注に `allowEdit: true` と `writeScope: 'org'` を加えます。`objectstack validate` は 92 の規則に合格し、警告は五つでした。どの画面にも表示されない仕入先の項目が三つと、一覧ビューのないオブジェクトが二つです。
+
+### 聞く、動く、また聞く
+
+```text
+# ANA  query_dataset procurement_order_metrics, order_value + order_count by status
+{"status":"Open","order_value":134000,"order_count":5}
+{"status":"Received","order_value":9000,"order_count":1}
+"sourceLine": "Metrics: Order value, Orders (dataset: Purchase Order Metrics); grouped by: Status"
+
+# ANA  query_records procurement_supplier where {"risk_score":{"$gte":70}}
+{"region":"NA","late_rate":0.31,"risk_score":82,"id":"S-02","name":"Birch Fasteners"}
+
+# ANA  query_records procurement_order where {"supplier":"S-02","status":"open"}
+(summary) 2 records: PO-1004 (15500), PO-1002 (42000)
+
+# ANA  run_action procurement_hold_order on PO-1002, hold_reason "Supplier risk score 82"
+{"error":{"code":"PERMISSION_DENIED","message":"You do not have permission to perform this action. …","status":403}}
+
+# BEA  the same call
+{"ok":true,"action":"procurement_hold_order", … "name":"PO-1002","supplier":"S-02","amount":42000,"status":"on_hold","hold_reason":"Supplier risk score 82"}
+
+# ANA  the first question again
+{"status":"On hold","order_value":42000,"order_count":1}
+{"status":"Open","order_value":92000,"order_count":4}
+{"status":"Received","order_value":9000,"order_count":1}
+```
+
+拒否をあと二つ、どちらも Bea として：
+
+```text
+# hold PO-1005, already received
+{"error":{"code":"VALIDATION_FAILED","message":"A received order cannot change status.","status":400}}
+
+# hold PO-1004 without a reason
+{"error":{"code":"VALIDATION_ERROR","message":"Invalid action params: Action param \"hold_reason\" is required","status":400}}
+```
+
+### PO-1002 の監査ログ
+
+管理者が `sys_audit_log` から読みました。ログに入っているのはユーザー ID で、ここでは名前に置き換えています。時刻は UTC です。Ana 自身がログを読もうとした要求は拒否されました。
+
+```text
+22:55:06.692  create             admin
+22:55:11.522  action_invocation  Ana  {"action_name":"procurement_hold_order", … "outcome":"failed","status":403,"error_code":"PERMISSION_DENIED"}
+22:55:11.618  update             Bea  {"status":"open","hold_reason":null} -> {"status":"on_hold","hold_reason":"Supplier risk score 82"}
+22:55:11.622  action_invocation  Bea  {"action_name":"procurement_hold_order", … "outcome":"succeeded"}
+```
+
+### 外部ソースは読み取り専用のまま、その場で読まれる
+
+```text
+# BEA, then ADMIN  update_record procurement_supplier S-02 {"risk_score":10}   (same answer)
+{"error":{"code":"EXTERNAL_WRITE_FORBIDDEN","message":"Write 'update' blocked on object 'procurement_supplier': datasource 'warehouse' is external (schemaMode=external). Requires datasource.external.allowWrites=true (got false) AND object.external.writable=true (got false).","status":403}}
+
+# in the source file itself
+before: ('S-02', 'Birch Fasteners', 'NA', 0.31, 82)
+after:  ('S-02', 'Birch Fasteners', 'NA', 0.31, 55)
+
+# ANA  get_record procurement_supplier S-02
+{"region":"NA","late_rate":0.31,"risk_score":55,"id":"S-02","name":"Birch Fasteners"}
+```
+
+### 汎用の更新も通る
+
+```text
+# BEA  update_record procurement_order PO-1004 {"amount":1}
+{ … "name":"PO-1004","supplier":"S-02","amount":1,"status":"open", … }
+```
+
+### 測定していないこと
+
+- Snowflake と Databricks：アカウントもクエリもエージェントも使っていません。
+- ObjectStack からデータ基盤への接続。
+- 言語モデルが呼び出しを選んだり組み立てたりすること。
+- アプリの画面。呼び出しはすべてプログラム用インターフェースを通しました。
+- 汎用の更新ツールで理由なしに発注を保留にできるか、また監査ログが汎用の更新をどう記録するか。
+- データ量、速度、大勢の同時利用。
+
+### 出典
+
+各社のページは 2026 年 12 月 21 日に読んで保存し、使った箇所にリンクしました。どちらのオントロジー製品も新しく、変化が続いています。決める前に現在のページを確認してください。ObjectStack は 19.0.0 タグの[外部データソース](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/external-datasources.mdx)（その場での読み取りと、二つのスイッチが要る書き込み）、[ツールとしてのアクション](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/actions-as-tools.mdx)、[データベースドライバー](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/drivers.mdx)です。
