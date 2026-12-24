@@ -39,7 +39,8 @@ jobs:
 
       # A pull request that is ready is merged whole. A draft gives only its
       # posts, films and cover specs, so that unfinished code cannot break the
-      # preview. One that does not merge is left out, with a warning.
+      # preview. One that does not merge is left out, with a warning. Heads are
+      # fetched by commit: GitHub can list a pull request without pull/N/head.
       - name: Add the open pull requests
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,10 +48,10 @@ jobs:
           git config user.name preview
           git config user.email preview@users.noreply.github.com
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&sort=created&direction=asc&per_page=100" \
-            --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number) \(.draft)"' > "$RUNNER_TEMP/open"
-          while read -r number draft; do
+            --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number) \(.draft) \(.head.sha)"' > "$RUNNER_TEMP/open"
+          while read -r number draft head; do
             [ "$draft" = false ] || continue
-            git fetch --quiet origin "pull/$number/head"
+            git fetch --quiet origin "$head"
             if git merge --quiet --no-edit FETCH_HEAD; then
               echo "#$number: merged"
             else
@@ -58,9 +59,9 @@ jobs:
               echo "::warning::#$number does not merge, left out of the preview"
             fi
           done < "$RUNNER_TEMP/open"
-          while read -r number draft; do
+          while read -r number draft head; do
             [ "$draft" = true ] || continue
-            git fetch --quiet origin "pull/$number/head"
+            git fetch --quiet origin "$head"
             git diff -z --name-only --diff-filter=d "origin/main...FETCH_HEAD" -- content scripts/covers/specs > "$RUNNER_TEMP/files"
             [ -s "$RUNNER_TEMP/files" ] || continue
             git checkout --quiet FETCH_HEAD --pathspec-from-file="$RUNNER_TEMP/files" --pathspec-file-nul
