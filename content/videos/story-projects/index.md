@@ -1,13 +1,20 @@
 ---
-title: "The project company: know your margin before the project ends"
-description: "Follow one 300,000 project from contract to payment: a budget, two approvals, timesheets, a budget alert and the margin, all on one record."
+title: 'The project company: know your margin before the project ends'
+description: 'Follow one 300,000 project from contract to payment: a budget, two approvals, timesheets, a budget alert and the margin, all on one record.'
 hook: Is this project making money? Or do you find out when it ends?
-status: draft
+status: published
 category: stories
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
 channels: []
+duration: 121
+video:
+  url: https://media.objectos.ai/story-projects/en/a053494805-2160p.mp4
+  width: 3840
+  height: 2160
+  bytes: 128455096
+date: 2026-12-24
 ---
 
 Many services firms learn whether a project made money only after it closes and finance has gone through the books. This film follows one fictional customer and shows how cost reaches the project as the work happens.
