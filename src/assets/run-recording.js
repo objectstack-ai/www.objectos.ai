@@ -1,5 +1,4 @@
-// The home page's run recording (src/components/MarketingHome.astro, see the
-// DEMO_* note in its frontmatter). The video has no `src` and no `autoplay`
+// The run recording of src/components/RunRecording.astro (see the note there). The video has no `src` and no `autoplay`
 // in the HTML, so the browser fetches nothing for it and starts nothing on
 // its own; this script is the only thing that can. It loads and plays the
 // video when it nears the viewport and the reader allows motion, pauses it
