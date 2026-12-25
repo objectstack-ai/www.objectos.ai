@@ -948,12 +948,29 @@ if (internalLinksChecked === 0) {
   }
 }
 
-// ─── The Chinese menu stays in Chinese ─────────────────────────────────────
+// ─── A menu stays in its language ───────────────────────────────────────────
 //
 // A menu entry whose page is not written in the reader's language is pointed
-// at the English page. The other languages accept that until their pages are
-// written; every page the Chinese menus and footer name is written in Chinese.
-for (const locale of ['zh-Hans', 'zh-Hant']) {
+// at the English page. Every page the Chinese menus and footer name is written
+// in Chinese. The other languages have every menu page; what they still read
+// in English is listed here, and a page leaves the list when it is translated.
+// The films are recorded in Chinese and English only.
+const ENGLISH_ONLY = new Set(
+  [
+    'ai-native-app-platform',
+    'app-ui',
+    'customer-stories',
+    'data-modeling',
+    'forward-deployed-engineers',
+    'privacy',
+    'refunds',
+    'terms',
+    'trust-center',
+  ].map((slug) => `/en/${slug}/`)
+);
+for (const locale of LOCALES.filter((l) => l !== 'en')) {
+  const chinese = locale.startsWith('zh');
+  const accepted = (href) => !chinese && (ENGLISH_ONLY.has(href) || href.startsWith('/en/videos/'));
   const file = `${locale}/index.html`;
   const html = pages.get(file)?.html ?? '';
   const menus = [/<header[\s>][\s\S]*?<\/header>/, /<nav class="drawer-nav"[\s\S]*?<\/nav>/, /<footer[\s>][\s\S]*?<\/footer>/]
@@ -966,10 +983,10 @@ for (const locale of ['zh-Hans', 'zh-Hant']) {
   for (const part of menus) {
     for (const [tag] of part.matchAll(TAG('a'))) {
       const href = attrOf(tag, 'href');
-      if (/^\/en\/./.test(href ?? '')) inEnglish.add(href);
+      if (/^\/en\/./.test(href ?? '') && !accepted(href)) inEnglish.add(href);
     }
   }
-  for (const href of inEnglish) issues.push(`${file}: the menu or footer leads to an English page, ${href}; write it in Chinese`);
+  for (const href of inEnglish) issues.push(`${file}: the menu or footer leads to an English page, ${href}; write it in ${locale}`);
 }
 
 // ─── The root page ──────────────────────────────────────────────────────────

@@ -176,8 +176,8 @@ const ja: PositioningStrings = {
 
 const de: PositioningStrings = {
   t1: 'Die Ontologie ist die Software.',
-  t2: 'Eine ausführbare Geschäftsontologie. AI schreibt sie, die Runtime führt sie aus, Agents bedienen sie, Sie besitzen sie.',
-  t3: ['Ausführbar', 'Von AI schreibbar', 'Von Agents bedienbar', 'Sie besitzen sie'],
+  t2: 'Eine ausführbare Geschäftsontologie. KI schreibt sie, die Runtime führt sie aus, Agents bedienen sie, Sie besitzen sie.',
+  t3: ['Ausführbar', 'Von KI schreibbar', 'Von Agents bedienbar', 'Sie besitzen sie'],
   t4: 'Zum Ausführen liefert das ObjectStack-Repository ObjectOS Community — das Image ghcr.io/objectstack-ai/objectstack, os start und die Console, kostenlos und selbst gehostet — während ObjectOS Cloud die gehostete Edition ist und ObjectOS Enterprise die selbst verwaltete, lizenzierte.',
   descriptor: 'ObjectOS Community, Cloud und Enterprise',
   e1: 'ObjectOS gibt es in drei Editionen: ObjectOS Community, quelloffen und kostenlos selbst gehostet; ObjectOS Cloud, gehostet im Browser ohne Installation; und ObjectOS Enterprise, selbst verwaltet auf Ihrer eigenen Infrastruktur. Ihre Ontologie besteht aus gewöhnlichen ObjectStack-Metadaten. Der Export aus ObjectOS Cloud oder ObjectOS Enterprise zur Ausführung auf der quelloffenen ObjectStack Runtime ist geplant.',
@@ -185,8 +185,8 @@ const de: PositioningStrings = {
 
 const es: PositioningStrings = {
   t1: 'La ontología es el software.',
-  t2: 'Una ontología de negocio ejecutable. La AI la escribe, el runtime la ejecuta, los agentes la operan, tú la posees.',
-  t3: ['Ejecutable', 'Escribible por AI', 'Operable por agentes', 'Tú la posees'],
+  t2: 'Una ontología de negocio ejecutable. La IA la escribe, el runtime la ejecuta, los agentes la operan, tú la posees.',
+  t3: ['Ejecutable', 'Escribible por IA', 'Operable por agentes', 'Tú la posees'],
   t4: 'Para ejecutarlo, el repositorio de ObjectStack incluye ObjectOS Community — la imagen ghcr.io/objectstack-ai/objectstack, os start y la Console, gratuita y autoalojada — mientras que ObjectOS Cloud es la edición alojada y ObjectOS Enterprise la autogestionada, con licencia.',
   descriptor: 'ObjectOS Community, Cloud y Enterprise',
   e1: 'ObjectOS se ofrece en tres ediciones: ObjectOS Community, open source y gratuita para autoalojar; ObjectOS Cloud, alojada en el navegador sin instalar nada; y ObjectOS Enterprise, autogestionada en tu propia infraestructura. Tu ontología son metadatos ordinarios de ObjectStack. La exportación desde ObjectOS Cloud u ObjectOS Enterprise para ejecutarla en el runtime open source de ObjectStack está prevista.',
@@ -194,8 +194,8 @@ const es: PositioningStrings = {
 
 const fr: PositioningStrings = {
   t1: 'L’ontologie est le logiciel.',
-  t2: 'Une ontologie métier exécutable. L’AI l’écrit, le runtime l’exécute, les agents l’opèrent, vous la possédez.',
-  t3: ['Exécutable', 'Rédigeable par l’AI', 'Opérable par les agents', 'Vous la possédez'],
+  t2: 'Une ontologie métier exécutable. L’IA l’écrit, le runtime l’exécute, les agents l’opèrent, vous la possédez.',
+  t3: ['Exécutable', 'Rédigeable par l’IA', 'Opérable par les agents', 'Vous la possédez'],
   t4: 'Pour l’exécuter, le dépôt ObjectStack fournit ObjectOS Community — l’image ghcr.io/objectstack-ai/objectstack, os start et la Console, gratuite et auto-hébergée — tandis qu’ObjectOS Cloud est l’édition hébergée et ObjectOS Enterprise l’édition autogérée, sous licence.',
   descriptor: 'ObjectOS Community, Cloud et Enterprise',
   e1: 'ObjectOS existe en trois éditions : ObjectOS Community, open source et gratuite à auto-héberger ; ObjectOS Cloud, hébergée dans le navigateur, sans rien installer ; et ObjectOS Enterprise, autogérée sur votre propre infrastructure. Votre ontologie est faite de métadonnées ObjectStack ordinaires. Son export depuis ObjectOS Cloud ou ObjectOS Enterprise, pour l’exécuter sur le runtime open source ObjectStack, est prévu.',
