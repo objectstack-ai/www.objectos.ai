@@ -131,8 +131,12 @@ export const getMarketingPage = (locale: Locale, slug: string): MarketingPage | 
   return page && !isCapabilityPage(page) ? page : undefined;
 };
 
+/**
+ * The menu and the footer list a capability page by its own name, so only one
+ * written in this locale counts: a reader of German gets no English label.
+ */
 export const getCapabilityPage = (locale: Locale, slug: string): CapabilityPage | undefined => {
-  const page = resolvedPage(locale, slug);
+  const page = localizedPage(locale, slug);
   return page && isCapabilityPage(page) ? page : undefined;
 };
 
