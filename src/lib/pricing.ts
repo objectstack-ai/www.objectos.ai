@@ -437,7 +437,7 @@ const pricingEn: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'In-app AI: ask your data',
                 community: no(),
-                enterprise: yes('(preview)'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -758,7 +758,7 @@ const pricingZhHans: PricingCopy = {
                 id: 'in-app-ai',
                 feature: '产品内 AI 问数据',
                 community: no(),
-                enterprise: yes('（预览）'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',

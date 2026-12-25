@@ -948,6 +948,30 @@ if (internalLinksChecked === 0) {
   }
 }
 
+// ─── The Chinese menu stays in Chinese ─────────────────────────────────────
+//
+// A menu entry whose page is not written in the reader's language is pointed
+// at the English page. The other languages accept that until their pages are
+// written; every page the Chinese menus and footer name is written in Chinese.
+for (const locale of ['zh-Hans', 'zh-Hant']) {
+  const file = `${locale}/index.html`;
+  const html = pages.get(file)?.html ?? '';
+  const menus = [/<header[\s>][\s\S]*?<\/header>/, /<nav class="drawer-nav"[\s\S]*?<\/nav>/, /<footer[\s>][\s\S]*?<\/footer>/]
+    .map((part) => part.exec(html)?.[0]);
+  if (menus.some((part) => !part)) {
+    issues.push(`${file}: the header, the phone menu or the footer was not found`);
+    continue;
+  }
+  const inEnglish = new Set();
+  for (const part of menus) {
+    for (const [tag] of part.matchAll(TAG('a'))) {
+      const href = attrOf(tag, 'href');
+      if (/^\/en\/./.test(href ?? '')) inEnglish.add(href);
+    }
+  }
+  for (const href of inEnglish) issues.push(`${file}: the menu or footer leads to an English page, ${href}; write it in Chinese`);
+}
+
 // ─── The root page ──────────────────────────────────────────────────────────
 //
 // `/` is a redirect (zero-delay meta refresh to /en/ plus a language script),
