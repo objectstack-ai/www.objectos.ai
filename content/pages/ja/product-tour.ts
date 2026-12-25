@@ -11,7 +11,7 @@ const page = {
       'ObjectOS で、業務の要望から ObjectStack アプリを本番まで運ぶ流れをご覧ください。型付きのメタデータ、人による差分の確認、統制の効いた運用。',
     eyebrow: 'プロダクトツアー',
     heroTitle: 'ひとつの要望から、統制の効いたアプリケーションへ。',
-    lead: `${p.t2} ${p.t4}`,
+    lead: `${p.t2}${p.t4}`,
     primary: { label: 'エージェントから始める', href: '/ja/agent-developer/' },
     secondary: { label: '信頼のしくみを見る', href: '/ja/trust-center/' },
     metrics: [

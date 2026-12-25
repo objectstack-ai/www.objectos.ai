@@ -21,7 +21,7 @@ const page = {
     {
       id: 'sales',
       title: '영업과 데모',
-      body: 'ObjectOS Enterprise 라이선스, 대량 할인, 팀을 위한 데모에 대해 문의하세요.',
+      body: 'ObjectOS Enterprise 라이선스, 대량 구매 가격, 팀을 위한 데모에 대해 문의하세요.',
       email: SALES_CONTACT,
     },
     {

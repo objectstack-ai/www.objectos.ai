@@ -97,7 +97,7 @@ const page = {
     {
       question: '¿Quién puede crear apps con IA?',
       answer:
-        'Los administradores. En ObjectOS Cloud está disponible a partir del plan Team. En un despliegue privado de ObjectOS Enterprise, crear con IA es por ahora una versión preliminar: viene desactivada y la activa un administrador.',
+        'Los administradores. En ObjectOS Cloud está disponible a partir del plan Team. En un despliegue privado de ObjectOS Enterprise, crear con IA está por ahora en vista previa: viene desactivado y lo activa un administrador.',
     },
     { question: '¿Necesito conocimientos técnicos?', answer: 'No hace falta programar. Basta con saber decir qué quieres controlar y cómo quieres verlo. Para conectar otros sistemas o para reglas muy complejas, cuenta con un desarrollador.' },
     { question: '¿Puedo cambiar después lo que creó la IA?', answer: 'Sí. Sus tablas, páginas y menús son iguales que los que haces a mano, así que puedes cambiarlos cuando quieras.' },

@@ -143,7 +143,7 @@ export const EscalateBreachedCases = defineFlow({
           },
           {
             title: 'Ejecuciones programadas',
-            body: 'Programación por cron o intervalo para lo recurrente: cierres nocturnos, avisos de renovación, revisión de SLA.',
+            body: 'Programación por cron o intervalo para lo recurrente: resúmenes nocturnos, avisos de renovación, revisión de SLA.',
           },
           {
             title: 'Por API',

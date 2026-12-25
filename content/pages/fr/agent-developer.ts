@@ -29,7 +29,7 @@ const page = {
 npm create objectstack@latest my-app && cd my-app
 
 # 2 · Ouvrez-le dans Claude Code (ou Cursor, Copilot…) et décrivez le besoin :
-#    « Crée un support client. Ajoute un objet ticket avec objet,
+#    « Crée un support client. Ajoute un objet ticket avec sujet,
 #     description, choix de priorité et de statut. Ajoute une action
 #     Resolve visible seulement sur les tickets non résolus. Ajoute une
 #     liste Open tickets et un groupe de navigation Support. À la fin,
@@ -118,7 +118,7 @@ npx os dev --ui   # -> http://localhost:3000/_console/`,
       {
         question: 'Les développeurs doivent-ils quand même comprendre ObjectStack ?',
         answer:
-          'Oui, mais leur tâche principale change. Les personnes fixent les limites, relisent les diffs, écrivent les tests et entretiennent les exemples ; les agents prennent en charge l’essentiel de l’écriture répétitive des métadonnées.',
+          'Oui, mais leur tâche principale change. Les personnes fixent les limites, relisent les diffs, écrivent les tests et entretiennent les exemples ; les agents prennent en charge une plus grande part de l’écriture répétitive des métadonnées.',
       },
       {
         question: 'N’importe quel agent de code peut-il écrire de l’ObjectStack ?',

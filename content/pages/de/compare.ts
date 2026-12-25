@@ -43,7 +43,7 @@ const page = {
         items: [
           {
             title: 'Wissensontologien',
-            body: 'RDF und OWL, die W3C-Standards, um ein Fachgebiet als Aussagen, Klassen, Eigenschaften und Axiome zu beschreiben, samt Werkzeugen wie dem Editor Protégé; ein Reasoner leitet nicht gespeicherte Fakten ab und prüft die Widerspruchsfreiheit. Stark bei gemeinsamen Vokabularen über Organisationen hinweg, bei Daten, die nie zusammenpassen sollten, und bei Antworten durch Schlussfolgerung. Der Unterschied: Eine Wissensontologie beschreibt ein Gebiet, niemand führt sie als Anwendung aus. Die Ontologie von ObjectStack hat keine Axiome und keinen Reasoner, sie wird validiert und dann ausgeführt.',
+            body: 'RDF und OWL, die W3C-Standards, um ein Fachgebiet als Aussagen, Klassen, Eigenschaften und Axiome zu beschreiben, samt Werkzeugen wie dem Editor Protégé; ein Reasoner leitet nicht gespeicherte Fakten ab und prüft die Widerspruchsfreiheit. Stark bei gemeinsamen Vokabularen über Organisationen hinweg, beim Zusammenführen von Daten, die nie füreinander entworfen wurden, und bei Antworten durch Schlussfolgerung. Der Unterschied: Eine Wissensontologie beschreibt ein Gebiet, niemand führt sie als Anwendung aus. Die Ontologie von ObjectStack hat keine Axiome und keinen Reasoner, sie wird validiert und dann ausgeführt.',
             meta: 'Verwendet das Wort',
           },
           {
@@ -102,7 +102,7 @@ const page = {
         items: [
           {
             title: 'Kern-ERP oder Finanzsystem eines Großunternehmens ersetzen',
-            body: 'Hauptbuch, Konsolidierung, Steuern und Gehalt bringen Vorschriften und Sonderfälle mit, die Standardsysteme bereits abbilden. Bauen Sie um diesen Kern herum, nicht statt seiner.',
+            body: 'Hauptbuch, Konsolidierung, Steuern und Gehalt bringen Vorschriften und Sonderfälle mit, die Standardsysteme bereits abbilden. Bauen Sie um diesen Kern herum, statt ihn zu ersetzen.',
           },
           {
             title: 'Aufgaben, deren Wert in der Integration vieler Systeme liegt',

@@ -91,7 +91,7 @@ export const Case = ObjectSchema.create({
       {
         id: 'connect',
         eyebrow: 'Sistemas existentes',
-        title: 'Añade una capa de objetos junto a tus sistemas principales, de solo lectura por defecto',
+        title: 'Añade una capa de objetos junto a tus sistemas de referencia, de solo lectura por defecto',
         copy:
           `La mayor parte del valor del software empresarial ya está encerrada en bases de datos, ERP, CRM, sistemas de tickets, archivos y desarrollos propios. ObjectStack puede federar una base de datos que ya usas como fuente externa y dar a los agentes un modelo de objetos explícito sobre ella: de solo lectura por defecto y aún en una fase temprana; el sistema de referencia sigue escribiendo las filas. Con ${p.descriptor}, los equipos ejecutan y operan las apps creadas sobre ese modelo.`,
         items: [

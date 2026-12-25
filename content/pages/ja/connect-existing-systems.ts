@@ -276,7 +276,7 @@ export const OrdersPullJob = defineJob({
       {
         question: '取り込みジョブを動かすには何が必要ですか？',
         answer:
-          '取り込み元をひとつ持ち、upsertKey を指定した upsert モードのマッピング。managedBy: \'synced\' と宣言した受け側のオブジェクト。そして、pull にそのマッピングを指定し、コードで宣言したジョブです。マッピングがない、または取り込み元のない pull は、os validate が拒否します。パッケージのジョブは、OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true を設定した環境でだけ動きます。初期設定はオフです。',
+          '取り込み元をひとつ持ち、upsertKey を指定した upsert モードのマッピング。managedBy: \'synced\' と宣言した受け側のオブジェクト。そして、pull にそのマッピングを指定し、コードで宣言したジョブです。存在しないマッピングや、取り込み元のないマッピングを指定した pull は、os validate が拒否します。パッケージのジョブは、OS_AUTOMATION_SCHEDULED_WORK_ENABLED=true を設定した環境でだけ動きます。初期設定はオフです。',
       },
       {
         question: 'ObjectOS はどこに関わりますか？',

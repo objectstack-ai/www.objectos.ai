@@ -7,7 +7,7 @@ const page = {
     description:
       'Agrégations, séries temporelles, entonnoirs et tableaux de bord sur les objets mêmes de l’application, avec un concepteur de tableaux de bord et un concepteur de rapports, toujours selon les droits.',
     eyebrow: 'Analyses et rapports',
-    heroTitle: 'Des réponses tirées du système de référence, pas d’une seconde pile de données.',
+    heroTitle: 'Des réponses tirées du système de référence, pas d’un second système de données.',
     lead:
       'La finance veut le MRR par offre, mois par mois. L’exploitation veut un tableau de bord des SLA. On exporte d’habitude vers un outil de BI, où droits, définitions et fraîcheur dérivent sans bruit. Le runtime ObjectStack répond aux mêmes questions sur les objets gouvernés eux-mêmes : définies une fois comme dataset, affichées en tableaux de bord, assemblées dans un concepteur. Dans ObjectOS, l’assistant y répond aussi dans le chat, avec les mêmes droits.',
     primary: { label: 'Lire la documentation des tableaux de bord (en anglais)', href: 'https://docs.objectos.ai/docs/build/interface/dashboards' },

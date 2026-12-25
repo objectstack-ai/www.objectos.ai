@@ -85,7 +85,7 @@ const page = {
     slug: 'enterprise-overview',
     heroLabel: 'Video ansehen (1 Minute, Englisch)',
     title: 'So hält Enterprise die KI in ihren Grenzen, in gut einer Minute',
-    body: 'Eine Regionalleitung sieht die Verkaufschancen eines Vertriebsmitarbeiters nur, solange er ihr unterstellt ist. Der Kundendienst hat keinen Zugriff auf Verkaufschancen, und auch eine Anfrage über die Verbindung, die externe KI nutzt, wird abgelehnt. Alle Bilder stammen aus einem laufenden System.',
+    body: 'Eine Regionalleitung sieht die Geschäfte eines Vertriebsmitarbeiters nur, solange er ihr unterstellt ist. Der Kundenservice hat keinen Zugriff auf Geschäfte, und auch eine Anfrage über die Verbindung, die externe KI nutzt, wird abgelehnt. Alle Bilder stammen aus einem laufenden System.',
   },
   more: {
     title: 'Passt dazu, wie Sie Personen heute verwalten',

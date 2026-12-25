@@ -133,7 +133,7 @@ export const EscalateBreachedCases = defineFlow({
       {
         id: 'run',
         eyebrow: 'Starten, planen, verbinden',
-        title: 'Alle Wege, wie ein Ablauf beginnt und das Haus verlässt',
+        title: 'Alle Wege, wie ein Ablauf beginnt und nach außen wirkt',
         copy:
           'Auslöser, Zeitpläne und Zustellung sind Dienste der Runtime. Kein Ablauf braucht dafür eigene Infrastruktur.',
         items: [

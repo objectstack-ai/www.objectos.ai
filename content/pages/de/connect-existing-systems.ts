@@ -12,7 +12,7 @@ const page = {
     eyebrow: 'Bestehende Systeme anbinden',
     heroTitle: 'Das laufende System bleibt. Lesen Sie es live, übernehmen Sie es oder handeln Sie darin.',
     lead:
-      'Der größte Teil des Geschäfts steckt bereits in einer Datenbank, einem ERP oder einem Ticketsystem, das niemand neu schreiben wird. Drei Wege bringen es unter eine Definition: föderieren, dann bleiben die Zeilen, wo sie sind, und jeder Lesezugriff ist live; übernehmen, dann kopiert ein Job die Zeilen einseitig in ein gewöhnliches Objekt, das Mitglieder lesen, aber nicht bearbeiten können; oder über eine deklarierte Aktion ändern, dann geht der Schreibzugriff an die Quelle und der nächste Abruf holt ihn zurück. Diese Seite hilft bei der Wahl, für die Person, die entscheidet, und für den Agenten, der die Anbindung schreibt.',
+      'Der größte Teil des Geschäfts steckt bereits in einer Datenbank, einem ERP oder einem Ticketsystem, das niemand neu schreiben wird. Drei Wege bringen es unter eine Definition: föderieren, dann bleiben die Zeilen, wo sie sind, und jeder Lesezugriff ist live; übernehmen, dann kopiert ein Job die Zeilen einseitig in ein gewöhnliches Objekt, das Mitglieder lesen, aber nicht bearbeiten können; oder über eine deklarierte Aktion ändern, dann geht der Schreibzugriff an die Quelle und der nächste Abruf holt die Änderung zurück. Diese Seite hilft bei der Wahl, für die Person, die entscheidet, und für den Agenten, der die Anbindung schreibt.',
     primary: { label: 'Mit Ihrem Agenten starten', href: '/de/agent-developer/' },
     secondary: { label: '„Pulling a mapping“ lesen (Englisch)', href: 'https://objectstack.ai/docs/automation/jobs#pulling-a-mapping' },
     metrics: [
@@ -24,7 +24,7 @@ const page = {
       eyebrow: 'Die ganze Anbindung',
       title: 'Eine Zuordnung sagt, was wohin kommt. Ein Job sagt, wann.',
       body:
-        'Das ist die Übernahme, so gelaufen auf einem Gerüst des aktuellen Release: eine föderierte Tabelle in einer vorhandenen SQLite-Datenbank, alle 20 Sekunden in ein lokales Objekt mit der Kennzeichnung synced kopiert. Der erste Lauf kopierte 25 Zeilen; nachdem in der Quelle eine Zeile geändert und eine ergänzt worden war, las der nächste ab der zuletzt bestätigten Position 4 Zeilen, änderte 3 und legte 1 an. Der Quellschlüssel wird auf id abgebildet, und als Marke dient ein Feld, das nur wächst.',
+        'Das ist die Übernahme, so gelaufen in einem frisch erzeugten Projekt des aktuellen Release: eine föderierte Tabelle in einer vorhandenen SQLite-Datenbank, alle 20 Sekunden in ein lokales Objekt mit der Kennzeichnung synced kopiert. Der erste Lauf kopierte 25 Zeilen; nachdem in der Quelle eine Zeile geändert und eine ergänzt worden war, las der nächste ab der zuletzt bestätigten Position 4 Zeilen, änderte 3 und legte 1 an. Der Quellschlüssel wird auf id abgebildet, und als Marke dient ein Feld, das nur wächst.',
       code: `// Die Kopie: ein gewöhnliches Objekt, für Mitglieder nur lesbar.
 export const OrderCopy = ObjectSchema.create({
   name: 'app_order_copy',
@@ -59,7 +59,7 @@ export const OrdersPullJob = defineJob({
         eyebrow: 'Die drei Wege',
         title: 'Live, kopiert oder als Aktion',
         copy:
-          'Die Frage ist nicht, welchen Konnektor man kauft, sondern ob eine Kopie falsch wäre. Föderieren Sie, wenn sie falsch wäre: auf Anfrage berechnet, darf nicht gespeichert werden oder ändert sich schneller, als ein Abgleich folgen kann. Übernehmen Sie, wenn eine Kopie einfach praktisch ist: Berichte, Verknüpfungen mit eigenen Objekten, Fragen an die Daten, eine langsame oder empfindliche Quelle. Nutzen Sie eine Aktion, wenn sich im Quellsystem etwas ändern muss.',
+          'Die Frage ist nicht, welchen Konnektor man kauft, sondern ob eine Kopie falsch wäre. Föderieren Sie, wenn sie falsch wäre: weil die Daten auf Anfrage berechnet werden, nicht gespeichert werden dürfen oder sich schneller ändern, als ein Abgleich folgen kann. Übernehmen Sie, wenn eine Kopie einfach praktisch ist: Berichte, Verknüpfungen mit eigenen Objekten, Fragen an die Daten, eine langsame oder empfindliche Quelle. Nutzen Sie eine Aktion, wenn sich im Quellsystem etwas ändern muss.',
         items: [
           {
             title: 'Föderation',
@@ -136,7 +136,7 @@ export const OrdersPullJob = defineJob({
           },
           {
             title: 'Berechtigungen beginnen bei null',
-            body: 'Die Berechtigungen des Quellsystems kommen nicht mit den Zeilen. Eine geholte Zeile gehört keiner Person, also legen Sie Freigabemodell und Rechte lokal fest; os validate empfiehlt public_read oder private mit einer Regel, die Lesen erlaubt.',
+            body: 'Die Berechtigungen des Quellsystems kommen nicht mit den Zeilen. Eine geholte Zeile gehört keiner Person, also legen Sie Sharing-Modell und Rechte lokal fest; os validate empfiehlt public_read oder private mit einer Regel, die Lesen erlaubt.',
           },
           {
             title: 'Live lesen oder übernehmen: was passt?',
@@ -149,7 +149,7 @@ export const OrdersPullJob = defineJob({
       {
         id: 'write-back',
         eyebrow: 'Zurückschreiben',
-        title: 'Die Quelle über eine deklarierte Aktion ändern; der nächste Abruf holt sie zurück',
+        title: 'Die Quelle über eine deklarierte Aktion ändern; der nächste Abruf holt die Änderung zurück',
         copy:
           'Quelldaten werden in der Quelle geändert. Die Aktion dafür sind deklarierte Metadaten: Im Quellcode sieht ein Mensch sie als Diff, und in ObjectOS Cloud wartet eine Änderung an einer laufenden App mit Daten als Entwurf darauf, dass ein Mensch sie veröffentlicht. Sie läuft über denselben Weg wie jede andere Aktion und ruft die Quelle mit den Zugangsdaten des Konnektors auf; der Agent erhält nie ein Datenbankkonto.',
         items: [
@@ -204,7 +204,7 @@ export const OrdersPullJob = defineJob({
           },
           {
             title: 'Der Übernahme-Assistent in Studio',
-            body: 'Zielobjekt, Zuordnung und Abrufjob direkt auf der Seite der Datenquelle anlegen, mit Freigabemodell, Takt und Laufhistorie; heute wird ein Abrufjob im Code deklariert.',
+            body: 'Zielobjekt, Zuordnung und Abrufjob direkt auf der Seite der Datenquelle anlegen, mit Sharing-Modell, Takt und Laufhistorie; heute wird ein Abrufjob im Code deklariert.',
             meta: 'In Entwicklung',
           },
           {
@@ -240,14 +240,14 @@ export const OrdersPullJob = defineJob({
         ['Große Lesezugriffe', 'Über einen Plugin-Treiber, OData eingeschlossen, wird ein Zugriff über der Zeilengrenze (standardmäßig 1.000, höchstens 10.000) abgelehnt', 'Eine eingebaute SQL-Quelle wird abschnittsweise ohne Zeilengrenze gelesen'],
         ['Fragen eines Agenten', 'Jede Frage ist eine Live-Abfrage, im Tempo der Quelle und innerhalb der Grenze', 'Fragen gehen an die lokale Kopie; die Quelle bleibt unberührt'],
         ['Berechtigungen', 'Am Objekt in ObjectStack festgelegt, wie bei jedem Objekt', 'Lokal von null an festgelegt; die Rechte der Quelle kommen nicht mit den Zeilen'],
-        ['Zurückschreiben', 'Standardmäßig aus; ein mit zwei Freigaben, an Datenquelle und Objekt', 'Die Kopie ist nicht bearbeitbar; eine deklarierte Aktion ändert die Quelle, der nächste Abruf holt sie zurück'],
+        ['Zurückschreiben', 'Standardmäßig aus; ein mit zwei Schaltern, an Datenquelle und Objekt', 'Die Kopie ist nicht bearbeitbar; eine deklarierte Aktion ändert die Quelle, der nächste Abruf holt die Änderung zurück'],
         ['Wenn die Quelle ausfällt', 'Lesezugriffe ergeben 503, nie eine leere Liste', 'Die Kopie bleibt verfügbar; der nächste Lauf holt auf'],
       ],
     },
     checklistTitle: 'Vor dem Schreiben der Anbindung zu entscheiden',
     checklist: [
       'Ob eine Kopie falsch wäre: Berechnetes, nicht Speicherbares oder Echtzeit heißt föderieren.',
-      'Wer die Kopie lesen darf: Freigabemodell und Rechte selbst festlegen, denn aus der Quelle kommt nichts mit.',
+      'Wer die Kopie lesen darf: Sharing-Modell und Rechte selbst festlegen, denn aus der Quelle kommt nichts mit.',
       'Welche Quellspalte auf id abgebildet wird und welches Feld als Marke nur wächst.',
       'Welche Aktionen die Quelle ändern dürfen und wer sie ausführen darf.',
       'Welche Installation den Abrufjob ausführt, mit eingeschalteten geplanten Jobs aus Paketen.',

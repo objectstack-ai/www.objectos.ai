@@ -79,7 +79,7 @@ export const Order = ObjectSchema.create({
           },
           {
             title: 'Berechtigungen und Sicherheit',
-            body: 'Steuerung nach Rolle, Zeile und Feld, mit Datensatzfreigabe, Mandantentrennung und unveränderlichem Audit-Trail.',
+            body: 'Steuerung nach Rolle, Zeile und Feld, mit Teilen von Datensätzen, Mandantentrennung und unveränderlichem Audit-Trail.',
             meta: 'Mehr dazu',
             href: '/de/permissions/',
           },
@@ -141,7 +141,7 @@ export const Order = ObjectSchema.create({
       {
         question: 'Läuft das auf unserer eigenen Infrastruktur?',
         answer:
-          'Ja. ObjectOS Community hosten Sie kostenlos selbst, mit eigener KI über MCP. ObjectOS Enterprise ist die lizenzierte Edition mit KI in der App, KI-Governance und Steuerungsfunktionen für Unternehmen, auf Ihrem eigenen Modell oder Schlüssel und mit Enterprise-Support. Beide laufen in einer VPC, auf lokalen Servern oder in einem abgeschotteten Netz (Enterprise mit Air-Gap-Lizenz), mit lokalen Modellen und Ihrer eigenen Secret-Verwaltung. Eine Installation läuft heute auf einem Knoten, mit Backup und Wiederherstellung; Hochverfügbarkeit über mehrere Replikate ist in Entwicklung und wird noch nicht angeboten.',
+          'Ja. ObjectOS Community hosten Sie kostenlos selbst, mit eigener KI über MCP. ObjectOS Enterprise ist die lizenzierte Edition mit KI in der App, KI-Governance und Steuerungsfunktionen für Unternehmen, auf Ihrem eigenen Modell oder Schlüssel und mit Enterprise-Support. Beide laufen in einer VPC, auf lokalen Servern oder in einem abgeschotteten Netz (Enterprise mit Offline-Lizenz), mit lokalen Modellen und Ihrer eigenen Secret-Verwaltung. Eine Installation läuft heute auf einem Knoten, mit Backup und Wiederherstellung; Hochverfügbarkeit über mehrere Replikate ist in Entwicklung und wird noch nicht angeboten.',
       },
     ],
   } satisfies MarketingPage;

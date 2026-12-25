@@ -12,7 +12,7 @@ const page = {
     eyebrow: 'Ontologie',
     heroTitle: p.t1,
     lead:
-      `${p.t2} Cette page explique le sens du mot ici. L’ontologie est la définition de votre activité que le runtime exécute : écrite en métadonnées typées dans votre dépôt, compilée en un seul artefact, puis exécutée. Base de données, API, interface et outils d’agent en sont dérivés, et la définition s’applique à chaque appel. Écrite pour la personne qui choisit et pour l’agent qui écrit.`,
+      `${p.t2} Cette page explique le sens du mot ici. L’ontologie est la définition de votre activité que le runtime exécute : écrite en métadonnées typées dans votre dépôt, compilée en un seul artefact, puis exécutée. Base de données, API, interface et outils d’agent en sont dérivés, et la définition s’applique à chaque appel. Cette page s’adresse à la personne qui choisit comme à l’agent qui écrit.`,
     primary: { label: 'Réserver une démo', href: '/fr/contact/' },
     secondary: { label: 'Commencez avec votre agent', href: '/fr/agent-developer/' },
     metrics: [
@@ -163,7 +163,7 @@ partage · audit`,
           },
           {
             title: p.t3[3],
-            body: 'La définition vit dans votre dépôt en TypeScript ordinaire, versionnée et relisible en diff, pas dans un graphe chez un éditeur. Tout le dépôt ObjectStack est la pile ouverte (protocole, micronoyau, SDK, CLI et runtime de production), sous Apache-2.0 sans astérisque open core, et le projet généré est prêt pour les conteneurs et l’auto-hébergement.',
+            body: 'La définition vit dans votre dépôt en TypeScript ordinaire, versionnée et relisible en diff, pas dans un graphe chez un éditeur. Tout le dépôt ObjectStack est le socle ouvert (protocole, micronoyau, SDK, CLI et runtime de production), sous Apache-2.0 sans astérisque open core, et le projet généré est prêt pour les conteneurs et l’auto-hébergement.',
             meta: 'Code source',
             href: 'https://github.com/objectstack-ai/objectstack',
           },
@@ -195,7 +195,7 @@ partage · audit`,
       {
         question: 'Pourquoi la taille compte-t-elle autant ?',
         answer:
-          'Parce que les deux moitiés du cycle en dépendent. L’agent qui écrit la définition et celui qui opère l’appli doivent tous deux tout avoir en tête : une appli assez petite se lit, se raisonne et se remanie en entier. Le CRM d’exemple (objets, vues, un tableau de bord, un flux de conversion de prospects, jeux de droits, actions, traductions) est assez petit pour qu’un agent le charge de bout en bout et dise ce qu’une modification casserait.',
+          'Parce que les deux moitiés du cycle en dépendent. L’agent qui écrit la définition et celui qui opère l’appli doivent tous deux tout avoir en tête : une appli assez petite se lit, se comprend et se remanie en entier. Le CRM d’exemple (objets, vues, un tableau de bord, un flux de conversion de prospects, jeux de droits, actions, traductions) est assez petit pour qu’un agent le charge de bout en bout et dise ce qu’une modification casserait.',
       },
       {
         question: 'Où intervient ObjectOS ?',

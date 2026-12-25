@@ -6,7 +6,7 @@ const page = {
   navLabel: 'Créer des applis avec l’IA',
   title: 'Créer une appli avec l’IA : décrire, relire, publier',
   description:
-    'Dites ce qu’il vous faut : l’IA prépare les tables, les pages et le menu. Rien n’est en ligne avant votre relecture. Votre équipe peut ensuite lui demander un chiffre ou une mise à jour, chacun dans la limite de ses droits.',
+    'Dites ce qu’il vous faut : l’IA prépare les tables, les pages et le menu. Rien n’est en ligne tant que vous n’avez pas relu et publié. Votre équipe peut ensuite lui demander un chiffre ou une mise à jour, chacun dans la limite de ses droits.',
   heroTitle: 'Dites ce qu’il vous faut. L’IA le crée. Vous publiez.',
   lead: 'Prêt de matériel, suivi d’échantillons, plannings : ces petits systèmes n’attendent plus qu’un développeur se libère. Dites à l’IA ce qu’il vous faut. Elle prépare les tables, les pages et le menu ; vous relisez, puis vous publiez.',
   hero: [
@@ -67,7 +67,7 @@ const page = {
     {
       title: 'Besoin d’un chiffre ? Demandez',
       body: 'Plus besoin d’attendre un rapport. L’IA calcule à partir de votre système et indique la période, le périmètre et l’origine du chiffre.',
-      shots: [{ image: 'ai-en/ask', phone: 'whole', alt: 'L’IA répond au nombre d’affaires gagnées par chaque commercial sur 12 mois, avec la période et la source (écran en anglais)' }],
+      shots: [{ image: 'ai-en/ask', phone: 'whole', alt: 'L’IA indique combien d’affaires chaque commercial a gagnées sur les 12 derniers mois, avec la période et la source (écran en anglais)' }],
     },
     {
       title: 'L’IA demande avant de modifier un enregistrement',

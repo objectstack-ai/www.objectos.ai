@@ -21,7 +21,7 @@ const page = {
       eyebrow: 'Cómo leer una tarjeta',
       title: 'Tres líneas, iguales en todos los escenarios',
       body:
-        'Las tarjetas son cortas a propósito. El artículo completo muestra los objetos, las reglas y la primera versión; la plantilla, cuando la hay, es la app que puedes instalar o bifurcar.',
+        'Las tarjetas son cortas a propósito. El artículo completo muestra los objetos, las reglas y la primera versión; la plantilla, cuando la hay, es la app que puedes instalar o de la que puedes hacer un fork.',
       steps: [
         'Hoy: dónde se atasca el trabajo y por qué no basta con un formulario o una cola.',
         'Con IA: qué hace la app cuando el trabajo está modelado: leer, clasificar, redactar, comprobar, proponer.',
@@ -81,7 +81,7 @@ const page = {
               post: 'ai-expense-audit',
               readiness: 'integration',
               withAi: 'La IA extrae los datos del recibo, comprueba política, presupuesto, proyecto y duplicados, ordena qué revisar primero y cita la norma que respalda cada hallazgo.',
-              approves: 'La IA recomienda; la aprobación del pago sigue una cadena clara de autoridad, los gastos de riesgo pasan a revisión de finanzas y las correcciones quedan registradas.',
+              approves: 'La IA recomienda; la aprobación del pago sigue una cadena clara de autoridad, los gastos de alto riesgo pasan a revisión de finanzas y las correcciones quedan registradas.',
             },
           },
           {
@@ -172,7 +172,7 @@ const page = {
         copy: 'No pertenecen a un equipo concreto: un flujo de contenidos y un banco de trabajo general para agentes, ambos con la misma línea entre sugerir y hacer.',
         items: [
           {
-            title: 'Banco de contenidos con IA',
+            title: 'Banco de trabajo de contenidos con IA',
             body: 'La IA puede acelerar un borrador, pero las ideas, las fuentes, los comentarios, el calendario y los análisis posteriores siguen dispersos.',
             scenario: {
               post: 'ai-content-workbench',
@@ -189,7 +189,7 @@ const page = {
               post: 'ai-agent-workbench',
               readiness: 'rule',
               withAi: 'El agente convierte un objetivo en un plan visible y usa herramientas gobernadas: consulta registros, crea tareas, inicia aprobaciones y genera informes.',
-              approves: 'Comprueba el acceso del usuario antes de consultar, pregunta antes de crear tareas, retiene las acciones de riesgo en un paso de aprobación, y los registros que lee y cambia quedan auditados.',
+              approves: 'Comprueba el acceso del usuario antes de consultar, pregunta antes de crear tareas, retiene las acciones de alto riesgo en un paso de aprobación del flujo, y los registros que lee y cambia quedan auditados.',
             },
           },
         ],
@@ -214,7 +214,7 @@ const page = {
       {
         question: '¿Hay que empezar por una plantilla?',
         answer:
-          'No. Siete escenarios tienen una plantilla que puedes instalar o bifurcar; los demás parten de una descripción del trabajo. En ambos casos el resultado es el mismo tipo de app: objetos, permisos, flujos y herramientas de agente que una persona puede revisar.',
+          'No. Siete escenarios tienen una plantilla que puedes instalar o de la que puedes hacer un fork; los demás parten de una descripción del trabajo. En ambos casos el resultado es el mismo tipo de app: objetos, permisos, flujos y herramientas de agente que una persona puede revisar.',
       },
       {
         question: '¿Quién decide qué puede hacer la IA por su cuenta?',

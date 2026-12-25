@@ -70,7 +70,7 @@ compartición · auditoría`,
           },
           {
             title: 'Flujos',
-            body: 'Los procesos del negocio: flujos DAG, disparadores de registro, tareas programadas, aprobaciones, workflows.',
+            body: 'Los procesos del negocio: flujos DAG, disparadores de registro, tareas programadas, aprobaciones, flujos de trabajo.',
             meta: 'Ver guía',
             href: '/es/automation/',
           },
@@ -185,7 +185,7 @@ compartición · auditoría`,
       {
         question: '¿Es lo mismo que una ontología al estilo de Palantir?',
         answer:
-          'El vocabulario se parece; el lugar donde vive, no. Una ontología operativa define objetos, enlaces, acciones y permisos sobre datos integrados de otros sistemas y devuelve las ediciones; la referencia es Palantir Ontology. Sigue siendo una capa sobre sistemas que están en otra parte y, en el caso de Palantir, una plataforma propietaria. ObjectStack deriva el esquema de la base de datos, la API, la interfaz y las herramientas MCP de la propia definición, y es Apache-2.0.',
+          'El vocabulario se parece; el lugar donde vive, no. Una ontología operativa define objetos, enlaces, acciones y permisos sobre datos integrados de otros sistemas, y escribe los cambios de vuelta en ellos; la referencia es Palantir Ontology. Sigue siendo una capa sobre sistemas que están en otra parte y, en el caso de Palantir, una plataforma propietaria. ObjectStack deriva el esquema de la base de datos, la API, la interfaz y las herramientas MCP de la propia definición, y es Apache-2.0.',
       },
       {
         question: '¿Con una ontología ya nadie escribe código?',

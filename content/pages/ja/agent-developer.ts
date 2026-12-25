@@ -10,7 +10,7 @@ const page = {
     description:
       'README の手順です。npm create objectstack@latest が AGENTS.md を作り、エージェントが型付きメタデータを書き、os validate が実行時に失敗するものをはじき、npx os dev --ui で画面を見て確かめます。',
     eyebrow: 'エージェントで開発',
-    heroTitle: '全員にアプリの手書きを教える必要はありません。エージェントに、オントロジーの書き方を教えましょう。',
+    heroTitle: '開発者全員にアプリの手書きを教える必要はありません。エージェントに、オントロジーの書き方を教えましょう。',
     lead:
       `${p.t2}エージェントが書くのはこのオントロジーです。README の 4 つの約束のうち「${p.t3[1]}」がこれに当たります。確認するのはあなたです。ひな形ツールが AGENTS.md を作るので、エージェントは最初からプロトコルのルールを読み込んでいます。Strict TypeScript、Zod スキーマ、os validate が、誤った出力をランタイムに届く前にはじきます。アプリ全体は、AI が丸ごと把握できる小ささに収まります。`,
     primary: { label: 'README の手順で始める（英語）', href: 'https://github.com/objectstack-ai/objectstack#try-it-in-five-minutes' },

@@ -21,7 +21,7 @@ const page = {
       eyebrow: 'Un processus lisible',
       title: 'La règle d’escalade, c’est le diff.',
       body:
-        'Voici une règle complète, prête à tourner : quand un dossier dépasse son SLA, sa priorité monte et le responsable est prévenu dans sa boîte. Votre agent l’écrit en quelques lignes lisibles, et le même flux s’ouvre en diagramme dans le concepteur visuel.',
+        'Voici une règle complète, prête à tourner : quand un dossier dépasse son SLA, sa priorité monte et le responsable est prévenu dans sa boîte de réception. Votre agent l’écrit en quelques lignes lisibles, et le même flux s’ouvre en diagramme dans le concepteur visuel.',
       code: `import { defineFlow } from '@objectstack/spec';
 
 export const EscalateBreachedCases = defineFlow({
@@ -97,7 +97,7 @@ export const EscalateBreachedCases = defineFlow({
           },
           {
             title: 'Faire intervenir des personnes en cours de route',
-            body: 'Des nœuds d’écran demandent une saisie en cours de route, un motif de refus ou un fournisseur de remplacement, et l’étape en attente apparaît dans la liste de la personne concernée.',
+            body: 'Des nœuds d’écran demandent une saisie en cours de route (un motif de refus, un fournisseur de remplacement), et l’étape en attente apparaît dans la liste de la personne concernée.',
           },
         ],
       },
@@ -139,7 +139,7 @@ export const EscalateBreachedCases = defineFlow({
         items: [
           {
             title: 'Sur modification d’enregistrement',
-            body: 'Réagir aux créations, modifications et suppressions sous conditions : quand une remise dépasse 15 %, quand un dossier rouvre, quand une étape change de mains.',
+            body: 'Réagir aux créations, modifications et suppressions sous conditions : quand une remise dépasse 15 %, quand un dossier est rouvert, quand une étape change de mains.',
           },
           {
             title: 'Exécutions planifiées',

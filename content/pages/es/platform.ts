@@ -96,11 +96,11 @@ export const Order = ObjectSchema.create({
         eyebrow: 'Pensado para la IA',
         title: 'Lo escriben los agentes, lo revisan las personas',
         copy:
-          `Todas las capacidades anteriores de ObjectStack se definen como metadatos. Por eso el desarrollo dirigido por metadatos funciona cuando quien escribe es una IA: la definición cabe entera en el contexto, los cambios se leen con facilidad y las reglas se aplican en ejecución. ObjectOS se ofrece en tres ediciones, ${p.descriptor}. Cloud incluye las preguntas sobre tus datos, y la creación de apps con IA a partir del plan Team. Enterprise funciona en tus propios servidores con las preguntas y la gobernanza de la IA incluidas, y la creación de apps con IA en versión preliminar.`,
+          `Todas las capacidades anteriores de ObjectStack se definen como metadatos. Por eso el desarrollo dirigido por metadatos funciona cuando quien escribe es una IA: la definición cabe entera en el contexto, los cambios se leen con facilidad y las reglas se aplican en ejecución. ObjectOS se ofrece en tres ediciones, ${p.descriptor}. Cloud incluye las preguntas sobre tus datos, y la creación de apps con IA a partir del plan Team. Enterprise funciona en tus propios servidores con las preguntas y la gobernanza de la IA incluidas, y la creación de apps con IA en vista previa.`,
         items: [
           {
             title: 'Crear y preguntar con IA',
-            body: 'Describe un cambio con tus palabras y revisa las diferencias, o haz preguntas sobre los datos vivos del negocio, siempre dentro de los permisos de quien ha iniciado sesión. Las preguntas están en ObjectOS Cloud y Enterprise; la creación de apps viene con el plan Team de Cloud y es una versión preliminar en Enterprise.',
+            body: 'Describe un cambio con tus palabras y revisa las diferencias, o haz preguntas sobre los datos vivos del negocio, siempre dentro de los permisos de quien ha iniciado sesión. Las preguntas están en ObjectOS Cloud y Enterprise; la creación de apps viene con el plan Team de Cloud y está en vista previa en Enterprise.',
             meta: 'Ver guía',
             href: '/es/ai/',
           },
@@ -141,7 +141,7 @@ export const Order = ObjectSchema.create({
       {
         question: '¿Puede funcionar en nuestra propia infraestructura?',
         answer:
-          'Sí. ObjectOS Community se autoaloja gratis con tu propia IA mediante MCP. ObjectOS Enterprise es la edición con licencia que añade la IA dentro de la app, la gobernanza de la IA y los controles empresariales, con tu propio modelo o clave y con soporte empresarial. Ambas funcionan en una VPC, en servidores locales o en una red aislada (Enterprise con licencia para redes aisladas), con modelos locales y tu propia gestión de secretos. Hoy un despliegue funciona en un solo nodo, con copia de seguridad y restauración; la alta disponibilidad con varias réplicas está en desarrollo y aún no se ofrece.',
+          'Sí. ObjectOS Community se autoaloja gratis con tu propia IA mediante MCP. ObjectOS Enterprise es la edición con licencia que añade la IA dentro de la app, la gobernanza de la IA y los controles empresariales, con tu propio modelo o clave y con soporte empresarial. Ambas funcionan en una VPC, en servidores locales o en una red aislada (Enterprise con licencia sin conexión), con modelos locales y tu propia gestión de secretos. Hoy un despliegue funciona en un solo nodo, con copia de seguridad y restauración; la alta disponibilidad con varias réplicas está en desarrollo y aún no se ofrece.',
       },
     ],
   } satisfies MarketingPage;

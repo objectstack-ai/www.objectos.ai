@@ -6,7 +6,7 @@ const p = positioning.de;
 const page = {
     slug: 'mcp',
     navLabel: 'Tools und MCP',
-    title: 'ObjectStack MCP-Server: Ihre Geschäftsobjekte als kontrollierte KI-Tools',
+    title: 'ObjectStack-MCP-Server: Ihre Geschäftsobjekte als kontrollierte KI-Tools',
     description:
       'Der Server @objectstack/mcp macht aus Objekten, Abfragen und Aktionen regelgeprüfte Tools für Claude, Cursor oder jeden MCP-Client. Berechtigungen gelten bei jedem Aufruf.',
     eyebrow: 'Tools und MCP',
@@ -75,7 +75,7 @@ claude mcp add --transport http my-app \\
           },
           {
             title: 'Schreiben mit Freigabe',
-            body: 'Aktionen, die eine Freigabe brauchen, warten darauf, ob eine KI oder ein Mensch sie aufruft.',
+            body: 'Aktionen, die eine Freigabe brauchen, warten auf diese Freigabe, egal ob eine KI oder ein Mensch sie aufruft.',
           },
           {
             title: 'Jeder Aufruf im Audit',

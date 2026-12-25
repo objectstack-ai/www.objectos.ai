@@ -6,7 +6,7 @@ const p = positioning.de;
 const page = {
     slug: 'product-tour',
     navLabel: 'Produkt-Tour',
-    title: 'ObjectOS Produkt-Tour: von der Anforderung zur kontrollierten App',
+    title: 'ObjectOS-Produkt-Tour: von der Anforderung zur kontrollierten App',
     description:
       'So bringen Teams mit ObjectOS eine ObjectStack-App von der Anforderung in den Produktivbetrieb: typisierte Metadaten, ein von Menschen geprüfter Diff und kontrollierter Betrieb.',
     eyebrow: 'Produkt-Tour',

@@ -311,7 +311,7 @@ const es: NavCopy = {
     automation: ['Flujos y aprobaciones', 'El trabajo llega solo a la persona indicada'],
     analytics: ['Preguntas e informes', 'Pregunta y comprueba de dónde sale la respuesta'],
     connect: ['Conectar sistemas existentes', 'Usa los datos de los sistemas que ya tienes'],
-    permissions: ['Gobernanza y seguridad', 'Personas y IA siguen las mismas reglas'],
+    permissions: ['Gobernanza y seguridad', 'Personas e IA siguen las mismas reglas'],
     customization: ['Personalizar y actualizar', 'Tus cambios se conservan al actualizar'],
     deployment: ['Despliegue y operación', 'En la nube o en tu propio centro de datos'],
     sales: ['Ventas', 'Oportunidades, ofertas y cobros, al día con ayuda de la IA'],

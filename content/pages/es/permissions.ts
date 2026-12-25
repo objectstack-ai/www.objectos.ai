@@ -36,7 +36,7 @@ const page = {
     kind: 'gate',
     title: 'Toda petición pasa por la misma puerta',
     from: [
-      { title: 'Tu gente', body: 'Abrir páginas, leer informes, exportar datos' },
+      { title: 'Tu gente', body: 'Abre páginas, lee informes, exporta datos' },
       { title: 'La IA integrada', body: 'Responde a las preguntas de tu gente' },
       { title: 'Tu propia IA y otros sistemas', body: 'Se conectan como una persona concreta' },
     ],
@@ -67,7 +67,7 @@ const page = {
     },
     {
       title: 'Las decisiones importantes esperan a una persona',
-      body: 'Cuando un descuento o un importe supera el límite, el trabajo se detiene hasta que decide la persona responsable. Ve qué ha cambiado y la decisión queda en el registro.',
+      body: 'Cuando un descuento o un importe supera el límite, el trabajo se detiene hasta que decide la persona responsable. Ve qué ha cambiado, y la decisión queda guardada junto al registro.',
       shots: [{ image: 'permissions-en/awaiting', alt: 'Una oferta a la espera de la responsable de ventas: el descuento pasa del 0 al 35 por ciento, con botones para aprobar o rechazar (pantalla en inglés)' }],
     },
     {

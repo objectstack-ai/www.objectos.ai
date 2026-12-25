@@ -12,7 +12,7 @@ const page = {
     eyebrow: 'Connecter l’existant',
     heroTitle: 'Gardez le système qui tourne. Lisez-le en direct, copiez-le ou agissez dessus.',
     lead:
-      'L’essentiel de l’activité vit déjà dans une base de données, un ERP ou un outil de tickets que personne ne réécrira. Trois façons de le réunir sous une seule définition : le fédérer, les lignes restent où elles sont et chaque lecture est en direct ; le copier, une tâche importe les lignes à sens unique dans un objet ordinaire que les membres lisent sans pouvoir le modifier ; ou le modifier par une action déclarée, l’écriture part vers la source et la prochaine extraction la ramène. Cette page aide à choisir, pour la personne qui décide et pour l’agent qui écrit la liaison.',
+      'L’essentiel de l’activité vit déjà dans une base de données, un ERP ou un outil de tickets que personne ne réécrira. Il y a trois façons de le réunir sous une seule définition : le fédérer (les lignes restent où elles sont et chaque lecture est en direct) ; le copier (une tâche importe les lignes à sens unique dans un objet ordinaire que les membres lisent sans pouvoir le modifier) ; ou le modifier par une action déclarée (l’écriture part vers la source et la prochaine extraction la ramène). Cette page aide à choisir, pour la personne qui décide et pour l’agent qui écrit la liaison.',
     primary: { label: 'Commencez avec votre agent', href: '/fr/agent-developer/' },
     secondary: { label: 'Lire « Pulling a mapping » (en anglais)', href: 'https://objectstack.ai/docs/automation/jobs#pulling-a-mapping' },
     metrics: [
@@ -73,7 +73,7 @@ export const OrdersPullJob = defineJob({
           },
           {
             title: 'Réécrire par une action',
-            body: 'Une action déclarée appelle le système source via un connecteur, avec l’identifiant propre à ce connecteur. La copie locale n’est pas modifiée ; la prochaine extraction ramène le changement. Pas de synchronisation dans les deux sens.',
+            body: 'Une action déclarée appelle le système source via un connecteur, avec les identifiants propres à ce connecteur. La copie locale n’est pas modifiée ; la prochaine extraction ramène le changement. Pas de synchronisation dans les deux sens.',
             meta: 'La source change',
           },
           {
@@ -109,7 +109,7 @@ export const OrdersPullJob = defineJob({
           },
           {
             title: 'Lire la base existante en direct, en lecture seule',
-            body: 'Pas à pas : connecter la base déjà en service comme source en lecture seule. Les lectures y vont en direct, les écritures restent refusées tant que deux interrupteurs sont fermés.',
+            body: 'Pas à pas : connecter la base déjà en service comme source en lecture seule. Les lectures y vont en direct, les écritures restent refusées tant que deux options ne sont pas activées.',
             meta: 'En savoir plus',
             href: '/fr/blog/ai-business-layer-over-an-existing-database/',
           },
@@ -151,7 +151,7 @@ export const OrdersPullJob = defineJob({
         eyebrow: 'Réécrire',
         title: 'Modifiez la source par une action déclarée ; la prochaine extraction la ramène',
         copy:
-          'Une donnée source se modifie dans la source. L’action qui le fait est une métadonnée déclarée : dans le code, une personne la voit en diff ; sur ObjectOS Cloud, une modification d’une appli en service qui contient déjà des données attend en brouillon qu’une personne la publie. Elle passe par la même porte que toute action et appelle la source avec l’identifiant du connecteur ; l’agent ne reçoit jamais de compte de base de données.',
+          'Une donnée source se modifie dans la source. L’action qui le fait est une métadonnée déclarée : dans le code, une personne la voit en diff ; sur ObjectOS Cloud, une modification d’une appli en service qui contient déjà des données attend en brouillon qu’une personne la publie. Elle passe par la même porte que toute action et appelle la source avec les identifiants du connecteur ; l’agent ne reçoit jamais de compte de base de données.',
         items: [
           {
             title: 'Une action déclarée appelle la source',
@@ -189,7 +189,7 @@ export const OrdersPullJob = defineJob({
         items: [
           {
             title: 'Suppressions à la source, signalées',
-            body: 'Une ligne disparue de la source est marquée comme supprimée là-bas, et la marque s’efface si elle revient ; une extraction ne supprime jamais physiquement. Les clés deletePolicy et deletedField se déclarent, mais ne changent encore rien.',
+            body: 'Une ligne disparue de la source est marquée « supprimée à la source », et la marque s’efface si elle revient ; une extraction ne supprime jamais physiquement. Les clés deletePolicy et deletedField se déclarent, mais ne changent encore rien.',
             meta: 'En développement',
           },
           {

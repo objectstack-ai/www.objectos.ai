@@ -8,7 +8,7 @@ const page = {
     navLabel: '기업의 AI 도입',
     title: '기업의 AI 도입: AI가 회사에 자리 잡는 법, 그리고 시작점',
     description:
-      '이 링크를 받은 경영진을 위해: AI 시범 도입이 쓰이지 않은 규칙, 닿지 않는 시스템, 남지 않는 기록 때문에 멈추는 이유, 경비 규칙 하나의 세 가지 상태, 3단계 시범 도입.',
+      '이 링크를 받은 경영진을 위해: AI 시범 도입이 적혀 있지 않은 규칙, 닿지 않는 시스템, 남지 않는 기록 때문에 멈추는 이유, 경비 규칙 하나의 세 가지 상태, 3단계 시범 도입.',
     eyebrow: '기업의 AI 도입',
     heroTitle: 'AI가 회사에 제대로 자리 잡으려면, 먼저 규칙을 적으세요.',
     lead:
@@ -55,7 +55,7 @@ export const TravelClaim = ObjectSchema.create({
     lockRecord: true,
 } }
 
-// 4.4: 감사 담당자의 권한 세트(/permissions/ 참고)
+// 4.4: 감사 담당자의 권한 집합(/permissions/ 참고)
 travel_claim: { allowRead: true, allowCreate: false,
                 allowEdit: false, allowDelete: false }
 
@@ -78,7 +78,7 @@ travel_claim: { allowRead: true, allowCreate: false,
           {
             meta: '(a) 규정 문구',
             title: '문서 속 네 문장',
-            body: '영수증, 출장 예산, 기준액 초과 시 승인, 감사자는 읽기만. AI 어시스턴트가 인용할 수는 있지만, 이를 어기는 신청을 막을 것은 AI에게도 사람에게도 없습니다.',
+            body: '영수증, 출장 예산, 기준액 초과 시 승인, 감사 담당자는 읽기만. AI 어시스턴트가 인용할 수는 있지만, 이를 어기는 신청을 막을 것은 AI에게도 사람에게도 없습니다.',
           },
           {
             meta: '(b) 온톨로지',
@@ -96,7 +96,7 @@ travel_claim: { allowRead: true, allowCreate: false,
             meta: 'AI도 같은 규칙 아래에',
             title: '어시스턴트는 직원 본인이지 슈퍼유저가 아닙니다',
             href: '/ko/permissions/',
-            body: '신청을 낸 어시스턴트는 로그인한 직원으로서 그 사람의 권한 안에서 움직였습니다. 감사자의 수정도 똑같이 거부됩니다. 어시스턴트가 읽고 바꾼 레코드는 사람의 활동과 같은 감사 로그에 남고, Enterprise에서는 AI 거버넌스가 앱 안 AI의 도구 호출도 하나하나 감사합니다.',
+            body: '신청을 낸 어시스턴트는 로그인한 직원으로서 그 사람의 권한 안에서 움직였습니다. 감사 담당자의 수정도 똑같이 거부됩니다. 어시스턴트가 읽고 바꾼 레코드는 사람의 활동과 같은 감사 로그에 남고, Enterprise에서는 AI 거버넌스가 앱 안 AI의 도구 호출도 하나하나 감사합니다.',
           },
         ],
       },
@@ -120,7 +120,7 @@ travel_claim: { allowRead: true, allowCreate: false,
           {
             title: '에이전트는 통제되는 도구를 거칩니다',
             href: '/ko/trust-center/',
-            body: 'MCP로 연결한 자체 에이전트든 ObjectOS 안의 AI든, 로그인한 사용자로서 통제되는 도구를 통해 움직이며 데이터베이스에 직접 접근하지 않습니다. AI의 모든 동작이 거치는 확인은 신뢰 센터에 정리되어 있습니다.',
+            body: 'MCP로 연결한 자체 에이전트든 ObjectOS 안의 AI든, 로그인한 사용자로서 통제되는 도구를 통해 움직이며 데이터베이스에 직접 접근하지 않습니다. AI의 모든 동작이 거치는 확인은 트러스트 센터에 정리되어 있습니다.',
           },
         ],
       },
@@ -140,7 +140,7 @@ travel_claim: { allowRead: true, allowCreate: false,
             meta: '2단계',
             title: '온톨로지로 적기',
             href: '/ko/agent-developer/',
-            body: '규정을 객체, 필드, 검증 규칙, 승인 단계, 권한으로 옮깁니다. 정의 초안은 코딩 에이전트가 쓸 수 있고, 업무 책임자는 작은 차이로 보며 규정 조항과 하나씩 맞춰 봅니다.',
+            body: '규정을 객체, 필드, 검증 규칙, 승인 단계, 권한으로 옮깁니다. 정의 초안은 코딩 에이전트가 쓸 수 있고, 업무 책임자는 작은 변경 내용으로 받아 규정 조항과 하나씩 맞춰 봅니다.',
           },
           {
             meta: '3단계',

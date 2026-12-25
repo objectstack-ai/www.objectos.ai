@@ -85,7 +85,7 @@ const page = {
             },
           },
           {
-            title: 'KI-Einkaufsrisiko',
+            title: 'KI-Risikoprüfung im Einkauf',
             body: 'Lieferantenrisiken verteilen sich über Systeme: ablaufende Zertifikate, Lieferverzug, ungewöhnliche Preise, Vertragslücken, Qualitätsreklamationen.',
             scenario: {
               post: 'ai-procurement-risk',

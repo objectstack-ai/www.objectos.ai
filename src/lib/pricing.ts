@@ -836,7 +836,7 @@ const pricingJa: PricingCopy = {
     cloud: {
       label: 'ObjectOS Cloud',
       intro:
-        'ObjectOS Cloud は、私たちが運用する ObjectOS です。登録すればブラウザーですぐに作り始められ、インストールは要りません。3 ユーザーまで無料です。Team ではユーザー単位の料金になり、全員が AI にデータについて質問したり、データの操作を任せたりできます。',
+        'ObjectOS Cloud は、私たちが運用する ObjectOS です。登録すればブラウザですぐに作り始められ、インストールは要りません。3 ユーザーまで無料です。Team ではユーザー単位の料金になり、全員が AI にデータについて質問したり、データの操作を任せたりできます。',
       billingNote:
         '価格は米ドルです。組織のメンバー全員が 1 席ずつ使います。年払いなら約 2 か月分お得です。いつでも解約でき、データは残ります。◷ は開発中の機能です。Business は機能がそろった時点で、発表時に決める価格で始まります。Enterprise は自社環境への導入で、ObjectOS Cloud でのホスティングは招待制です。',
       plans: [
@@ -888,12 +888,12 @@ const pricingJa: PricingCopy = {
             devLine('AI の利用枠は Team の 2 倍'),
             'Team と同じ AI の追加パック',
             devLine('ストレージ 100 GB'),
-            devLine('自社の ID プロバイダーでのログイン（SSO）'),
+            devLine('自社の ID プロバイダーでのサインイン（SSO）'),
             devLine('監査ログの書き出し'),
             devLine('AI のガバナンス'),
             devLine('優先サポート'),
           ],
-          cta: '開始時に知らせる',
+          cta: '提供開始のお知らせを受け取る',
           ctaHref: CONTACT,
         },
         {
@@ -1071,7 +1071,7 @@ const pricingJa: PricingCopy = {
               {
                 id: 'support',
                 feature: 'サポート',
-                community: text('Community'),
+                community: text('コミュニティ'),
                 enterprise: text('標準。優先対応と SLA は契約による'),
               },
             ],
@@ -1148,7 +1148,7 @@ const pricingJa: PricingCopy = {
   },
   devFeatureLabel: '開発中',
   morNote:
-    'お支払いと請求は、再販業者であり Merchant of Record の Paddle.com が安全に処理します。消費税や VAT は購入手続きの際に計算されます。',
+    'お支払いと請求は、販売代理店であり販売元（Merchant of Record）の Paddle.com が安全に処理します。消費税や VAT は購入手続きの際に計算されます。',
   refundsLabel: '返金と解約の規定を見る（英語）',
 };
 
@@ -1229,7 +1229,7 @@ const pricingDe: PricingCopy = {
             'Private Installation; Betrieb in der Cloud nur auf Einladung',
             'Je KI-Nutzer, jährlich, mindestens 25',
             'Alle Funktionen in der Lizenz enthalten',
-            'SCIM-Bereitstellung',
+            'Benutzerbereitstellung per SCIM',
             'Standard-Support; Priorität und SLA per Vertrag',
           ],
           cta: 'Vertrieb kontaktieren',
@@ -1315,7 +1315,7 @@ const pricingDe: PricingCopy = {
               },
               {
                 id: 'packages',
-                feature: 'Pakete, Vorlagen und Marktplatz',
+                feature: 'Pakete, Vorlagen und Marketplace',
                 community: yes(),
                 enterprise: yes(),
               },
@@ -1442,7 +1442,7 @@ const pricingDe: PricingCopy = {
               },
               {
                 id: 'customer-managed-keys',
-                feature: 'Kundeneigene Schlüssel für Geheimnisse',
+                feature: 'Kundeneigene Schlüssel für Secrets',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1568,7 +1568,7 @@ const pricingEs: PricingCopy = {
       intro:
         'Ejecuta ObjectOS en tus propios servidores. ObjectOS Community es de código abierto y gratis; ObjectOS Enterprise es la edición con licencia, por contrato anual.',
       billingNote:
-        'Enterprise se cobra por usuario de IA, con un mínimo de 25, y se factura cada año; no hay precio público. Quien no usa la IA de la app no paga; un agente que se conecta por MCP con su propia clave de API cuenta como un usuario de IA. Sin cargos por nodo; hay licencias perpetuas. Si la suscripción termina, vuelve a Community con tus datos intactos.',
+        'Enterprise se cobra por usuario de IA, con un mínimo de 25, y se paga cada año contra factura; no hay precio público. Quien no usa la IA de la app no paga; un agente que se conecta por MCP con su propia clave de API cuenta como un usuario de IA. Sin cargos por nodo; hay licencias perpetuas. Si la suscripción termina, vuelve a Community con tus datos intactos.',
       plans: [
         {
           name: 'Community',
@@ -1618,11 +1618,11 @@ const pricingEs: PricingCopy = {
             ],
           },
           {
-            heading: 'Plataforma básica',
+            heading: 'Núcleo de la plataforma',
             rows: [
               {
                 id: 'data-modeling',
-                feature: 'Modelo de datos: objetos, campos, relaciones, fórmulas, validaciones',
+                feature: 'Modelado de datos: objetos, campos, relaciones, fórmulas, validaciones',
                 community: yes(),
                 enterprise: yes(),
               },
@@ -1715,13 +1715,13 @@ const pricingEs: PricingCopy = {
               {
                 id: 'high-availability',
                 feature: 'Alta disponibilidad',
-                community: text('Un nodo + copia y restauración'),
-                enterprise: text('Un nodo + copia y restauración'),
+                community: text('Un nodo + copia de seguridad y restauración'),
+                enterprise: text('Un nodo + copia de seguridad y restauración'),
               },
               {
                 id: 'support',
                 feature: 'Soporte',
-                community: text('Community'),
+                community: text('De la comunidad'),
                 enterprise: text('Estándar; prioridad y SLA por contrato'),
               },
             ],
@@ -1798,7 +1798,7 @@ const pricingEs: PricingCopy = {
   },
   devFeatureLabel: 'En desarrollo',
   morNote:
-    'Los pagos y la facturación los gestiona de forma segura nuestro revendedor y Merchant of Record, Paddle.com. Los impuestos aplicables se calculan al pagar.',
+    'Los pagos y la facturación los gestiona de forma segura nuestro revendedor y Merchant of Record, Paddle.com. El impuesto sobre las ventas o el IVA aplicable se calcula al pagar.',
   refundsLabel: 'Ver la política de reembolso y cancelación (en inglés)',
 };
 
@@ -2166,7 +2166,7 @@ const pricingKo: PricingCopy = {
             '3명부터, 모든 구성원이 AI 사용',
             '사용자당 주당 약 100개의 AI 질문. 개인 몫과 팀 공용 몫으로 나누어 씁니다',
             '더 필요하면 AI 크레딧 팩: $10에 약 400개 질문, 7일간 유효',
-            '관리자가 AI 도우미로 앱을 만들고 바꿉니다. AI는 초안을 저장하고 사람이 게시합니다',
+            '관리자가 AI 어시스턴트로 앱을 만들고 바꿉니다. AI는 초안을 저장하고 사람이 게시합니다',
             '예약 흐름',
             'MCP로 AI 연결: 더 높은 한도, 하루 제한 없음',
             '저장 공간 20GB',
@@ -2272,7 +2272,7 @@ const pricingKo: PricingCopy = {
             rows: [
               {
                 id: 'data-modeling',
-                feature: '데이터 모델: 객체, 필드, 관계, 수식, 검증 규칙',
+                feature: '데이터 모델링: 객체, 필드, 관계, 수식, 검증 규칙',
                 community: yes(),
                 enterprise: yes(),
               },
@@ -2433,7 +2433,7 @@ const pricingKo: PricingCopy = {
             { id: 'ai-usage-inventory', feature: 'AI 사용 현황 목록', status: 'soon' },
             { id: 'ai-write-approval', feature: '위험도에 따른 AI 쓰기 승인', status: 'soon' },
             { id: 'scim-console', feature: 'SCIM 콘솔', status: 'soon' },
-            { id: 'data-markings', feature: '데이터 표시와 사용 목적 제한', status: 'dev' },
+            { id: 'data-markings', feature: '데이터 라벨과 사용 목적 제한', status: 'dev' },
             { id: 'record-lineage', feature: '레코드 단위 계보', status: 'dev' },
             { id: 'ai-workforce-console', feature: 'AI 직원 관리 콘솔', status: 'dev' },
             { id: 'external-ai-approval', feature: '외부 AI의 되돌릴 수 없는 액션을 사람이 승인', status: 'dev' },

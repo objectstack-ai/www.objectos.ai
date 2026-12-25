@@ -151,8 +151,8 @@ const JA_UI: MarketingPageUi = {
   nextEyebrow: '次に読むページ',
   nextTitle: '検討に必要な材料をそろえる',
   scenario: {
-    today: '現在',
-    withAi: 'AI があると',
+    today: 'いま',
+    withAi: 'AI を使うと',
     approves: '人が承認すること',
     readPost: 'シナリオを読む',
     template: 'テンプレート',
@@ -173,7 +173,7 @@ const DE_UI: MarketingPageUi = {
     writer: {
       eyebrow: 'KI',
       title: 'Schreibt Metadaten',
-      body: 'Objekte, Berechtigungen, Flows, Tools',
+      body: 'Objekte, Rechte, Flows, Tools',
     },
     reviewer: {
       eyebrow: 'Mensch',
@@ -193,7 +193,7 @@ const DE_UI: MarketingPageUi = {
   faqTitle: 'Häufige Fragen',
   demo: 'Demo buchen',
   nextEyebrow: 'Weiterlesen',
-  nextTitle: 'Vervollständigen Sie Ihre Bewertungsunterlagen.',
+  nextTitle: 'Mehr für Ihre Entscheidung.',
   scenario: {
     today: 'Heute',
     withAi: 'Mit KI',
@@ -242,10 +242,10 @@ const ES_UI: MarketingPageUi = {
     today: 'Hoy',
     withAi: 'Con IA',
     approves: 'Una persona aprueba',
-    readPost: 'Leer el caso',
+    readPost: 'Leer el escenario',
     template: 'Plantilla',
     guide: 'Guía',
-    readinessLegend: 'Qué necesita cada caso antes de funcionar:',
+    readinessLegend: 'Qué necesita cada escenario antes de funcionar:',
     readiness: {
       today: 'Funciona hoy en la plataforma',
       integration: 'Necesita conexión con un sistema que ya usas',
@@ -260,7 +260,7 @@ const FR_UI: MarketingPageUi = {
   loop: {
     writer: {
       eyebrow: 'IA',
-      title: 'Écrit les métadonnées',
+      title: 'Écrit la définition',
       body: 'Objets, droits, flux, outils',
     },
     reviewer: {
@@ -309,7 +309,7 @@ const KO_UI: MarketingPageUi = {
     },
     reviewer: {
       eyebrow: '사람',
-      title: '차이를 검토',
+      title: '변경 내용을 검토',
       body: '업무 권한, 데이터 접근, 승인',
     },
     runtime: {

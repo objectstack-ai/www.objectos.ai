@@ -70,7 +70,7 @@ claude mcp add --transport http my-app \\
           'Le serveur MCP est dans le runtime, pas à côté : il n’y a donc pas de porte dérobée. Chaque appel passe par les mêmes contrôles qu’un clic dans l’interface.',
         items: [
           {
-            title: 'Identité connectée',
+            title: 'Identité de la personne connectée',
             body: 'Les appels d’outils portent l’identité de l’utilisateur. Les règles de ligne et de champ s’appliquent exactement comme à l’écran ou par l’API.',
           },
           {

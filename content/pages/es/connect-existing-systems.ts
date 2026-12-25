@@ -189,7 +189,7 @@ export const OrdersPullJob = defineJob({
         items: [
           {
             title: 'Marcar lo borrado en el origen',
-            body: 'Una fila que ya no existe en el origen se marca como borrada allí, y la marca desaparece si vuelve; una extracción nunca borra físicamente. Las claves deletePolicy y deletedField se pueden declarar, pero aún no cambian nada.',
+            body: 'Una fila que ya no existe en el origen se marca como «borrada en el origen», y la marca desaparece si vuelve; una extracción nunca borra físicamente. Las claves deletePolicy y deletedField se pueden declarar, pero aún no cambian nada.',
             meta: 'En desarrollo',
           },
           {

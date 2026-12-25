@@ -168,7 +168,7 @@ const page = {
       {
         id: 'across-teams',
         eyebrow: 'Entre équipes',
-        title: 'Deux modèles réutilisables par toute équipe',
+        title: 'Deux schémas réutilisables par toute équipe',
         copy: 'Ils n’appartiennent à aucune équipe : un processus de contenu et un atelier d’agent généraliste, avec la même limite entre proposer et faire.',
         items: [
           {

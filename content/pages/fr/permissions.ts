@@ -61,7 +61,7 @@ const page = {
     {
       id: 'ai-safety',
       title: 'Voir chaque recherche faite par l’IA',
-      body: 'Qui a demandé, quelle table a été lue, si c’était autorisé ou refusé. La première ligne concerne Priya Raman, du service client, qui n’a pas accès aux affaires. En passant par la connexion réservée aux IA externes, sa demande a été refusée aussi.',
+      body: 'Qui a demandé, quelle table a été lue, si c’était autorisé ou refusé. La première ligne concerne Priya Raman, du service client, qui n’a pas accès aux affaires. En passant par la connexion qu’utilisent les IA externes, sa demande a été refusée aussi.',
       note: 'Le journal d’audit de l’IA fait partie d’ObjectOS Enterprise',
       shots: [{ image: 'permissions-en/ai-log', alt: 'Journal d’audit de l’IA : la première ligne, une recherche pour Priya Raman, est refusée par la règle ; les autres sont autorisées (écran en anglais)' }],
     },
@@ -101,7 +101,7 @@ const page = {
     { question: 'Faut-il des développeurs pour configurer les droits ?', answer: 'Non. Un administrateur coche des cases pour chaque rôle : quelles tables s’ouvrent, quels champs s’affichent, ce qui est modifiable.' },
     {
       question: 'Est-ce compatible avec notre fournisseur d’identité ?',
-      answer: 'Il prend en charge les standards ouverts OIDC, SAML et SCIM. Indiquez votre fournisseur en réservant une démo. Nous vérifions d’abord, puis nous vous expliquons comment le relier.',
+      answer: 'ObjectOS prend en charge les standards ouverts OIDC, SAML et SCIM. Indiquez votre fournisseur en réservant une démo. Nous vérifions d’abord, puis nous vous expliquons comment le relier.',
     },
     {
       question: 'Faut-il Enterprise pour cela ?',

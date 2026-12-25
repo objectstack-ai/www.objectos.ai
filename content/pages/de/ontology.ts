@@ -22,7 +22,7 @@ const page = {
     ],
     artifact: {
       eyebrow: 'Wie die Runtime sie ausführt',
-      title: 'Eine Definition hinein. Alles andere wird abgeleitet.',
+      title: 'Eine Definition als Eingabe. Alles andere wird abgeleitet.',
       body:
         'Die Ontologie steht als typisierte Metadaten in objectstack.config.ts und wird zum Artefakt objectstack.json kompiliert. Daraus leitet die Runtime das Datenbankschema auf einem austauschbaren Treiber, eine REST- und Echtzeit-API, die servergesteuerte Oberfläche der Console und einen MCP-Server ab und setzt die Definition bei jedem Aufruf durch. Rollen-, Zeilen- und Feldsicherheit, Teilen und Audit gelten für eine REST-Anfrage, einen Klick in der Console und den Tool-Aufruf eines Agenten gleichermaßen. Zur Laufzeit wird nichts geschlussfolgert: Es läuft, was validiert wurde.',
       code: `objectstack.config.ts
@@ -139,7 +139,7 @@ Teilen · Audit`,
       {
         id: 'promises',
         eyebrow: 'Die vier Versprechen',
-        title: 'Jedes Versprechen nennt, was es einhält',
+        title: 'Zu jedem Versprechen der Mechanismus, der es einlöst',
         copy:
           'Die vier Wörter sind keine Schmuckadjektive. Jedes wird durch etwas Bestimmtes in der Runtime, den Werkzeugen oder der Lizenz eingehalten, und das steht hier jeweils dabei.',
         items: [
@@ -151,7 +151,7 @@ Teilen · Audit`,
           },
           {
             title: p.t3[1],
-            body: 'Das Gerüst-Werkzeug installiert die KI-Skills und schreibt eine AGENTS.md, damit ein Coding-Agent mit den Regeln des Protokolls beginnt. Strict TypeScript und Zod weisen Formfehler im Editor ab; os validate weist Metadaten ab, die zwar typkorrekt sind, zur Laufzeit aber still scheitern würden (tote Verweise, falsche CEL-Bedingungen, fehlende Sicherheitsvorgaben), mit Fundstelle und Hinweis zur Korrektur, den der Agent selbst umsetzt. Sie geben einen kleinen, lesbaren Diff frei.',
+            body: 'Der Projektgenerator installiert die KI-Skills und schreibt eine AGENTS.md, damit ein Coding-Agent mit den Regeln des Protokolls beginnt. Strict TypeScript und Zod weisen Formfehler im Editor ab; os validate weist Metadaten ab, die zwar typkorrekt sind, zur Laufzeit aber still scheitern würden (tote Verweise, falsche CEL-Bedingungen, fehlende Sicherheitsvorgaben), mit Fundstelle und Hinweis zur Korrektur, den der Agent selbst umsetzt. Sie geben einen kleinen, lesbaren Diff frei.',
             meta: 'Mehr dazu',
             href: '/de/agent-developer/',
           },

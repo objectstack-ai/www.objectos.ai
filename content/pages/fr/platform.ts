@@ -60,7 +60,7 @@ export const Order = ObjectSchema.create({
             href: '/fr/data-modeling/',
           },
           {
-            title: 'Interfaces d’application',
+            title: 'Interfaces applicatives',
             body: 'Formulaires, vues et tableaux de bord s’affichent directement à partir des métadonnées, et chacun voit exactement ce que ses droits permettent, sans interface développée à la main.',
             meta: 'Voir le guide',
             href: '/fr/app-ui/',
@@ -141,7 +141,7 @@ export const Order = ObjectSchema.create({
       {
         question: 'Peut-on l’exécuter sur notre propre infrastructure ?',
         answer:
-          'Oui. ObjectOS Community s’auto-héberge gratuitement, avec votre propre IA via MCP. ObjectOS Enterprise est l’édition sous licence qui ajoute l’IA dans l’application, la gouvernance de l’IA et les contrôles d’entreprise, sur votre propre modèle ou clé, avec un support entreprise. Les deux tournent dans un VPC, sur des serveurs locaux ou dans un réseau isolé (Enterprise avec une licence air-gap), avec des modèles locaux et votre propre gestion des secrets. Un déploiement tourne aujourd’hui sur un seul nœud, avec sauvegarde et restauration ; la haute disponibilité sur plusieurs réplicas est en développement et n’est pas encore proposée.',
+          'Oui. ObjectOS Community s’auto-héberge gratuitement, avec votre propre IA via MCP. ObjectOS Enterprise est l’édition sous licence qui ajoute l’IA dans l’application, la gouvernance de l’IA et les contrôles d’entreprise, sur votre propre modèle ou clé, avec un support entreprise. Les deux tournent dans un VPC, sur des serveurs locaux ou dans un réseau isolé (Enterprise avec une licence hors ligne), avec des modèles locaux et votre propre gestion des secrets. Un déploiement tourne aujourd’hui sur un seul nœud, avec sauvegarde et restauration ; la haute disponibilité sur plusieurs réplicas est en développement et n’est pas encore proposée.',
       },
     ],
   } satisfies MarketingPage;

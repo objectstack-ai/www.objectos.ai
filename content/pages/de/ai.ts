@@ -71,15 +71,15 @@ const page = {
     },
     {
       title: 'Die KI fragt, bevor sie einen Datensatz ändert',
-      body: 'Sie zeigt für jedes Feld den alten und den neuen Wert. Gespeichert wird erst, wenn Sie bestätigen. Die eingebaute KI ändert immer nur einen Datensatz und löscht nie etwas.',
+      body: 'Sie zeigt für jedes Feld den alten und den neuen Wert. Gespeichert wird erst, wenn Sie bestätigen. Die eingebaute KI ändert immer nur einen Datensatz auf einmal und löscht nie etwas.',
       shots: [{ image: 'ai-en/confirm', phone: 'whole', alt: 'Bestätigungskarte zu einem Geschäft: alte und neue Werte für Abschlussdatum und nächste Schritte, mit Bestätigen-Schaltfläche (Oberfläche auf Englisch)' }],
     },
   ],
   film: {
     slug: 'ai-build-app',
     heroLabel: 'Video ansehen (1 Minute, Englisch)',
-    title: 'Sehen Sie, wie eine Anwendung von null an entsteht',
-    body: 'Es beginnt mit einer leeren Anwendung und endet mit einem Ausleihboard im Einsatz. Alle Bilder stammen aus einem laufenden System, nur die Wartezeiten sind herausgeschnitten.',
+    title: 'Sehen Sie, wie eine App von null an entsteht',
+    body: 'Es beginnt mit einer leeren App und endet mit einem Ausleihboard im Einsatz. Alle Bilder stammen aus einem laufenden System, nur die Wartezeiten sind herausgeschnitten.',
   },
   more: {
     title: 'Lieber ohne KI oder mit eigener KI? Beides geht',

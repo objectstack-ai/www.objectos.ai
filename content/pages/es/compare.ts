@@ -18,7 +18,7 @@ const page = {
     metrics: [
       { value: '5 tipos', label: 'con los que se compara: tres usan la palabra ontología y dos responden a lo mismo sin ella' },
       { value: '4 casos', label: 'en los que otra categoría es más fuerte: grandes datos existentes, razonamiento, trabajo algorítmico, madurez del ecosistema' },
-      { value: '5 cargas', label: 'que hoy no encajan, desde el ERP central de una gran empresa hasta lo que exige una plataforma certificada' },
+      { value: '5 cargas de trabajo', label: 'que hoy no encajan, desde el ERP central de una gran empresa hasta lo que exige una plataforma certificada' },
     ],
     artifact: {
       eyebrow: 'Buen encaje',
@@ -98,7 +98,7 @@ const page = {
         eyebrow: 'Cuándo no usarlo',
         title: 'Hoy no encaja',
         copy:
-          'ObjectStack es software de código abierto que despliegas y operas para aplicaciones de negocio cuya definición quieres poseer. Estas cinco cargas quedan fuera hoy; la respuesta honesta es construir alrededor o elegir otra cosa.',
+          'ObjectStack es software de código abierto que despliegas y operas para aplicaciones de negocio cuya definición quieres poseer. Estas cinco cargas de trabajo quedan fuera hoy; la respuesta honesta es construir alrededor o elegir otra cosa.',
         items: [
           {
             title: 'Sustituir el ERP central o el sistema financiero de una gran empresa',
@@ -117,7 +117,7 @@ const page = {
             body: 'Salvo que el algoritmo se envuelva como acción. La ontología declara qué se puede hacer; no expresa un optimizador. Escríbelo como código detrás de una acción y se le aplicarán permisos, auditoría y acceso de agentes como a cualquier otra.',
           },
           {
-            title: 'Cargas que exigen una plataforma certificada',
+            title: 'Cargas de trabajo que exigen una plataforma certificada',
             body: 'ObjectStack no tiene certificación de cumplimiento propia. Si algo debe funcionar en una plataforma certificada, certificar tu despliegue corre de tu cuenta.',
           },
         ],
@@ -205,7 +205,7 @@ const page = {
       'Cómo se relaciona: las referencias y los vínculos maestro-detalle.',
       'Qué se puede hacer: las acciones que una persona o un agente puede realizar sobre un registro.',
       'Quién puede hacerlo: conjuntos de permisos, seguridad por fila y campo, uso compartido.',
-      'Qué ocurre y cuándo: disparadores de registro, tareas programadas, aprobaciones, workflows.',
+      'Qué ocurre y cuándo: disparadores de registro, tareas programadas, aprobaciones, flujos de trabajo.',
     ],
     faqs: [
       {

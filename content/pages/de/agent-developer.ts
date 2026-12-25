@@ -12,11 +12,11 @@ const page = {
     eyebrow: 'Mit Agenten entwickeln',
     heroTitle: 'Bringen Sie nicht allen Entwicklern bei, Apps von Hand zu schreiben. Bringen Sie Ihrem Agenten bei, die Ontologie zu schreiben.',
     lead:
-      `${p.t2} Die Ontologie schreibt der Agent („${p.t3[1]}“ ist eines der vier Versprechen im README), und Sie prüfen: Das Gerüst-Werkzeug schreibt eine AGENTS.md, damit der Agent die Regeln des Protokolls von Anfang an kennt; Strict TypeScript, Zod-Schemas und os validate weisen Fehlerhaftes ab, bevor es die Runtime erreicht; und die ganze App bleibt klein genug, dass die KI sie vollständig erfasst.`,
+      `${p.t2} Die Ontologie schreibt der Agent („${p.t3[1]}“ ist eines der vier Versprechen im README), und Sie prüfen: Der Projektgenerator schreibt eine AGENTS.md, damit der Agent die Regeln des Protokolls von Anfang an kennt; Strict TypeScript, Zod-Schemas und os validate weisen Fehlerhaftes ab, bevor es die Runtime erreicht; und die ganze App bleibt klein genug, dass die KI sie vollständig erfasst.`,
     primary: { label: 'Dem README folgen (Englisch)', href: 'https://github.com/objectstack-ai/objectstack#try-it-in-five-minutes' },
     secondary: { label: 'Vorlagen ansehen', href: '/de/templates/' },
     metrics: [
-      { value: 'AGENTS.md', label: 'Vom Gerüst-Werkzeug geschrieben, damit der Agent die Regeln des Protokolls von Anfang an kennt' },
+      { value: 'AGENTS.md', label: 'Vom Projektgenerator geschrieben, damit der Agent die Regeln des Protokolls von Anfang an kennt' },
       { value: '4 Prüfstufen', label: 'Typisiert, validiert, geprüft, kontrolliert: zwischen dem Agenten und Ihren Nutzern' },
       { value: 'Ganz im Blick', label: 'Apps, klein genug, dass die KI sie ganz erfasst: Das mitgelieferte CRM lässt sich vollständig laden' },
     ],
@@ -24,7 +24,7 @@ const page = {
       eyebrow: 'Der Weg aus dem README',
       title: 'Drei Befehle, und Ihr Agent kennt die Regeln',
       body:
-        'Das Werkzeug installiert die KI-Skills und schreibt eine AGENTS.md. So beginnt der Agent mit den Regeln des Protokolls und nicht mit allgemeinen Annahmen nach dem Motto „schreib mir etwas TypeScript“. Beschreiben Sie die Anforderung in Claude Code, Cursor oder Copilot: Der Agent schreibt typisierte Metadaten statt einer Codebasis, und die Prüfung weist ab, was zur Laufzeit still scheitern würde. Danach sehen Sie die echte App im Browser und beauftragen die nächste Änderung anhand eines lesbaren Diffs.',
+        'Der Projektgenerator installiert die KI-Skills und schreibt eine AGENTS.md. So beginnt der Agent mit den Regeln des Protokolls und nicht mit allgemeinen Annahmen nach dem Motto „schreib mir etwas TypeScript“. Beschreiben Sie die Anforderung in Claude Code, Cursor oder Copilot: Der Agent schreibt typisierte Metadaten statt einer Codebasis, und die Prüfung weist ab, was zur Laufzeit still scheitern würde. Danach sehen Sie die echte App im Browser und beauftragen die nächste Änderung anhand eines lesbaren Diffs.',
       code: `# 1 · Projekt anlegen: installiert die KI-Skills, schreibt AGENTS.md
 npm create objectstack@latest my-app && cd my-app
 

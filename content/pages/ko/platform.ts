@@ -100,7 +100,7 @@ export const Order = ObjectSchema.create({
         items: [
           {
             title: 'AI로 만들고 질문하기',
-            body: '원하는 변경을 말로 설명하고 차이를 검토하거나, 실시간 업무 데이터에 질문합니다. 언제나 로그인한 사용자의 권한 안에서 동작합니다. 질문 기능은 ObjectOS Cloud와 Enterprise에 있고, 앱 개발은 Cloud의 Team 요금제에 포함되며 Enterprise에서는 미리보기입니다.',
+            body: '원하는 변경을 말로 설명하고 변경 내용을 검토하거나, 실시간 업무 데이터에 질문합니다. 언제나 로그인한 사용자의 권한 안에서 동작합니다. 질문 기능은 ObjectOS Cloud와 Enterprise에 있고, 앱 개발은 Cloud의 Team 요금제에 포함되며 Enterprise에서는 미리보기입니다.',
             meta: '자세히 보기',
             href: '/ko/ai/',
           },
@@ -116,7 +116,7 @@ export const Order = ObjectSchema.create({
           },
           {
             title: '검토 과정',
-            body: '에이전트의 구조 변경은 작은 메타데이터 차이로 나타나고, 사람이 검토한 뒤 병합합니다. ObjectOS Cloud에서는 이미 레코드가 있는 운영 중인 앱에 AI 빌더가 변경을 가하면 초안으로 대기하고, 사람이 게시합니다.',
+            body: '에이전트의 구조 변경은 작은 메타데이터 변경 내용(diff)으로 나타나고, 사람이 검토한 뒤 병합합니다. ObjectOS Cloud에서는 이미 레코드가 있는 운영 중인 앱에 AI Builder가 변경을 가하면 초안으로 대기하고, 사람이 게시합니다.',
             meta: '자세히 보기',
             href: '/ko/product-tour/',
           },
@@ -136,12 +136,12 @@ export const Order = ObjectSchema.create({
       {
         question: '오픈소스 ObjectStack에는 어떤 기능이 들어 있나요?',
         answer:
-          '이 페이지의 런타임 기능(데이터, 화면, 자동화, 승인, 권한, 분석)은 Apache-2.0 오픈소스 ObjectStack에 포함됩니다. 프로토콜, 커널, CLI, 운영용 런타임, Console, MCP 서버가 있고, 개발과 운영 사이에 기능 차이가 없습니다. AI는 직접 준비합니다. 코딩 에이전트가 메타데이터를 소스 파일로 쓰고, 어떤 MCP 클라이언트든 객체를 조회할 수 있습니다. 앱 안의 AI 빌더와 질문 기능은 ObjectOS가 Cloud와 Enterprise에서 더하는 것입니다.',
+          '이 페이지의 런타임 기능(데이터, 화면, 자동화, 승인, 권한, 분석)은 Apache-2.0 오픈소스 ObjectStack에 포함됩니다. 프로토콜, 커널, CLI, 운영용 런타임, Console, MCP 서버가 있고, 개발과 운영 사이에 기능 차이가 없습니다. AI는 직접 준비합니다. 코딩 에이전트가 메타데이터를 소스 파일로 쓰고, 어떤 MCP 클라이언트든 객체를 조회할 수 있습니다. 앱 안의 AI Builder와 질문 기능은 ObjectOS가 Cloud와 Enterprise에서 더하는 것입니다.',
       },
       {
         question: '자체 인프라에서 실행할 수 있나요?',
         answer:
-          '네. ObjectOS Community는 무료로 직접 호스팅하고, AI는 MCP로 자신의 것을 연결합니다. ObjectOS Enterprise는 앱 안의 AI, AI 거버넌스, 기업용 관리 기능을 더한 라이선스 에디션으로, 자체 모델이나 키로 동작하며 기업 지원이 포함됩니다. 둘 다 VPC, 로컬 서버, 외부와 분리된 네트워크(에어갭 라이선스가 있는 Enterprise)에서 로컬 모델과 자체 비밀 정보 관리로 실행됩니다. 현재 배포는 한 노드에서 실행되며 백업과 복원을 지원합니다. 여러 복제본을 쓰는 고가용성은 개발 중이며 아직 제공하지 않습니다.',
+          '네. ObjectOS Community는 무료로 직접 호스팅하고, AI는 MCP로 자신의 것을 연결합니다. ObjectOS Enterprise는 앱 안의 AI, AI 거버넌스, 기업용 관리 기능을 더한 라이선스 에디션으로, 자체 모델이나 키로 동작하며 기업 지원이 포함됩니다. 둘 다 VPC, 로컬 서버, 외부와 분리된 네트워크(오프라인 라이선스가 있는 Enterprise)에서 로컬 모델과 자체 비밀 정보 관리로 실행됩니다. 현재 배포는 한 노드에서 실행되며 백업과 복원을 지원합니다. 여러 복제본을 쓰는 고가용성은 개발 중이며 아직 제공하지 않습니다.',
       },
     ],
   } satisfies MarketingPage;

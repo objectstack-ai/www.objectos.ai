@@ -331,13 +331,13 @@ const TRANSLATED_ITEMS: Record<string, Record<TranslatedLocale, string>> = {
   'Install with Docker Compose or Helm; tested upgrades, backup and restore, offline install': {
     ja: 'Docker Compose または Helm でのインストール。検証済みのアップグレード、バックアップと復元、オフラインでのインストール',
     de: 'Installation mit Docker Compose oder Helm; getestete Upgrades, Sicherung und Wiederherstellung, Offline-Installation',
-    es: 'Instalación con Docker Compose o Helm; actualizaciones probadas, copia y restauración, instalación sin conexión',
+    es: 'Instalación con Docker Compose o Helm; actualizaciones probadas, copia de seguridad y restauración, instalación sin conexión',
     fr: 'Installation avec Docker Compose ou Helm ; mises à niveau testées, sauvegarde et restauration, installation hors ligne',
     ko: 'Docker Compose 또는 Helm으로 설치, 검증된 업그레이드, 백업과 복원, 오프라인 설치',
   },
   'Every tool call by the built-in AI is audited; the AI can never see more than the user can': {
-    ja: '内蔵 AI のツール呼び出しはすべて監査。AI に見えるのは、そのユーザーに見える範囲だけ',
-    de: 'Jeder Tool-Aufruf der integrierten KI wird auditiert; die KI sieht nie mehr als der Nutzer',
+    ja: '組み込みの AI のツール呼び出しはすべて監査。AI に見えるのは、そのユーザーに見える範囲だけ',
+    de: 'Jeder Tool-Aufruf der eingebauten KI wird auditiert; die KI sieht nie mehr als der Nutzer',
     es: 'Cada llamada de la IA integrada se audita; la IA nunca ve más de lo que puede ver el usuario',
     fr: 'Chaque appel d’outil de l’IA intégrée est audité ; l’IA ne voit jamais plus que l’utilisateur',
     ko: '내장 AI의 모든 도구 호출을 감사하며, AI는 사용자가 볼 수 있는 것 이상을 볼 수 없음',

@@ -8,7 +8,7 @@ const page = {
     navLabel: '제품 둘러보기',
     title: 'ObjectOS 둘러보기: 요청에서 통제되는 앱까지',
     description:
-      '팀이 ObjectOS로 ObjectStack 앱을 업무 요청에서 운영까지 가져가는 과정입니다. 타입 있는 메타데이터, 사람이 검토하는 차이, 통제되는 운영.',
+      '팀이 ObjectOS로 ObjectStack 앱을 업무 요청에서 운영까지 가져가는 과정입니다. 타입 있는 메타데이터, 사람이 검토하는 변경 내용, 통제되는 운영.',
     eyebrow: '제품 둘러보기',
     heroTitle: '요청 하나에서 통제되는 애플리케이션으로.',
     lead: `${p.t2} ${p.t4}`,
@@ -21,7 +21,7 @@ const page = {
     ],
     artifact: {
       eyebrow: '검토하는 대상',
-      title: '검토할 것은 이 차이입니다.',
+      title: '검토할 것은 이 변경 내용입니다.',
       body:
         '생성된 코드 전체를 사람이 점검하게 하는 대신, ObjectStack은 에이전트에게 고칠 수 있는 개방형 타입 정의 계층을 줍니다. 객체, 필드, 뷰, 권한, 워크플로, 액션, API, 도구입니다.',
       code: `import { ObjectSchema, Field } from '@objectstack/spec/data';
@@ -73,7 +73,7 @@ export const Case = ObjectSchema.create({
           },
           {
             title: '3. 검토자가 승인한다',
-            body: '검증을 통과하면 검토자가 작은 차이를 확인합니다. 필드 이름, 관계, 권한, 상태 전이, 워크플로 규칙, 도구 공개 범위입니다.',
+            body: '검증을 통과하면 검토자가 작은 변경 내용을 확인합니다. 필드 이름, 관계, 권한, 상태 전이, 워크플로 규칙, 도구 공개 범위입니다.',
             meta: '사람이 검토',
           },
           {
@@ -130,7 +130,7 @@ export const Case = ObjectSchema.create({
     faqs: [
       {
         question: 'ObjectOS는 로우코드 도구인가요?',
-        answer: `아니요. 로우코드는 대개 사람이 화면을 쉽게 조립하도록 돕습니다. ObjectOS(${p.descriptor})는 출발점이 다릅니다. ${p.t1} 에이전트가 쓰고, 사람이 차이를 검토하고, ObjectStack 런타임이 메타데이터를 검토할 수 있게 유지하며 모든 호출에 규칙을 적용합니다.`,
+        answer: `아니요. 로우코드는 대개 사람이 화면을 쉽게 조립하도록 돕습니다. ObjectOS(${p.descriptor})는 출발점이 다릅니다. ${p.t1} 에이전트가 쓰고, 사람이 변경 내용을 검토하고, ObjectStack 런타임이 메타데이터를 검토할 수 있게 유지하며 모든 호출에 규칙을 적용합니다.`,
       },
       {
         question: 'ObjectStack과 ObjectOS는 어떻게 다른가요?',

@@ -63,7 +63,7 @@ const page = {
           },
           {
             title: 'Génération de code par l’IA',
-            body: 'Un agent écrit, à partir d’un prompt, une base de code classique : schéma, traitements, composants et la colle entre eux. Point fort : aucun plafond imposé par un runtime ; tout ce que le code permet, il peut le produire. La différence : le résultat reste du code. Il grossit, ses couches divergent et, passé une certaine taille, aucun agent ne peut le saisir en entier. Tests et typage comparent le code à lui-même ; rien ne le compare à une définition de l’activité, puisqu’il n’y en a pas. ObjectStack garde la définition et déplace le code dans le runtime ; une définition fausse est rejetée à l’écriture, pas lors d’une panne en production.',
+            body: 'Un agent écrit, à partir d’un prompt, une base de code classique : schéma, traitements, composants et le code qui les relie. Point fort : aucun plafond imposé par un runtime ; tout ce que le code permet, il peut le produire. La différence : le résultat reste du code. Il grossit, ses couches divergent et, passé une certaine taille, aucun agent ne peut le saisir en entier. Tests et typage comparent le code à lui-même ; rien ne le compare à une définition de l’activité, puisqu’il n’y en a pas. ObjectStack garde la définition et déplace le code dans le runtime ; une définition fausse est rejetée à l’écriture, pas lors d’une panne en production.',
             meta: 'Même question',
           },
         ],
@@ -85,7 +85,7 @@ const page = {
           },
           {
             title: 'Travail algorithmique et interfaces atypiques',
-            body: 'Du code. Un optimiseur, une simulation, un éditeur graphique, un jeu : écrivez du code. ObjectStack peut envelopper un algorithme dans une action, mais son interface est pilotée par les métadonnées ; une interface sans rapport avec une appli métier se construit plus facilement en direct.',
+            body: 'Du code. Un optimiseur, une simulation, un éditeur graphique, un jeu : écrivez du code. ObjectStack peut envelopper un algorithme dans une action, mais son interface est pilotée par les métadonnées ; une interface sans rapport avec une appli métier se construit plus facilement directement en code.',
           },
           {
             title: 'Maturité de l’écosystème et intégrations',
@@ -221,7 +221,7 @@ const page = {
       {
         question: 'Pourquoi ne pas simplement laisser l’agent écrire le code ?',
         answer:
-          'Parfois, il le faut : le code n’a pas de plafond, et un optimiseur, une simulation, un éditeur graphique ou un jeu se construisent mieux en direct. Pour une application métier, le résultat reste du code : il grossit, ses couches divergent, passé une certaine taille aucun agent ne le saisit en entier, et rien ne le compare à une définition de l’activité, puisqu’il n’y en a pas. ObjectStack garde la définition, déplace le code dans le runtime et rejette une définition fausse dès l’écriture.',
+          'Parfois, il le faut : le code n’a pas de plafond, et un optimiseur, une simulation, un éditeur graphique ou un jeu se construisent mieux directement en code. Pour une application métier, le résultat reste du code : il grossit, ses couches divergent, passé une certaine taille aucun agent ne le saisit en entier, et rien ne le compare à une définition de l’activité, puisqu’il n’y en a pas. ObjectStack garde la définition, déplace le code dans le runtime et rejette une définition fausse dès l’écriture.',
       },
       {
         question: 'Combien de temps prend la première ontologie ?',

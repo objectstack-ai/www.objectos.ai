@@ -322,7 +322,7 @@ const es: HomeCopy = {
       shots: [{ alt: 'La petición a la IA (en inglés): equipos, préstamos y un tablero por estado' }, { alt: 'El tablero de préstamos de equipos que creó la IA (interfaz en inglés)' }],
     },
     {
-      title: 'Personas y IA siguen las mismas reglas',
+      title: 'Personas e IA siguen las mismas reglas',
       body: 'Un empleado pide a la IA que se salte la aprobación y marque un gasto como aprobado. El sistema se niega, porque ese empleado tampoco puede hacerlo.',
       link: 'Gobernanza y seguridad',
       shots: [{ alt: 'Un empleado pide a la IA que apruebe un gasto; el sistema lo rechaza y la IA explica por qué (interfaz en inglés)' }],

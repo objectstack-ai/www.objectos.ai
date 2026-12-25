@@ -91,10 +91,10 @@ const ja: ChangelogCopy = {
 };
 
 const de: ChangelogCopy = {
-  title: 'Änderungsprotokoll · ObjectOS',
+  title: 'Changelog · ObjectOS',
   description: 'Alle Releases der ObjectStack-Plattform, das neueste zuerst: Datum laut Release Notes, Highlights im Originalwortlaut und ein Link zum vollständigen Text.',
   eyebrow: 'Release-Historie',
-  heading: 'Änderungsprotokoll',
+  heading: 'Changelog',
   lead: 'ObjectStack ist die Runtime mit Console, auf der jede ObjectOS-Edition läuft; alle Pakete erscheinen unter einer gemeinsamen Versionsnummer. Zu jedem Release stehen unten das Datum aus den Release Notes und bis zu vier daraus zitierte Highlights. Inkompatible Änderungen und die Checkliste für das Upgrade finden Sie in den vollständigen Release Notes.',
   languageNote: 'Die Release Notes gibt es nur auf Englisch; die Highlights stehen daher im englischen Original.',
   snapshot: 'Stand der Release Notes: {date}',
@@ -104,10 +104,10 @@ const de: ChangelogCopy = {
 };
 
 const es: ChangelogCopy = {
-  title: 'Historial de cambios · ObjectOS',
+  title: 'Registro de cambios · ObjectOS',
   description: 'Todas las versiones de la plataforma ObjectStack, de la más nueva a la más antigua: la fecha de sus notas, lo más destacado en el texto original y un enlace a las notas completas.',
   eyebrow: 'Historial de versiones',
-  heading: 'Historial de cambios',
+  heading: 'Registro de cambios',
   lead: 'ObjectStack es el runtime con la Console sobre el que funcionan todas las ediciones de ObjectOS, y todos sus paquetes se publican con el mismo número de versión. Cada versión muestra la fecha que indican sus notas y hasta cuatro puntos destacados citados de ellas; los cambios incompatibles y la lista de pasos para actualizar están en las notas completas.',
   languageNote: 'Las notas de versión solo existen en inglés, así que los puntos destacados se muestran en su texto original.',
   snapshot: 'Notas de versión a fecha de {date}',
@@ -121,7 +121,7 @@ const fr: ChangelogCopy = {
   description: 'Toutes les versions de la plateforme ObjectStack, de la plus récente à la plus ancienne : la date de leurs notes, les points forts dans le texte d’origine et un lien vers les notes complètes.',
   eyebrow: 'Historique des versions',
   heading: 'Journal des versions',
-  lead: 'ObjectStack est le runtime, avec sa Console, sur lequel tournent toutes les éditions d’ObjectOS ; tous ses paquets paraissent sous un même numéro de version. Chaque version ci-dessous indique la date donnée par ses notes et jusqu’à quatre points forts cités de celles-ci ; les changements incompatibles et la liste de contrôle de mise à niveau figurent dans les notes complètes.',
+  lead: 'ObjectStack est le runtime, avec sa Console, sur lequel tournent toutes les éditions d’ObjectOS ; tous ses paquets paraissent sous un même numéro de version. Chaque version ci-dessous indique la date donnée par ses notes et jusqu’à quatre points forts tirés de ces notes ; les changements incompatibles et la liste de contrôle de mise à niveau figurent dans les notes complètes.',
   languageNote: 'Les notes de version n’existent qu’en anglais ; les points forts sont donc donnés dans le texte d’origine.',
   snapshot: 'Notes de version au {date}',
   fullNotes: 'Notes de version complètes (en anglais)',
@@ -130,10 +130,10 @@ const fr: ChangelogCopy = {
 };
 
 const ko: ChangelogCopy = {
-  title: '변경 기록 · ObjectOS',
+  title: '변경 이력 · ObjectOS',
   description: 'ObjectStack 플랫폼의 모든 릴리스를 최신순으로 보여 줍니다. 릴리스 노트에 적힌 날짜, 원문에서 뽑은 주요 내용, 전체 노트 링크.',
   eyebrow: '릴리스 이력',
-  heading: '변경 기록',
+  heading: '변경 이력',
   lead: 'ObjectStack은 모든 ObjectOS 에디션이 실행되는 런타임과 Console이며, 모든 패키지가 같은 버전 번호로 나옵니다. 아래 릴리스마다 릴리스 노트에 적힌 날짜와 거기서 인용한 주요 내용을 최대 네 가지 보여 줍니다. 호환되지 않는 변경과 업그레이드 점검 목록은 전체 노트에 있습니다.',
   languageNote: '릴리스 노트는 영어로만 제공되어 주요 내용은 영어 원문 그대로 실었습니다.',
   snapshot: '{date} 기준 릴리스 노트',
