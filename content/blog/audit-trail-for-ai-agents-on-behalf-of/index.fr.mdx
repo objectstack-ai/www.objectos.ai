@@ -1,0 +1,274 @@
+---
+title: "Piste d'audit pour agents IA : qui a changé quoi, et pour qui ?"
+description: "Une piste d'audit pour agents IA doit nommer deux parties. Sur quatre changements d'un plafond, un seul nommait la personne et son assistant."
+author: ObjectStack Team
+date: 2026-12-30
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Piste d'audit
+  - Agents IA
+  - Gouvernance de l'ontologie
+  - Responsabilité
+---
+
+**La réponse courte.** Quand un agent IA modifie un enregistrement pour quelqu'un, la piste d'audit doit nommer deux parties : la personne pour qui il a agi et l'agent qui a agi. La façon dont vous connectez l'agent décide si elle le peut. Nous avons relevé quatre fois le plafond de crédit d'un client. Chaque entrée montrait l'heure, l'ancienne valeur et la nouvelle. Une seule nommait la personne et son assistant. L'agent qui utilisait sa clé personnelle a laissé une entrée identique à celle de son propre travail. Deux changements refusés n'ont laissé aucune entrée. Réglez la connexion avant la première écriture de l'agent.
+
+*Mesuré sur ObjectStack 19.0.0 le 21 décembre 2026 (la vérification du sceau a tourné juste après minuit UTC), sur une petite application de crédit construite pour cet article. Aucun modèle d'IA n'est intervenu : un script a envoyé chaque appel, sous la forme qu'un agent leur donne. Chaque appel et chaque entrée figure dans [La preuve](#la-preuve).*
+
+## Quatre changements sur un plafond de crédit
+
+Une **piste d'audit** est une liste que le système tient lui-même : qui a modifié quel enregistrement, quand, et ce que valait chaque champ avant et après. Certains produits appellent cela l'historique des champs. Il est question ici des modifications. Savoir qui a seulement consulté un enregistrement est une autre question, traitée dans [qui a ouvert une fiche client](/fr/blog/prove-who-opened-a-customer-record-view-auditing/).
+
+Notre application gère des comptes de crédit : un client, et la somme maximale qu'il peut nous devoir. Priya, chargée de clientèle, suit le compte d'un client nommé Northwind, plafonné à 20 000. Une règle s'applique à ce type d'enregistrement : aucun plafond au-dessus de 100 000. Le plafond a ensuite été relevé quatre fois, chaque fois par une voie différente :
+
+- **Priya elle-même**, connectée à l'application. Notre script a fait ce changement avec sa session ouverte.
+- **Un agent muni de la clé personnelle de Priya.** Une clé est un long mot de passe pour logiciel. Qui la détient agit en tant que Priya. C'est la façon rapide de connecter un agent.
+- **Un assistant autorisé par Priya.** Elle se connecte, approuve l'assistant sous son nom, et il reçoit son propre accès pour agir pour elle. C'est l'étape « se connecter et autoriser » que vous connaissez dans d'autres applications, fondée sur une norme appelée OAuth.
+- **Un agent doté de son propre compte.** ObjectStack parle de compte de service IA : une identité qui appartient à l'agent, ne peut pas se connecter à l'application, et dont une personne nommée répond.
+
+Dans cet article, « l'agent » et « l'assistant » désignent notre script utilisant l'accès de chaque voie.
+
+| Ce que nous avons fait | Ce que dit la piste d'audit | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| Priya a relevé le plafond à 25 000 dans l'application | Priya, 20 000 → 25 000, avec l'heure | La référence : le changement d'une personne. |
+| Un agent avec **la clé personnelle de Priya** l'a relevé à 40 000 | Priya, 25 000 → 40 000, avec l'heure. **Rien sur un agent.** | Impossible à distinguer du travail de Priya. Elle en répond seule. |
+| L'**assistant autorisé par Priya** l'a relevé à 60 000 | Priya, 40 000 → 60 000, avec l'heure, et en plus **effectué par** l'assistant, **pour le compte de** Priya | Les deux noms dans une entrée. Vous pouvez poser la bonne question à la bonne partie. |
+| L'**agent doté de son propre compte** l'a relevé à 75 000 | Credit Review Agent, 60 000 → 75 000, avec l'heure | Clairement pas une personne. L'entrée ne nomme pas l'humain qui en répond ; cela figure sur le compte de l'agent. |
+| L'assistant a tenté 150 000, au-dessus de la règle | Refusé : « Les plafonds de crédit supérieurs à 100 000 sont fixés par le comité de crédit ». **Aucune entrée.** | La règle a tenu. La tentative n'est pas dans la piste. |
+| L'assistant a tenté de modifier le client d'une collègue | Refusé : « Cet enregistrement n'existe pas, ou vous n'y avez pas accès. » **Aucune entrée.** | Refusé, et là encore absent de la piste. |
+| L'administrateur a tenté de modifier une entrée par l'interface de données de l'application | Refusé : les entrées se lisent, elles ne se modifient pas | Par cette voie, on ne peut pas corriger une entrée en douce. |
+
+## Le test des deux noms
+
+Voici une vérification valable pour tout système dans lequel un agent écrit. Faites modifier un chiffre par un agent pour une personne nommée, puis ouvrez la piste d'audit. **Le test des deux noms : cette entrée nomme-t-elle à la fois la personne et l'agent ?** Dans notre essai, une voie d'agent sur trois l'a réussi.
+
+Chaque échec a sa forme.
+
+**Seulement le nom de la personne.** C'est la clé personnelle. C'est le cas dangereux, car l'entrée paraît complète : un nom, une heure, une ancienne valeur et une nouvelle. Si quelqu'un demande en mars pourquoi le plafond d'un client a doublé, la piste désigne Priya, et Priya peut répondre en toute vérité qu'elle n'y a jamais touché. Personne ne peut trancher avec cette entrée.
+
+Il existe une trace secondaire. Le système note aussi que la clé de Priya a servi, avec l'heure et l'adresse réseau. D'après son code source, cette ligne est écrite au plus une fois par heure et par clé, et elle ne dit pas quel enregistrement a été modifié. Un enquêteur verrait donc qu'une clé était active à ce moment-là. Le changement lui-même reste signé de la seule Priya.
+
+**Seulement le nom de l'agent.** C'est le compte propre à l'agent, et l'entrée est honnête : personne n'a demandé ce changement, donc personne n'est nommé. Cela convient au travail planifié. C'est le mauvais choix quand Priya a demandé le changement, car la demande disparaît.
+
+**Les deux noms.** C'est l'assistant qu'elle a autorisé. L'entrée se lit comme les choses se sont passées : l'assistant de Priya a fait ceci, pour Priya.
+
+La règle pratique est donc courte :
+
+- Une personne demande et l'agent agit : **faites autoriser l'assistant par cette personne.**
+- L'agent travaille seul, ou peut approuver quoi que ce soit : **donnez-lui son propre compte**, avec un responsable nommé.
+- Une clé personnelle : **seulement pour l'assistant de cette personne, quand il ne peut pas être autorisé ainsi, et jamais pour des approbations.** La piste ne montrera que la personne.
+
+Nous n'avons pas testé d'approbations dans cet essai. La raison de cette règle est dans le tableau : une entrée faite avec la clé d'une personne ne peut pas montrer que cette personne a décidé.
+
+## L'écran de tous les jours n'affiche qu'un nom
+
+Il y a un piège, et nous ne l'attendions pas. L'entrée complète se trouve dans le journal d'audit, l'écran où les administrateurs lisent la piste d'audit. La plupart des gens regardent l'enregistrement lui-même, où un panneau latéral liste les changements récents. Voici ce panneau tel que l'administrateur le voit.
+
+![Le panneau d'activité sur la fiche du client. Credit Review Agent a fait passer le plafond de crédit de 60 000 à 75 000. En dessous, trois mises à jour sont signées Priya Shah : de 40 000 à 60 000, de 25 000 à 40 000 et de 20 000 à 25 000.](./record-activity-same-name.png)
+
+Les trois mises à jour signées « Priya Shah » sont son propre changement, celui de l'agent muni de sa clé et celui de l'assistant qu'elle a autorisé. Le panneau ne mentionne pas l'assistant. Celui-ci n'apparaît que dans l'entrée du journal d'audit, et sous un identifiant plutôt qu'un nom ; un administrateur cherche le nom dans la liste des applications enregistrées. Ce nom, l'assistant se l'est donné lui-même à l'enregistrement : prenez-le comme une étiquette, pas comme la preuve de qui l'a conçu.
+
+Deux conséquences pratiques. Dites aux personnes qui contrôlent d'utiliser le journal d'audit quand la question est « personne ou agent ? ». Et décidez qui peut l'ouvrir : Priya elle-même a été refusée, car dans notre application personne ne lui avait donné ce droit.
+
+## Les changements refusés ne sont pas dans la piste
+
+Une piste d'audit consigne ce qui est arrivé à vos données. Un changement refusé n'est pas arrivé, il ne laisse donc pas d'entrée. La documentation d'ObjectStack le dit : seules les opérations réussies donnent une entrée, et une écriture échouée ne s'y distingue pas d'une écriture qui n'a jamais eu lieu.
+
+Cela se défend, et cela compte avec des agents. Un agent qui tente quarante fois un changement interdit ressemble, dans cette piste, à un agent qui n'a rien fait de mal. Dans notre essai, la tentative au-dessus du plafond a laissé une ligne dans le journal technique du serveur, avec le message de la règle mais sans l'auteur. La tentative sur le client d'une collègue n'y a laissé aucune ligne non plus.
+
+Si les tentatives refusées vous importent, et pour un agent capable de déplacer de l'argent elles le devraient, consignez-les à part : dans le journal propre à l'agent, ou par une surveillance placée devant le système.
+
+## Quelqu'un peut-il réécrire la piste ?
+
+Pas par l'interface de données de l'application, la seule porte que nous ayons essayée : même la modification de l'administrateur y a été refusée. Le cas plus difficile est celui d'une personne ayant un accès direct à la base de données. Aucune application ne peut l'arrêter, mais elle peut rendre le changement visible.
+
+ObjectStack scelle la piste. Dix minutes après la fin de chaque heure, il signe une empreinte des entrées de cette heure, et une commande de vérification compare les entrées stockées aux empreintes signées. Nous avons laissé l'heure se terminer et lancé la vérification : aucune entrée scellée n'avait changé. Puis, sur une copie de la base, nous avons effacé le nom de l'assistant de son entrée, de sorte que Priya y figurait seule, et relancé la vérification. Elle a échoué et désigné cette seule entrée comme modifiée.
+
+Par conception, le sceau a une faille : un changement fait avant que l'heure soit scellée ne se verrait pas. Et qui détient la clé de signature peut signer ; tenez-la donc à l'écart de ceux qui gèrent la base de données. Dans notre installation de test, les deux se trouvaient sur la même machine, ce qui est le réglage de développement par défaut.
+
+## Le rapport avec la gouvernance de l'ontologie
+
+Dans un logiciel de gestion, une **ontologie** est la définition partagée de vos enregistrements, de leurs champs et de ce qu'on peut en faire. La **gouvernance de l'ontologie** consiste en général à décider qui peut modifier cette définition. Il y a une seconde moitié : quand un agent agit à travers l'ontologie, chaque action peut-elle être rattachée à quelqu'un ?
+
+La piste a sa place à ce niveau pour une raison : l'agent et la personne modifient le même enregistrement selon les mêmes règles, une seule liste couvre donc les deux. Nous n'avons rien déclaré à consigner. D'après sa documentation, ObjectStack consigne les changements de tous les types d'enregistrement, sauf une liste fixe de types internes ; un type ajouté le mois prochain est donc couvert sans que personne ait à y penser.
+
+Un changement de la définition elle-même, par exemple relever le maximum de 100 000, est un autre événement, avec sa propre revue. Voir [relire un flux modifié par l'IA](/en/blog/automation-governed-flow-changes/) et [qui valide un système construit par l'IA](/fr/blog/who-signs-off-on-an-ai-built-system/).
+
+## Les arguments pour l'outil que vous avez déjà
+
+Vous n'avez peut-être besoin de rien de nouveau. Ce qui suit vient des pages des éditeurs, telles que nous les avons lues le 21 décembre 2026 ; nous n'avons testé aucun de ces produits.
+
+- **Microsoft Dataverse** a une place pour le second nom. Sa [table d'audit](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/auditing/retrieve-audit-data) comporte une colonne distincte pour l'utilisateur appelant en cas d'emprunt d'identité, le terme de Microsoft pour un compte qui agit à la place d'un autre ; tout dépend donc du fait que l'agent soit connecté ainsi. L'audit doit être [activé](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing) pour l'environnement, la table et la colonne.
+- **Salesforce** a deux niveaux, le suivi de l'historique des champs (field history tracking) et Field Audit Trail. D'après la [page de Salesforce](https://www.salesforce.com/platform/shield/), la plateforme standard conserve l'historique des champs 18 mois, et Field Audit Trail, vendu dans le module Shield ou séparément, le conserve jusqu'à 10 ans pour 200 champs par objet au maximum. La même page dit qu'un autre produit de Shield, Event Monitoring, suit les actions des agents. Elle ne dit pas comment une entrée de l'historique des champs nomme un agent.
+- **Palantir Foundry** a un [journal des actions](https://www.palantir.com/docs/foundry/action-types/action-log/) (action log) qui, une fois activé pour un type d'action, consigne chaque action réussie avec son utilisateur et son heure, et peut stocker le contexte d'une décision, comme le motif, dans des champs de votre choix. Notre piste n'a pas consigné cela. La même page dit que le journal des actions ne consigne pas les échecs et qu'une fonction distincte, les métriques d'actions, les suit. Elle cite une troisième fonction, l'historique des modifications, pour l'historique complet des modifications d'un objet.
+
+Quel que soit votre outil, faites-lui passer le test des deux noms. Le résultat dépend autant de la façon dont l'agent est connecté que du produit : chez nous, la réussite ou l'échec n'a tenu qu'à cela.
+
+## Ce que cela ne résout pas
+
+- **Cela ne dit pas pourquoi.** L'entrée dit qui, quand et de combien à combien. Ce que Priya a écrit à son assistant n'y est pas. S'il vous faut le motif, ajoutez un champ obligatoire à l'enregistrement.
+- **Cela ne prouve pas que Priya le voulait.** « Pour le compte de Priya » dit qu'elle a autorisé l'assistant, pas qu'elle a approuvé ce changement. Il faut pour cela une étape d'approbation ; voir [qui a approuvé cet achat](/fr/blog/who-approved-this-purchase-can-you-prove-it/).
+- **Cela ne vous rend pas conforme.** Une piste d'audit est une preuve parmi d'autres ; voir [la préparation à un audit au titre de l'AI Act](/fr/blog/eu-ai-act-runtime-audit/).
+- **Nous avons mesuré une seule installation.** Un type d'enregistrement et un champ, un enregistrement à la fois, sur un serveur de développement local avec une base SQLite. Les trois voies d'agent passaient par une porte, le changement de la personne par une autre. Nous n'avons pas testé les changements en masse, les suppressions, les approbations, les changements faits par des automatisations ou des actions sur mesure, l'assistant intégré au produit, les changements d'un enregistrement écrits directement dans la base, ni l'édition hébergée. Nous n'avons pas examiné la durée de conservation des entrées.
+
+## Pointez votre agent dessus
+
+Avant de donner un droit d'écriture à un agent, demandez-lui ceci : se connecter par autorisation plutôt qu'avec une clé personnelle, modifier un champ sans conséquence pour une personne nommée, et vous montrer l'entrée d'audit. Si elle ne porte qu'un nom, corrigez d'abord la connexion. [Pointez votre agent sur ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) décrit la mise en place, et le glossaire contient [piste d'audit](/en/glossary/audit-trail/) et [ontologie](/fr/glossary/ontology/).
+
+{/* the-proof */}
+## La preuve
+
+Tout ce qui suit a été mesuré le 21/12/2026 (UTC) sur ObjectStack **19.0.0**, sauf la vérification du sceau à la fin. Les réponses sont réduites aux champs utiles ; `…` marque une coupe. Les mots de passe, clés et jetons sont omis. Un script a envoyé chaque appel ; aucun modèle n'est intervenu.
+
+```text
+$ npx -y create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### L'application
+
+Un type d'enregistrement ajouté à l'application de démarrage (son icône, sa description et le champ de note sont omis ici) :
+
+```typescript
+export const CreditAccount = ObjectSchema.create({
+  name: 'credit_desk_account',
+  sharingModel: 'private',              // a person sees only the accounts they own
+  label: 'Credit Account',
+  enable: { trackHistory: true },       // the "Changes" filter on the record page
+  fields: {
+    name: Field.text({ label: 'Customer', required: true, searchable: true, maxLength: 200 }),
+    credit_limit: Field.currency({ label: 'Credit limit', required: true, min: 0, … }),
+    …
+  },
+  validations: [{
+    name: 'credit_limit_cap',
+    type: 'script',
+    condition: P`record.credit_limit > 100000`,
+    message: 'Credit limits above 100,000 are set by the credit committee',
+    severity: 'error',
+    events: ['insert', 'update'],
+  }],
+});
+```
+
+Aucun réglage d'audit n'y figure. `trackHistory` ne change que ce que la page de l'enregistrement affiche ; [chaque écriture est consignée dans tous les cas](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L94). L'ensemble de permissions des membres permet de lire, créer et modifier des comptes de crédit. Un second, pour l'agent de révision, lui permet de les lire et de les modifier tous.
+
+### Trois façons de connecter
+
+[Documentées ici](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L59-L94), et mises en place ainsi :
+
+```text
+personal key      POST /api/v1/keys                               as Priya
+authorization     POST /api/v1/auth/oauth2/register               client_name "Test Assistant"
+                  GET  /api/v1/auth/oauth2/authorize              scope data:read data:write offline_access
+                  POST /api/v1/auth/oauth2/consent                as Priya, {"accept":true,…}
+                  POST /api/v1/auth/oauth2/token
+service account   POST /api/v1/auth/service-account/register      as the administrator, owner Priya
+                  POST /api/v1/auth/service-account/create-key
+```
+
+### Les appels
+
+Le changement de Priya est passé par l'interface de données de l'application avec sa session ouverte, l'interface qu'utilisent les écrans de l'application. Les trois autres sont allés au point d'accès MCP de l'application (MCP, le Model Context Protocol, est la façon standard dont un agent appelle les outils d'un système) ; c'est le même appel avec un autre accès et un autre chiffre :
+
+```text
+PATCH /api/v1/data/credit_desk_account/qG10wk…   {"credit_limit":25000}
+POST  /api/v1/mcp   {… "name":"update_record","arguments":{"objectName":"credit_desk_account",
+                       "recordId":"qG10wk…","data":{"credit_limit":40000}}}
+```
+
+### La piste d'audit
+
+Lue par l'administrateur depuis `/api/v1/data/sys_audit_log`, filtrée sur ce type d'enregistrement. Six entrées : deux pour la création des comptes, non montrées, et ces quatre-ci.
+
+```text
+time          action  user_id   old_value               new_value               metadata
+23:12:42.426  update  1drOmK…   {"credit_limit":20000}  {"credit_limit":25000}  null
+23:12:43.987  update  1drOmK…   {"credit_limit":25000}  {"credit_limit":40000}  null
+23:12:45.580  update  1drOmK…   {"credit_limit":40000}  {"credit_limit":60000}  {"performed_by":"WoIdBM…","on_behalf_of":"1drOmK…"}
+23:12:47.142  update  hpmobM…   {"credit_limit":60000}  {"credit_limit":75000}  null
+```
+
+`1drOmK…` est Priya, `hpmobM…` est Credit Review Agent, et `WoIdBM…` est l'identifiant client que la liste des applications enregistrées affiche comme « Test Assistant ». Les deux premières lignes diffèrent par leur propre identifiant, l'heure et les valeurs, et par rien d'autre.
+
+Les entrées distinctes sur les accès, une par accès à sa première utilisation :
+
+```text
+time          action          user_id   object_name        ip_address  metadata
+23:12:43.946  credential_use  1drOmK…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+23:12:45.529  credential_use  1drOmK…   sys_oauth_consent  127.0.0.1   {"credential_kind":"oauth_access_token",…,"client_id":"WoIdBM…"}
+23:12:47.104  credential_use  hpmobM…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+```
+
+La limite d'une fois par heure vient du [code source](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/src/credential-use-audit.ts#L19-L51) ; nous n'avons pas attendu une heure pour la tester.
+
+### Les refus
+
+```text
+credit_limit 150000 on Priya's customer
+{"error":{"code":"VALIDATION_FAILED","message":"Credit limits above 100,000 are set by the credit committee"}}
+
+credit_limit 60000 on a colleague's customer
+{"error":{"code":"RECORD_NOT_FOUND",…,"userMessage":"This record does not exist, or you do not have access to it."}}
+
+audit entries before the two refused calls: 6
+audit entries after:                        6
+```
+
+Ces décomptes portent sur les comptes de crédit. Après les deux refus, l'entrée la plus récente, tous types confondus, était toujours le quatrième changement, à 23:12:47.142.
+
+La seule ligne que le journal du serveur contenait à leur sujet, au niveau par défaut du serveur de développement :
+
+```text
+WARN Update operation failed {"object":"credit_desk_account","operation":"update","fields":[{"field":"_record","code":"rule_violation"}],"reason":"Credit limits above 100,000 are set by the credit committee"}
+```
+
+La limite documentée figure dans le [README du plugin d'audit](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L340-L344). Lire la piste en tant que Priya, et modifier une entrée en tant qu'administrateur :
+
+```text
+GET   /api/v1/data/sys_audit_log?…           as Priya
+{"error":"You do not have permission to perform this action. …","code":"PERMISSION_DENIED",…}
+
+PATCH /api/v1/data/sys_audit_log/…           as the administrator
+{"error":"API operation 'update' is not allowed on object 'sys_audit_log'",…,"allowed":["get","list","aggregate","search","export"]}
+```
+
+### Le sceau
+
+Les entrées sont scellées [dix minutes après la fin de chaque heure](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L229-L238). La vérification a tourné à 00:11 UTC le lendemain, après un redémarrage du serveur sur la même base. Les 64 entrées sont tout ce qui a été consigné dans cette heure, connexions et mise en place comprises. `os audit verify` sur la base de l'application :
+
+```text
+$ npx os audit verify
+  …
+  sys_audit_log deployment: 1 checkpoint(s), 32 unmodified
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 32 unmodified
+
+  ✓ The sealed ledger verifies: 64 unmodified, 0 late, 0 redacted, 0 expired, every link and signature under a trusted key.
+  …
+exit 0
+```
+
+Puis sur une copie, après une instruction SQL sur l'entrée de l'assistant :
+
+```text
+UPDATE sys_audit_log SET metadata = NULL WHERE id = 'F7mjUF…'
+
+$ npx os audit verify --database-url file:…/copy.db
+  …
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 31 unmodified, 1 modified
+
+  Rows that are not unmodified:
+    modified  sys_audit_log org:org_mxxw3x… F7mjUF… (checkpoint 0)
+
+  ✗ The sealed ledger does NOT verify: 1 modified, 0 missing, 0 late and unsealed, 0 chain fault(s).
+  …
+exit 1
+```
+
+`modified` est le mot de la vérification pour une entrée qui diffère de ce qui a été signé. Nous n'avons pas testé la modification d'une entrée avant son scellement, la suppression d'une entrée, ni la falsification des sceaux eux-mêmes.

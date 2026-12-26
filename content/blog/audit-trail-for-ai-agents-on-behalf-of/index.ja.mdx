@@ -1,0 +1,274 @@
+---
+title: AI エージェントの監査証跡：誰が、誰のために変えたのか
+description: AI エージェントの監査証跡は二者を記す必要がある。1 つの与信限度額を 4 回変更したところ、本人と助手の両方を記した記録は 1 件だけだった。
+author: ObjectStack Team
+date: 2026-12-30
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 監査証跡
+  - AI エージェント
+  - オントロジーガバナンス
+  - 説明責任
+---
+
+**短い答え**。AI エージェントが誰かのためにレコードを変更したら、監査証跡には二者の名前が必要です。誰のために動いたのか、そしてどのエージェントが動いたのか。それが残るかどうかは、エージェントのつなぎ方で決まります。私たちはある顧客の与信限度額を 4 回引き上げました。どの記録にも時刻、変更前の値、変更後の値がありました。本人と助手の両方を記したのは 1 件だけです。本人の個人キーを借りたエージェントの記録は、本人の作業とまったく同じに見えました。拒否された 2 回の変更は、記録を一切残しませんでした。エージェントが初めて書き込む前に、つなぎ方を決めてください。
+
+*2026 年 12 月 21 日に ObjectStack 19.0.0 で測定（封印の検査だけは UTC の深夜 0 時すぎに実行）。この記事のために作った小さな与信アプリを使いました。AI モデルは関わっていません。すべての呼び出しはスクリプトが、エージェントが送るのと同じ形式で送りました。すべての呼び出しと記録は[証拠](#証拠)にあります。*
+
+## 1 つの与信限度額に、4 回の変更
+
+**監査証跡**とは、システムが自分で付ける一覧です。誰がどのレコードをいつ変え、変えた各フィールドが前後でいくつだったかを記します。製品によっては、同じものを項目履歴と呼びます。ここで問うのは変更です。レコードを見ただけの人については別の問いで、[顧客レコードを開いたのは誰か](/ja/blog/prove-who-opened-a-customer-record-view-auditing/)で扱っています。
+
+このアプリは与信口座を管理します。顧客と、その顧客が私たちに負える最大額です。営業担当の Priya は Northwind という顧客を受け持ち、限度額は 20,000 です。このレコード型にはルールが 1 つあります。限度額は 100,000 を超えられません。その後、限度額を 4 回、毎回違う経路で引き上げました。
+
+- **Priya 本人**。アプリにサインインしています。この変更は、スクリプトが彼女のサインイン済みセッションで行いました。
+- **Priya の個人キーを使うエージェント**。キーはソフトウェア用の長いパスワードです。持っている者は誰でも Priya として動きます。エージェントをつなぐ一番手早い方法です。
+- **Priya が認可した助手**。彼女がサインインし、助手を名前で承認すると、助手は彼女のために動くための専用の通行証を受け取ります。ほかのアプリでも見かける「サインインして許可」の手順で、OAuth という標準に基づきます。
+- **自分のアカウントを持つエージェント**。ObjectStack では AI サービスアカウントと呼びます。エージェント自身の身元で、アプリにはサインインできず、責任を負う人が名指しで決まっています。
+
+この記事の「エージェント」と「助手」は、それぞれの経路の通行証を使う私たちのスクリプトを指します。
+
+| 何をしたか | 監査証跡の記載 | あなたにとっての意味 |
+|:--|:--|:--|
+| Priya がアプリで限度額を 25,000 に引き上げ | Priya、20,000 → 25,000、時刻付き | 比較の基準。人が自分で行った変更。 |
+| **Priya の個人キー**を使うエージェントが 40,000 に引き上げ | Priya、25,000 → 40,000、時刻付き。**エージェントについては何もない**。 | Priya 自身の作業と見分けがつかない。責任は彼女だけが負う。 |
+| **Priya が認可した助手**が 60,000 に引き上げ | Priya、40,000 → 60,000、時刻付き。加えて、助手が**実行**し、Priya の**代理**であること | 1 件の記録に両方の名前。正しい相手に正しい問いを向けられる。 |
+| **自分のアカウントを持つエージェント**が 75,000 に引き上げ | Credit Review Agent、60,000 → 75,000、時刻付き | 人でないことは明らか。責任を負う人は記録になく、エージェントのアカウント側にある。 |
+| 助手がルールを超える 150,000 を試行 | 拒否：「100,000 を超える与信限度額は与信委員会が決めます」。**記録なし**。 | ルールは守られた。試行は証跡にない。 |
+| 助手が同僚の顧客の変更を試行 | 拒否：「このレコードは存在しないか、アクセス権がありません」。**記録なし**。 | 拒否され、これも証跡にない。 |
+| 管理者がアプリのデータインターフェースから記録の編集を試行 | 拒否：記録は読めるが変更できない | この経路では、記録をこっそり直すことはできない。 |
+
+## 2 つの名前テスト
+
+エージェントが書き込むシステムなら、どれでもこの確認ができます。特定の人のために、エージェントに数字を 1 つ変えさせ、監査証跡を開いてください。**2 つの名前テスト：その 1 件の記録に、人とエージェントの両方の名前があるか？** 今回の測定では、エージェントの 3 経路のうち 1 つが合格しました。
+
+不合格の 2 つは、それぞれ違う形で失敗します。
+
+**人の名前だけ**。個人キーの場合です。記録が完全に見えるので、これが危険です。名前、時刻、変更前と変更後の値がそろっています。3 月になって、ある顧客の限度額がなぜ倍になったのかと聞かれれば、証跡は Priya を指します。そして Priya は、触った覚えはないと正直に言うかもしれません。その記録からは誰も決着をつけられません。
+
+脇の記録はあります。システムは Priya のキーが使われたことも、時刻とネットワークアドレス付きで残します。ソースコードによれば、この行が書かれるのはキーごとに最大で 1 時間に 1 回で、どのレコードが変わったかは書かれません。調べる人は、その頃にキーが使われていたことまでは分かります。変更そのものは Priya だけの署名のままです。
+
+**エージェントの名前だけ**。エージェント自身のアカウントの場合で、記録は正直です。変更を頼んだ人がいないので、人の名前もありません。スケジュールで動く仕事に向いています。Priya が変更を頼んだのなら、この選び方は誤りです。頼んだ事実が消えてしまうからです。
+
+**両方の名前**。彼女が認可した助手の場合です。記録は起きたことをそのまま伝えます。Priya の助手が、Priya のために行った。
+
+目安は短くまとまります。
+
+- 人が頼み、エージェントが動く：**その人に助手を認可してもらう**。
+- エージェントが単独で動く、または何かを承認できる：**専用のアカウントを与え**、責任者を名指しする。
+- 個人キー：**本人自身の助手に限り、この方法で認可できないときだけ使い、承認には決して使わない**。証跡には本人しか残りません。
+
+今回、承認は測定していません。このルールの理由は表にあります。人のキーで書かれた記録は、その人が決めたことを示せません。
+
+## 普段の画面に出る名前は 1 つ
+
+予想していなかった落とし穴があります。完全な記録は監査ログ、つまり管理者が監査証跡を読む画面にあります。多くの人が見るのはレコードそのもので、横のパネルに最近の変更が並びます。次の画像は、管理者から見たそのパネルです。
+
+![顧客レコードのアクティビティパネル。Credit Review Agent が与信限度額を 60,000 から 75,000 に変更。その下の 3 件の更新はすべて Priya Shah の名前で、40,000 から 60,000、25,000 から 40,000、20,000 から 25,000。](./record-activity-same-name.png)
+
+「Priya Shah」の名前が付いた 3 件は、本人の変更、彼女のキーを使ったエージェント、彼女が認可した助手です。パネルは助手に触れません。助手が出てくるのは監査ログの記録だけで、そこでも名前ではなく識別子です。管理者が登録済みアプリの一覧で名前を調べます。その名前は助手が登録時に自分で付けたものなので、ラベルとして扱い、誰が作ったかの証明とは考えないでください。
+
+実務上の帰結は 2 つです。「人かエージェントか」が問いのときは、監査ログを使うよう確認担当者に伝えてください。そして、誰がそれを開けるかを決めてください。Priya 本人は拒否されました。このアプリでは、誰も彼女にその権限を与えていなかったからです。
+
+## 拒否された変更は証跡に残らない
+
+監査証跡が記すのは、データに起きたことです。拒否された変更は起きていないので、記録を残しません。ObjectStack のドキュメントもそう述べています。記録は成功した操作についてだけ書かれ、失敗した書き込みは、なかった書き込みと区別できません。
+
+筋は通っていますが、エージェントでは影響があります。禁止された変更を 40 回試したエージェントも、この証跡では何も悪いことをしていないように見えます。今回、限度額を超える試行はサーバーの技術ログに 1 行残りました。ルールのメッセージはありましたが、誰が試したかはありません。同僚の顧客への試行は、そこにも 1 行も残しませんでした。
+
+拒否された試行が重要なら、そしてお金を動かせるエージェントなら重要なはずですが、別に記録してください。エージェント自身のログか、システムの手前に置く監視に残します。
+
+## 証跡を書き換えられるか
+
+試した入口はアプリのデータインターフェースだけですが、そこからはできません。管理者の編集も拒否されました。難しいのは、データベースに直接触れる人の場合です。どのアプリケーションもその人を止められませんが、変更が分かるようにはできます。
+
+ObjectStack は証跡を封印します。毎時の終わりから 10 分後に、その 1 時間の記録の指紋に署名し、検査コマンドが保存された記録と署名済みの指紋を照合します。1 時間が終わるのを待って検査すると、封印された記録はすべて未変更でした。次に、データベースのコピー上で助手の記録から助手の名前を消し、Priya だけが残るようにして、もう一度検査しました。検査は失敗し、その 1 件を変更ありとして示しました。
+
+設計上、封印にはすき間があります。その 1 時間が封印される前の変更は表に出ません。また、署名キーを持つ者は署名できるので、データベースを運用する人の手が届かない場所に置いてください。今回のテスト環境では両方が同じマシンにありました。これは開発時の既定の構成です。
+
+## オントロジーガバナンスとの関係
+
+業務ソフトウェアの**オントロジー**とは、レコードとフィールド、そしてそれらに何をしてよいかの共有された定義です。**オントロジーガバナンス**は普通、その定義を誰が変えられるかを決めることを指します。もう半分があります。エージェントがオントロジーを通じて動くとき、一つ一つの行動を誰かにたどれるでしょうか。
+
+証跡をこの層に置く理由は 1 つです。エージェントも人も同じルールで同じレコードを変えるので、1 つの一覧で両方をまかなえます。記録するものを宣言した箇所はありません。ドキュメントによれば、ObjectStack は自分の内部用の型の固定リストを除き、すべてのレコード型の変更を記録します。来月追加した型も、誰かが有効にするのを覚えていなくても対象になります。
+
+定義そのものの変更、たとえば 100,000 の上限を引き上げることは別の出来事で、別のレビューがあります。[AI が編集したフローをレビューする](/en/blog/automation-governed-flow-changes/)と[AI が作ったシステムを誰が承認するか](/ja/blog/who-signs-off-on-an-ai-built-system/)で扱っています。
+
+## 今あるツールを使い続ける理由
+
+新しいものは要らないかもしれません。以下は各ベンダー自身のページの内容で、2026 年 12 月 21 日に読んだものです。どの製品もテストしていません。
+
+- **Microsoft Dataverse** には 2 つ目の名前の置き場所があります。[監査テーブル](https://learn.microsoft.com/en-us/power-apps/developer/data-platform/auditing/retrieve-audit-data)には、偽装が使われたときの呼び出し元ユーザーの列が別にあります。偽装は、あるアカウントが別のアカウントの代わりに動くことを指す Microsoft の用語です。つまり、エージェントがその方法でつながっているかどうかによります。監査は環境、テーブル、列のそれぞれで[有効にする](https://learn.microsoft.com/en-us/power-platform/admin/manage-dataverse-auditing)必要があります。
+- **Salesforce** には 2 つの層、項目履歴管理（field history tracking）と Field Audit Trail があります。[Salesforce のページ](https://www.salesforce.com/platform/shield/)によれば、標準プラットフォームは項目履歴を 18 か月保持します。Field Audit Trail はアドオンの Shield に含まれるほか単体でも購入でき、オブジェクトごとに最大 200 項目を最長 10 年保持します。同じページは、Shield の別製品 Event Monitoring がエージェントの操作を追跡すると述べています。項目履歴の記録がエージェントをどう記すかは書かれていません。
+- **Palantir Foundry** には[アクションログ](https://www.palantir.com/docs/foundry/action-types/action-log/)（action log）があります。アクションの種類ごとに有効にすると、成功した各アクションをユーザーと時刻付きで記録し、理由などの判断の背景も、選んだフィールドに保存できます。これは今回の証跡にはなかったものです。同じページは、アクションログは失敗を記録せず、別の機能であるアクションメトリクスが失敗を追跡すると述べています。3 つ目の機能として、オブジェクトの全編集履歴を見る編集履歴も挙げています。
+
+何を使うにしても、2 つの名前テストにかけてください。結果は製品だけでなく、エージェントのつなぎ方にも左右されます。今回の合否を分けたのは、それだけでした。
+
+## これで解決しないこと
+
+- **理由は記録されません**。記録にあるのは、誰が、いつ、いくつからいくつへ、です。Priya が助手に何と頼んだかはありません。理由が必要なら、レコードに必須フィールドを追加してください。
+- **Priya の意思の証明にはなりません**。「Priya の代理」は、彼女が助手を認可したという意味で、この変更を承認したという意味ではありません。それには承認ステップが必要です。[この購買を承認したのは誰か](/ja/blog/who-approved-this-purchase-can-you-prove-it/)をご覧ください。
+- **これだけで法令に準拠できるわけではありません**。監査証跡は複数ある証拠の 1 つです。[EU AI 法の監査への備え](/ja/blog/eu-ai-act-runtime-audit/)をご覧ください。
+- **測ったのは 1 つの構成です**。レコード型 1 つ、フィールド 1 つを、一度に 1 レコードずつ、SQLite データベースを使うローカルの開発サーバーで編集しました。エージェントの 3 経路は同じ入口を、人の変更は別の入口を通りました。一括変更、削除、承認、自動化や独自アクションによる変更、製品内蔵のアシスタント、データベースに直接書き込むレコードの変更、ホスト版はテストしていません。記録の保持期間も調べていません。
+
+## あなたのエージェントをここに向ける
+
+エージェントに書き込み権限を渡す前に、こう頼んでください。個人キーではなく認可でつながり、特定の人のために無害なフィールドを 1 つ変え、その監査記録を見せること。名前が 1 つしかなければ、先につなぎ方を直してください。設定は[エージェントを ObjectStack に向ける](/en/blog/how-to-point-your-agent-at-objectstack/)に、用語は用語集の[監査証跡](/en/glossary/audit-trail/)と[オントロジー](/ja/glossary/ontology/)にあります。
+
+{/* the-proof */}
+## 証拠
+
+最後の封印の検査を除き、すべて 2026-12-21（UTC）に ObjectStack **19.0.0** で測定しました。レスポンスは関係するフィールドだけに絞り、`…` は省略を示します。パスワード、キー、トークンは除いています。すべての呼び出しはスクリプトが送り、モデルは関わっていません。
+
+```text
+$ npx -y create-objectstack@19.0.0 credit-desk --template starter --locale en --skip-skills
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+### アプリ
+
+スターターアプリにレコード型を 1 つ追加しました（アイコン、説明、メモのフィールドはここでは省略）。
+
+```typescript
+export const CreditAccount = ObjectSchema.create({
+  name: 'credit_desk_account',
+  sharingModel: 'private',              // a person sees only the accounts they own
+  label: 'Credit Account',
+  enable: { trackHistory: true },       // the "Changes" filter on the record page
+  fields: {
+    name: Field.text({ label: 'Customer', required: true, searchable: true, maxLength: 200 }),
+    credit_limit: Field.currency({ label: 'Credit limit', required: true, min: 0, … }),
+    …
+  },
+  validations: [{
+    name: 'credit_limit_cap',
+    type: 'script',
+    condition: P`record.credit_limit > 100000`,
+    message: 'Credit limits above 100,000 are set by the credit committee',
+    severity: 'error',
+    events: ['insert', 'update'],
+  }],
+});
+```
+
+監査の設定はどこにもありません。`trackHistory` が変えるのはレコードページの表示だけで、[書き込みはいずれにせよすべて記録されます](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L94)。メンバー用の権限セットは、与信口座の読み取り、作成、編集を許します。もう 1 つは審査用エージェントのもので、すべての口座の読み取りと編集を許します。
+
+### 3 つのつなぎ方
+
+[ドキュメントはこちら](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L59-L94)。次のように設定しました。
+
+```text
+personal key      POST /api/v1/keys                               as Priya
+authorization     POST /api/v1/auth/oauth2/register               client_name "Test Assistant"
+                  GET  /api/v1/auth/oauth2/authorize              scope data:read data:write offline_access
+                  POST /api/v1/auth/oauth2/consent                as Priya, {"accept":true,…}
+                  POST /api/v1/auth/oauth2/token
+service account   POST /api/v1/auth/service-account/register      as the administrator, owner Priya
+                  POST /api/v1/auth/service-account/create-key
+```
+
+### 呼び出し
+
+Priya 本人の変更は、サインイン済みのセッションで、アプリの画面と同じデータインターフェースを通りました。残りの 3 つはアプリの MCP エンドポイントに送りました（MCP、Model Context Protocol は、エージェントがシステムのツールを呼び出す標準の方法です）。通行証と数字だけが違う、同じ呼び出しです。
+
+```text
+PATCH /api/v1/data/credit_desk_account/qG10wk…   {"credit_limit":25000}
+POST  /api/v1/mcp   {… "name":"update_record","arguments":{"objectName":"credit_desk_account",
+                       "recordId":"qG10wk…","data":{"credit_limit":40000}}}
+```
+
+### 監査証跡
+
+管理者が `/api/v1/data/sys_audit_log` から読み、このレコード型で絞り込みました。全部で 6 件です。口座の作成による 2 件は省き、残りがこの 4 件です。
+
+```text
+time          action  user_id   old_value               new_value               metadata
+23:12:42.426  update  1drOmK…   {"credit_limit":20000}  {"credit_limit":25000}  null
+23:12:43.987  update  1drOmK…   {"credit_limit":25000}  {"credit_limit":40000}  null
+23:12:45.580  update  1drOmK…   {"credit_limit":40000}  {"credit_limit":60000}  {"performed_by":"WoIdBM…","on_behalf_of":"1drOmK…"}
+23:12:47.142  update  hpmobM…   {"credit_limit":60000}  {"credit_limit":75000}  null
+```
+
+`1drOmK…` は Priya、`hpmobM…` は Credit Review Agent、`WoIdBM…` は登録済みアプリの一覧で「Test Assistant」と表示されるクライアント ID です。最初の 2 行の違いは、行自身の ID、時刻、値だけです。
+
+これとは別の、認証情報の記録です。通行証ごとに、最初の使用で 1 件残ります。
+
+```text
+time          action          user_id   object_name        ip_address  metadata
+23:12:43.946  credential_use  1drOmK…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+23:12:45.529  credential_use  1drOmK…   sys_oauth_consent  127.0.0.1   {"credential_kind":"oauth_access_token",…,"client_id":"WoIdBM…"}
+23:12:47.104  credential_use  hpmobM…   sys_api_key        127.0.0.1   {"credential_kind":"api_key",…}
+```
+
+1 時間に 1 回という上限は[ソースコード](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/src/credential-use-audit.ts#L19-L51)によるもので、1 時間待って確かめてはいません。
+
+### 拒否
+
+```text
+credit_limit 150000 on Priya's customer
+{"error":{"code":"VALIDATION_FAILED","message":"Credit limits above 100,000 are set by the credit committee"}}
+
+credit_limit 60000 on a colleague's customer
+{"error":{"code":"RECORD_NOT_FOUND",…,"userMessage":"This record does not exist, or you do not have access to it."}}
+
+audit entries before the two refused calls: 6
+audit entries after:                        6
+```
+
+この件数は与信口座のものです。2 回の拒否の後も、全種類を通じて最も新しい記録は 4 回目の変更（23:12:47.142）のままでした。
+
+サーバーログに残った唯一の行です。開発サーバーの既定のログレベルで出力されました。
+
+```text
+WARN Update operation failed {"object":"credit_desk_account","operation":"update","fields":[{"field":"_record","code":"rule_violation"}],"reason":"Credit limits above 100,000 are set by the credit committee"}
+```
+
+この制限は[監査プラグインの README](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L340-L344) に書かれています。Priya として証跡を読み、管理者として記録を編集した結果です。
+
+```text
+GET   /api/v1/data/sys_audit_log?…           as Priya
+{"error":"You do not have permission to perform this action. …","code":"PERMISSION_DENIED",…}
+
+PATCH /api/v1/data/sys_audit_log/…           as the administrator
+{"error":"API operation 'update' is not allowed on object 'sys_audit_log'",…,"allowed":["get","list","aggregate","search","export"]}
+```
+
+### 封印
+
+記録は[毎時の終わりから 10 分後](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L229-L238)に封印されます。検査は翌日の 00:11 UTC に、同じデータベースでサーバーを一度再起動した後に実行しました。64 件は、サインインや準備も含め、その 1 時間に記録されたすべてです。アプリ自身のデータベースに対する `os audit verify` です。
+
+```text
+$ npx os audit verify
+  …
+  sys_audit_log deployment: 1 checkpoint(s), 32 unmodified
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 32 unmodified
+
+  ✓ The sealed ledger verifies: 64 unmodified, 0 late, 0 redacted, 0 expired, every link and signature under a trusted key.
+  …
+exit 0
+```
+
+次に、コピー上で助手の記録に SQL 文を 1 つ実行した後の結果です。
+
+```text
+UPDATE sys_audit_log SET metadata = NULL WHERE id = 'F7mjUF…'
+
+$ npx os audit verify --database-url file:…/copy.db
+  …
+  sys_audit_log org:org_mxxw3x…: 1 checkpoint(s), 31 unmodified, 1 modified
+
+  Rows that are not unmodified:
+    modified  sys_audit_log org:org_mxxw3x… F7mjUF… (checkpoint 0)
+
+  ✗ The sealed ledger does NOT verify: 1 modified, 0 missing, 0 late and unsealed, 0 chain fault(s).
+  …
+exit 1
+```
+
+`modified` は、署名時と異なる記録を指す封印検査の用語です。封印前の記録の変更、記録の削除、封印そのものの改ざんはテストしていません。
