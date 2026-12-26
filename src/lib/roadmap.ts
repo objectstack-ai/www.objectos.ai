@@ -28,6 +28,9 @@ export type RoadmapBucket = 'now' | 'next' | 'later';
 
 export const ROADMAP_BUCKETS: readonly RoadmapBucket[] = ['now', 'next', 'later'];
 
+/** The page languages whose item wording is translated in this file, not in the export. */
+type TranslatedLocale = Exclude<Locale, 'en' | 'zh-Hans' | 'zh-Hant'>;
+
 export interface RoadmapItem {
   bucket: RoadmapBucket;
   tier: number | null;
@@ -142,6 +145,141 @@ const zhHans: RoadmapCopy = {
   bucketEmpty: '暂无公开条目。',
 };
 
+const ja: RoadmapCopy = {
+  title: 'ロードマップ · ObjectOS Enterprise',
+  description: 'ObjectOS Enterprise のロードマップ。いま使えるもの、開発中のもの、今後の計画を、公開が承認された内容だけで示します。',
+  eyebrow: 'ObjectOS Enterprise',
+  heading: 'ロードマップ',
+  lead: '「現在」はいま提供しているもの、「次」は開発中でまだ使えないもの、「今後」は計画しているものです。項目は、公開が承認されてからここに載ります。「次」と「今後」の内容は、提供を始めるまで約束するものではありません。',
+  buckets: {
+    now: {
+      heading: '現在',
+      note: '提供中で、使えます。プレビューの機能には「プレビュー」と書いています。',
+      status: '提供中',
+    },
+    next: {
+      heading: '次',
+      note: '開発中です。まだ使えず、提供を始めるまで約束するものではありません。',
+      status: '開発中',
+    },
+    later: {
+      heading: '今後',
+      note: '計画中です。まだ使えず、提供を始めるまで約束するものではありません。',
+      status: '計画中',
+    },
+  },
+  empty: '公開しているロードマップの項目はまだありません。',
+  bucketEmpty: '公開している項目はまだありません。',
+};
+
+const de: RoadmapCopy = {
+  title: 'Roadmap · ObjectOS Enterprise',
+  description: 'Die Roadmap von ObjectOS Enterprise: was heute verfügbar ist, was gerade entwickelt wird und was geplant ist, nur mit zur Veröffentlichung freigegebenen Punkten.',
+  eyebrow: 'ObjectOS Enterprise',
+  heading: 'Roadmap',
+  lead: '„Jetzt“ ist heute verfügbar. „Als Nächstes“ ist in Entwicklung und noch nicht verfügbar. „Später“ ist geplant. Ein Punkt erscheint hier erst, wenn er zur Veröffentlichung freigegeben ist, und nichts unter „Als Nächstes“ oder „Später“ ist zugesagt, bevor es ausgeliefert wird.',
+  buckets: {
+    now: {
+      heading: 'Jetzt',
+      note: 'Ausgeliefert und verfügbar. Eine Vorschau ist als solche gekennzeichnet.',
+      status: 'Verfügbar',
+    },
+    next: {
+      heading: 'Als Nächstes',
+      note: 'In Entwicklung. Noch nicht verfügbar und bis zur Auslieferung nicht zugesagt.',
+      status: 'In Entwicklung',
+    },
+    later: {
+      heading: 'Später',
+      note: 'Geplant. Nicht verfügbar und bis zur Auslieferung nicht zugesagt.',
+      status: 'Geplant',
+    },
+  },
+  empty: 'Auf der öffentlichen Roadmap steht noch nichts.',
+  bucketEmpty: 'Hier ist noch nichts veröffentlicht.',
+};
+
+const es: RoadmapCopy = {
+  title: 'Hoja de ruta · ObjectOS Enterprise',
+  description: 'La hoja de ruta de ObjectOS Enterprise: qué está disponible hoy, qué se está desarrollando y qué está previsto, solo con puntos aprobados para su publicación.',
+  eyebrow: 'ObjectOS Enterprise',
+  heading: 'Hoja de ruta',
+  lead: '«Ahora» es lo que ya se ofrece. «Siguiente» está en desarrollo y aún no está disponible. «Más adelante» está previsto. Un punto aparece aquí solo cuando se aprueba su publicación, y nada de «Siguiente» o «Más adelante» es un compromiso hasta que se entrega.',
+  buckets: {
+    now: {
+      heading: 'Ahora',
+      note: 'Entregado y disponible. Las vistas previas se indican como tales.',
+      status: 'Disponible',
+    },
+    next: {
+      heading: 'Siguiente',
+      note: 'En desarrollo. Aún no está disponible ni es un compromiso hasta que se entregue.',
+      status: 'En desarrollo',
+    },
+    later: {
+      heading: 'Más adelante',
+      note: 'Previsto. No está disponible ni es un compromiso hasta que se entregue.',
+      status: 'Previsto',
+    },
+  },
+  empty: 'Todavía no hay nada en la hoja de ruta pública.',
+  bucketEmpty: 'Todavía no hay nada publicado aquí.',
+};
+
+const fr: RoadmapCopy = {
+  title: 'Feuille de route · ObjectOS Enterprise',
+  description: 'La feuille de route d’ObjectOS Enterprise : ce qui est disponible aujourd’hui, ce qui est en développement et ce qui est prévu, avec les seuls points approuvés pour publication.',
+  eyebrow: 'ObjectOS Enterprise',
+  heading: 'Feuille de route',
+  lead: '« Maintenant » est disponible aujourd’hui. « Ensuite » est en développement et pas encore disponible. « Plus tard » est prévu. Un point n’apparaît ici qu’une fois sa publication approuvée, et rien sous « Ensuite » ou « Plus tard » n’est promis avant sa livraison.',
+  buckets: {
+    now: {
+      heading: 'Maintenant',
+      note: 'Livré et disponible. Une préversion est indiquée comme telle.',
+      status: 'Disponible',
+    },
+    next: {
+      heading: 'Ensuite',
+      note: 'En développement. Pas encore disponible, ni promis avant sa livraison.',
+      status: 'En développement',
+    },
+    later: {
+      heading: 'Plus tard',
+      note: 'Prévu. Pas disponible, ni promis avant sa livraison.',
+      status: 'Prévu',
+    },
+  },
+  empty: 'La feuille de route publique est encore vide.',
+  bucketEmpty: 'Rien n’est encore publié ici.',
+};
+
+const ko: RoadmapCopy = {
+  title: '로드맵 · ObjectOS Enterprise',
+  description: 'ObjectOS Enterprise 로드맵: 지금 제공하는 것, 개발 중인 것, 앞으로 계획하는 것을 공개가 승인된 내용으로만 보여 줍니다.',
+  eyebrow: 'ObjectOS Enterprise',
+  heading: '로드맵',
+  lead: '‘지금’은 오늘 제공하는 것입니다. ‘다음’은 개발 중이며 아직 쓸 수 없습니다. ‘나중’은 계획 중입니다. 항목은 공개가 승인된 뒤에만 여기에 오르며, ‘다음’과 ‘나중’의 내용은 출시 전까지 약속이 아닙니다.',
+  buckets: {
+    now: {
+      heading: '지금',
+      note: '출시되어 쓸 수 있습니다. 미리보기는 미리보기라고 표시합니다.',
+      status: '제공 중',
+    },
+    next: {
+      heading: '다음',
+      note: '개발 중입니다. 아직 쓸 수 없으며 출시 전까지 약속이 아닙니다.',
+      status: '개발 중',
+    },
+    later: {
+      heading: '나중',
+      note: '계획 중입니다. 쓸 수 없으며 출시 전까지 약속이 아닙니다.',
+      status: '계획 중',
+    },
+  },
+  empty: '공개 로드맵에 아직 항목이 없습니다.',
+  bucketEmpty: '아직 공개된 항목이 없습니다.',
+};
+
 const toHant = (copy: RoadmapCopy): RoadmapCopy => ({
   title: s2t(copy.title),
   description: s2t(copy.description),
@@ -158,27 +296,86 @@ const toHant = (copy: RoadmapCopy): RoadmapCopy => ({
   bucketEmpty: s2t(copy.bucketEmpty),
 });
 
-// ja/de/es/fr/ko hold the English object itself, so `sourceLocaleByIdentity`
-// makes them fallbacks: noindexed, canonical to /en/roadmap/, and out of
-// hreflang (src/lib/fallback.ts). The wording exists in English and Chinese only.
 export const roadmapCopy: Record<Locale, RoadmapCopy> = {
   en,
   'zh-Hans': zhHans,
   'zh-Hant': toHant(zhHans),
-  ja: en,
-  de: en,
-  es: en,
-  fr: en,
-  ko: en,
+  ja,
+  de,
+  es,
+  fr,
+  ko,
+};
+
+/**
+ * The items in the languages the export does not carry, keyed by the approved
+ * English wording they translate. The export stays the source: an item whose
+ * English wording changes no longer matches its key, and the build fails until
+ * the translation is brought up to date, so a page never shows an old promise.
+ */
+const TRANSLATED_ITEMS: Record<string, Record<TranslatedLocale, string>> = {
+  'AI Builder (preview, not in contract)': {
+    ja: 'AI Builder（プレビュー、契約の対象外）',
+    de: 'AI Builder (Vorschau, nicht Vertragsbestandteil)',
+    es: 'AI Builder (vista previa, fuera del contrato)',
+    fr: 'AI Builder (préversion, hors contrat)',
+    ko: 'AI Builder(미리보기, 계약 대상 아님)',
+  },
+  'In-product data Q&A (preview)': {
+    ja: '製品内でのデータへの質問（プレビュー）',
+    de: 'Fragen an Ihre Daten im Produkt (Vorschau)',
+    es: 'Preguntas a tus datos dentro del producto (vista previa)',
+    fr: 'Questions sur vos données dans le produit (préversion)',
+    ko: '제품 안에서 데이터에 질문하기(미리보기)',
+  },
+  'Install with Docker Compose or Helm; tested upgrades, backup and restore, offline install': {
+    ja: 'Docker Compose または Helm でのインストール。検証済みのアップグレード、バックアップと復元、オフラインでのインストール',
+    de: 'Installation mit Docker Compose oder Helm; getestete Upgrades, Sicherung und Wiederherstellung, Offline-Installation',
+    es: 'Instalación con Docker Compose o Helm; actualizaciones probadas, copia de seguridad y restauración, instalación sin conexión',
+    fr: 'Installation avec Docker Compose ou Helm ; mises à niveau testées, sauvegarde et restauration, installation hors ligne',
+    ko: 'Docker Compose 또는 Helm으로 설치, 검증된 업그레이드, 백업과 복원, 오프라인 설치',
+  },
+  'Every tool call by the built-in AI is audited; the AI can never see more than the user can': {
+    ja: '組み込みの AI のツール呼び出しはすべて監査。AI に見えるのは、そのユーザーに見える範囲だけ',
+    de: 'Jeder Tool-Aufruf der eingebauten KI wird auditiert; die KI sieht nie mehr als der Nutzer',
+    es: 'Cada llamada de la IA integrada se audita; la IA nunca ve más de lo que puede ver el usuario',
+    fr: 'Chaque appel d’outil de l’IA intégrée est audité ; l’IA ne voit jamais plus que l’utilisateur',
+    ko: '내장 AI의 모든 도구 호출을 감사하며, AI는 사용자가 볼 수 있는 것 이상을 볼 수 없음',
+  },
+  'Multi-organization isolation is open source since ObjectStack 17.4; Enterprise licenses and supports it': {
+    ja: '複数組織の分離は ObjectStack 17.4 からオープンソース。Enterprise はそのライセンスとサポートを提供',
+    de: 'Die Trennung mehrerer Organisationen ist seit ObjectStack 17.4 Open Source; Enterprise lizenziert und unterstützt sie',
+    es: 'El aislamiento entre organizaciones es de código abierto desde ObjectStack 17.4; Enterprise le da licencia y soporte',
+    fr: 'L’isolation entre organisations est open source depuis ObjectStack 17.4 ; Enterprise la couvre par sa licence et son support',
+    ko: '다중 조직 격리는 ObjectStack 17.4부터 오픈소스이며, Enterprise는 라이선스와 지원을 제공',
+  },
+  'One Enterprise edition: private deployment, priced per AI user, 25 users minimum — contact sales': {
+    ja: 'Enterprise はひとつのエディション：自社環境への導入、AI ユーザー単位の料金、25 ユーザーから。価格はお問い合わせください',
+    de: 'Eine Enterprise-Edition: private Installation, Preis je KI-Nutzer, mindestens 25 Nutzer, Preis auf Anfrage',
+    es: 'Una sola edición Enterprise: despliegue privado, precio por usuario de IA, mínimo 25 usuarios; contacta con ventas',
+    fr: 'Une seule édition Enterprise : déploiement privé, prix par utilisateur d’IA, 25 utilisateurs minimum, prix sur demande',
+    ko: 'Enterprise 단일 에디션: 자체 환경 배포, AI 사용자 단위 요금, 최소 25명, 가격은 문의',
+  },
+  'Multi-replica high availability: in development, not promised until it ships': {
+    ja: '複数台構成による高可用性：開発中。提供を始めるまで約束するものではありません',
+    de: 'Hochverfügbarkeit über mehrere Replikate: in Entwicklung, bis zur Auslieferung nicht zugesagt',
+    es: 'Alta disponibilidad con varias réplicas: en desarrollo, sin compromiso hasta que se entregue',
+    fr: 'Haute disponibilité sur plusieurs réplicas : en développement, non promise avant sa livraison',
+    ko: '여러 복제본을 통한 고가용성: 개발 중이며 출시 전까지 약속이 아님',
+  },
 };
 
 /** An item's wording in the language a page's copy is written in. */
-export const itemWording = (item: RoadmapItem, contentLocale: Locale): string =>
-  contentLocale === 'zh-Hans'
-    ? item.wording['zh-Hans']
-    : contentLocale === 'zh-Hant'
-      ? s2t(item.wording['zh-Hans'])
-      : item.wording.en;
+export function itemWording(item: RoadmapItem, contentLocale: Locale): string {
+  if (contentLocale === 'en') return item.wording.en;
+  if (contentLocale === 'zh-Hans') return item.wording['zh-Hans'];
+  if (contentLocale === 'zh-Hant') return s2t(item.wording['zh-Hans']);
+  const translated = TRANSLATED_ITEMS[item.wording.en]?.[contentLocale];
+  if (!translated) {
+    throw new Error(`src/lib/roadmap.ts: no ${contentLocale} translation of the roadmap item "${item.wording.en}"`);
+  }
+  return translated;
+}
 
 /** The items of one bucket, in the table's order. */
 export const itemsIn = (snapshot: RoadmapSnapshot, bucket: RoadmapBucket): RoadmapItem[] =>

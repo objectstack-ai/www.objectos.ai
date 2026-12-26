@@ -7,21 +7,21 @@ const page: AuthoredClusterCopy = {
   title: 'KI-gestützte Legacy-Modernisierung',
   shortTitle: 'Legacy-Modernisierung',
   description:
-    'KI-gestützte Legacy-Modernisierung in der Praxis: bestehende Datenbanken anbinden, Business Objects modellieren und riskante Migrationen vermeiden.',
+    'KI-gestützte Legacy-Modernisierung in der Praxis: bestehende Datenbanken anbinden, Geschäftsobjekte modellieren und riskante Migrationen vermeiden.',
   eyebrow: 'Modernisierungsleitfaden',
   lead:
     'Legacy-Modernisierung beginnt nicht immer mit einer Neuentwicklung. Für viele Teams ist der risikoärmere Weg, bestehende Systeme zuerst nur lesend anzubinden, die wichtigen Datensätze zu modellieren und darauf KI-native Workflows aufzusetzen.',
   definition:
-    'KI-gestützte Modernisierung lässt das führende System an seinem Platz und schafft eine kontrollierte Objektschicht für KI, APIs, Workflows, Dashboards und neue Anwendungen. Das Altsystem bleibt in Betrieb und schreibt weiter seine Zeilen; die neue Schicht föderiert sie – standardmäßig nur lesend und noch früh – und macht seine Daten und Prozesse verständlich.',
+    'KI-gestützte Modernisierung lässt das führende System an seinem Platz und schafft eine kontrollierte Objektschicht für KI, APIs, Workflows, Dashboards und neue Anwendungen. Das Altsystem bleibt in Betrieb und schreibt weiter seine Zeilen; die neue Schicht föderiert sie, standardmäßig nur lesend und noch in einem frühen Stadium, und macht seine Daten und Prozesse verständlich.',
   whyNow: [
     'Viele Kernsysteme tragen noch immer das Geschäft, sind aber zu fragil für häufige Änderungen.',
     'KI erhöht den Druck, alte Daten sicher bereitzustellen, ohne direkten Datenbankzugriff zu öffnen.',
     'Modernisierungsbudgets wirken besser, wenn Teams den Nutzen belegen können, bevor über eine Migration entschieden wird.',
   ],
   capabilities: [
-    'Eine bestehende Datenbank zuerst als nur lesende Datasource anbinden – Föderation ist standardmäßig nur lesend und noch früh – und die wichtigen Tabellen als Objekte modellieren, ohne einen einzigen Datensatz zu verschieben.',
-    'Legacy-Tabellen als Business Objects beschreiben, die Agents, Workflows und Nutzer verstehen.',
-    'Neue Masken, Berichte und Automatisierungen rund um das Altsystem ergänzen, das die Quelle der Wahrheit bleibt.',
+    'Eine bestehende Datenbank zuerst als nur lesende Datenquelle anbinden (die Föderation ist standardmäßig nur lesend und noch in einem frühen Stadium) und die wichtigen Tabellen als Objekte modellieren, ohne einen einzigen Datensatz zu verschieben.',
+    'Tabellen des Altsystems als Geschäftsobjekte beschreiben, die Agenten, Workflows und Nutzer verstehen.',
+    'Neue Oberflächen, Berichte und Automatisierungen rund um das Altsystem ergänzen, das die Quelle der Wahrheit bleibt.',
     'KI-Aktionen über Berechtigungen, Freigaben und Audit-Logs leiten statt über improvisierte Skripte.',
   ],
   useCases: [
@@ -33,7 +33,7 @@ const page: AuthoredClusterCopy = {
     {
       question: 'Kann KI-gestützte Modernisierung eine vollständige Migration vermeiden?',
       answer:
-        'Oft ja. Eine kontrollierte Objektschicht kann sich mit dem bestehenden führenden System verbinden – standardmäßig nur lesend, Schreibzugriff wird bewusst pro Objekt freigegeben –, Geschäftsbegriffe bereitstellen und Teams KI-Workflows ergänzen lassen, ohne jeden Prozess sofort auf eine neue Plattform zu verlagern. Die Föderation ist noch früh: Rechnen Sie damit, dass der Lesepfad der ausgereifte ist.',
+        'Oft ja. Eine kontrollierte Objektschicht kann sich mit dem bestehenden führenden System verbinden (standardmäßig nur lesend, Schreibzugriff wird bewusst je Objekt freigeschaltet), Geschäftsbegriffe bereitstellen und Teams KI-Workflows ergänzen lassen, ohne jeden Prozess sofort auf eine neue Plattform zu verlagern. Die Föderation ist noch früh: Rechnen Sie damit, dass der Lesepfad der ausgereifte ist.',
     },
     {
       question: 'Was sollte zuerst modernisiert werden?',
