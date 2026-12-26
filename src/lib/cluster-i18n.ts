@@ -66,7 +66,7 @@ const NAMES: Record<string, NameMap> = {
     ko: { title: '실행 가능한 비즈니스 온톨로지 플랫폼', shortTitle: '실행 가능한 온톨로지' },
   },
   'legacy-system-modernization': {
-    'zh-Hans': { title: '用 AI 做老旧系统现代化', shortTitle: '老旧系统现代化' },
+    'zh-Hans': { title: '老旧系统改造', shortTitle: '老旧系统改造' },
     ja: { title: 'AI によるレガシーシステム近代化', shortTitle: 'レガシー近代化' },
     de: { title: 'Legacy-System-Modernisierung mit AI', shortTitle: 'Legacy-Modernisierung' },
     es: { title: 'Modernización de sistemas heredados con AI', shortTitle: 'Modernización legacy' },
@@ -74,7 +74,7 @@ const NAMES: Record<string, NameMap> = {
     ko: { title: 'AI 기반 레거시 시스템 현대화', shortTitle: '레거시 현대화' },
   },
   'self-hosted-ai': {
-    'zh-Hans': { title: '企业应用的自托管 AI', shortTitle: '自托管 AI' },
+    'zh-Hans': { title: '数据不出门的 AI', shortTitle: '数据不出门的 AI' },
     ja: { title: '企業アプリケーション向けセルフホスト AI', shortTitle: 'セルフホスト AI' },
     de: { title: 'Self-Hosted AI für Unternehmensanwendungen', shortTitle: 'Self-Hosted AI' },
     es: { title: 'AI autoalojada para aplicaciones empresariales', shortTitle: 'AI autoalojada' },
@@ -82,7 +82,7 @@ const NAMES: Record<string, NameMap> = {
     ko: { title: '엔터프라이즈 애플리케이션을 위한 셀프 호스팅 AI', shortTitle: '셀프 호스팅 AI' },
   },
   'crm-case-management-ai': {
-    'zh-Hans': { title: 'CRM 与个案管理 AI', shortTitle: 'CRM 与个案管理' },
+    'zh-Hans': { title: '客户与工单管理', shortTitle: '客户与工单管理' },
     ja: { title: 'CRM とケース管理の AI', shortTitle: 'CRM とケース管理' },
     de: { title: 'CRM- und Case-Management-AI', shortTitle: 'CRM und Case Management' },
     es: { title: 'AI para CRM y gestión de casos', shortTitle: 'CRM y casos' },
@@ -104,15 +104,15 @@ const TEMPLATES: Record<TemplateLocale, TextTemplates> = {
     eyebrow: '主题页',
     labels: {
       allArticles: '全部文章',
-      capabilities: '平台需要具备什么',
+      capabilities: '它能做什么',
       clusterSignals: '主题信号',
       explore: '继续浏览这个主题',
       faq: '常见问题',
-      heroRail: ['业务对象层', '受控 Agent', '现有系统', '可审计流程'],
-      readingPath: '阅读路径',
+      heroRail: ['业务记录放一处', 'AI 照权限办事', '接上现有系统', '每一步有记录'],
+      readingPath: '延伸阅读',
       relatedArticles: '相关文章',
       useCases: '典型场景',
-      whyNow: '为什么现在重要',
+      whyNow: '为什么现在要做',
     },
     description: (name) =>
       `了解 ${name} 如何连接现有业务系统、把业务建模成一份可执行的本体，并让 AI 在权限、审批和审计边界内工作。`,
@@ -426,22 +426,6 @@ const TEMPLATES: Record<TemplateLocale, TextTemplates> = {
   },
 };
 
-// Questions one cluster answers that the shared per-locale template cannot,
-// appended after the template's FAQ. The English cluster carries the same
-// answer in `clusters.ts`; a locale listed here is authored, every other
-// template locale keeps the generic FAQ.
-const EXTRA_FAQ: Partial<Record<string, Partial<Record<TemplateLocale, ClusterFaq[]>>>> = {
-  'self-hosted-ai': {
-    'zh-Hans': [
-      {
-        question: '自托管是免费的吗？ObjectOS 又加了什么？',
-        answer:
-          '免费自托管指的是 ObjectOS Community，它基于开源的 ObjectStack 框架（Apache-2.0）：协议、内核、CLI、生产运行时、Console UI 与 MCP 服务器，开发与生产之间没有功能门槛——经 MCP 自带你的 AI。需要许可的自托管版本是 ObjectOS 企业版（私有部署）：只有一个版本，提供产品内 AI Builder 与 Ask（均为预览版）、AI 治理、按组织架构控制记录可见范围、按合同提供的离线隔离许可证、默认开启的 SCIM 2.0、自带模型，以及可选的 SLA 支持，按 AI 用户数授权，最低 25 人起。单点登录是开源能力，ObjectOS 企业版为其提供支持；ObjectOS 企业版为一个部署承载多个组织提供许可与支持。多副本高可用正在开发中，暂不提供。你的本体是普通的 ObjectStack 元数据。从 ObjectOS Cloud 或 ObjectOS 企业版导出本体、在开源的 ObjectStack 运行时上运行，目前尚在计划中。起步：npm create objectstack@latest，把编码 Agent 指向生成的项目及其 AGENTS.md，然后 npx os dev --ui。',
-      },
-    ],
-  },
-};
-
 // Authored per-cluster copy, keyed `<locale>/<slug>`. zh-Hant is never
 // authored here: it is converted from an authored zh-Hans file, like every
 // other Traditional Chinese surface. A file the build cannot place fails it,
@@ -515,7 +499,7 @@ export function clusterCopy(cluster: Cluster, locale: Locale): ClusterCopy {
     whyNow: template.whyNow(name.title),
     capabilities: template.capabilities(name.title),
     useCases: template.useCases(name.title),
-    faq: [...template.faq(name.title), ...(EXTRA_FAQ[cluster.slug]?.[locale] ?? [])],
+    faq: template.faq(name.title),
   };
 }
 

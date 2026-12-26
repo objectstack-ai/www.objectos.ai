@@ -1,0 +1,144 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../../../layouts/Base.astro';
+import CourseOutline from '../../../components/CourseOutline.astro';
+import PlayMark from '../../../components/PlayMark.astro';
+import { LOCALES, htmlLang, segToLocale, videosPath, type Locale } from '../../../lib/i18n';
+import { coursePath, coursesIn, filmPath, hubRoutes, videosCopy } from '../../../lib/videos';
+
+export async function getStaticPaths() {
+  const bySlug = new Map<string, Map<Locale, number>>();
+  for (const locale of LOCALES) {
+    for (const course of await coursesIn(locale)) {
+      bySlug.set(course.slug, (bySlug.get(course.slug) ?? new Map()).set(locale, course.textLocale === locale ? 1 : 0));
+    }
+  }
+  return [...bySlug].flatMap(([slug, own]) => {
+    const { locales, noindex, alternates, navAlternates } = hubRoutes(own, (l) => coursePath(l, slug));
+    return locales.map((locale) => ({
+      params: { lang: locale, course: slug },
+      props: { noindex: noindex(locale), canonical: coursePath(noindex(locale) ? 'en' : locale, slug), alternates, navAlternates },
+    }));
+  });
+}
+
+const locale = segToLocale(Astro.params.lang!)!;
+const copy = videosCopy[locale];
+const course = (await coursesIn(locale)).find(({ slug }) => slug === Astro.params.course)!;
+const text = course.textLocale === locale ? undefined : htmlLang(course.textLocale);
+const lessons = course.chapters.flatMap((chapter) => chapter.lessons);
+const first = lessons.find((lesson) => lesson.film)!.film!;
+const absolute = (href: string) => new URL(href, Astro.site).toString();
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Course',
+  name: course.title,
+  description: course.description,
+  url: absolute(coursePath(locale, course.slug)),
+  inLanguage: htmlLang(course.textLocale),
+  provider: { '@type': 'Organization', name: 'ObjectOS', url: absolute('/') },
+};
+---
+
+<Base title={`${course.title} · ${copy.courses}`} description={course.description} {locale} {jsonLd} {...Astro.props}>
+  <nav class="crumbs" aria-label={copy.breadcrumb}>
+    <a href={videosPath(locale)}>{copy.title}</a>
+    <span aria-hidden="true">/</span>
+    <span>{copy.courses}</span>
+  </nav>
+  <div class="course">
+    <div class="words">
+      <h1 lang={text}>{course.title}</h1>
+      <p class="lead" lang={text}>{course.description}</p>
+      <p class="start">
+        <a class="btn btn-primary" href={filmPath(locale, first.slug)}>{copy.startCourse}</a>
+        <span>{copy.lessons(lessons.length)}</span>
+      </p>
+      <div class="text" lang={text} set:html={course.html} />
+    </div>
+    <div class="side">
+      <a class="cover" href={filmPath(locale, first.slug)} aria-hidden="true" tabindex="-1">
+        <Image src={first.cover} alt="" widths={[480, 960]} sizes="(max-width: 900px) 100vw, 520px" loading="eager" />
+        <PlayMark large />
+      </a>
+      <div class="card outline"><CourseOutline {course} {locale} /></div>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .crumbs {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+    color: var(--muted);
+    font-size: var(--fs-14);
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--ink-soft);
+    text-decoration: none;
+  }
+  .crumbs a:hover {
+    color: var(--ink);
+  }
+  .course {
+    display: grid;
+    gap: var(--sp-7);
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--fs-h1);
+    line-height: var(--lh-display);
+    text-wrap: balance;
+  }
+  .lead {
+    margin: var(--sp-4) 0 0;
+    color: var(--ink-soft);
+    font-size: var(--fs-17);
+    line-height: var(--lh-body);
+  }
+  .start {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: var(--sp-5) 0 var(--sp-6);
+    color: var(--muted);
+    font-size: var(--fs-14);
+  }
+  .text {
+    font-size: var(--fs-17);
+    line-height: var(--lh-prose);
+  }
+  .text :global(h2) {
+    margin: 2rem 0 0.8rem;
+    font-size: var(--fs-20);
+  }
+  .text :global(ul) {
+    padding-left: 1.3rem;
+  }
+  .cover {
+    position: relative;
+    display: block;
+  }
+  .cover :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--r-card);
+  }
+  .outline {
+    overflow: hidden;
+    margin-top: var(--sp-5);
+  }
+  @media (min-width: 900px) {
+    .course {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      align-items: start;
+    }
+  }
+</style>

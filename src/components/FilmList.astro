@@ -1,0 +1,230 @@
+---
+import { Image } from 'astro:assets';
+import FilmCard from './FilmCard.astro';
+import PlayMark from './PlayMark.astro';
+import { htmlLang, videosPath, type Locale } from '../lib/i18n';
+import { categoryPath, coursePath, topicPath, videosCopy, type Category, type Course, type Film, type Topic } from '../lib/videos';
+import { YOUTUBE_CHANNEL_URL } from '../lib/positioning';
+
+/** The videos page, and the page of one category: the same list, narrowed. */
+interface Props {
+  locale: Locale;
+  heading: string;
+  lead: string;
+  /** Newest first. */
+  films: Film[];
+  /** The categories with a film to show in this language. */
+  categories: Category[];
+  current?: string;
+  topics?: Topic[];
+  courses?: Course[];
+}
+
+const { locale, heading, lead, films, categories, current, topics = [], courses = [] } = Astro.props;
+const copy = videosCopy[locale];
+// The videos page opens on the film that says what ObjectOS is; until there is
+// one, on the newest that speaks to the reader in their language.
+const own = films.filter((film) => film.textLocale === locale);
+const feature = current ? undefined : (films.find((film) => film.slug === 'objectos-overview') ?? own[0] ?? films[0]);
+// The videos page shows the newest films; a category's page lists all of its own.
+const LATEST = 48;
+const rest = films.filter((film) => film !== feature).slice(0, current ? undefined : LATEST);
+// The two kinds of film set, drawn alike.
+const sets = [
+  {
+    id: 'topics',
+    heading: copy.topics,
+    items: topics.map(({ films: own, ...topic }) => ({ ...topic, href: topicPath(locale, topic.slug), count: copy.films(own.length), cover: own[0].cover })),
+  },
+  {
+    id: 'courses',
+    heading: copy.courses,
+    items: courses.map((course) => {
+      const lessons = course.chapters.flatMap((chapter) => chapter.lessons);
+      const { cover } = lessons.find((lesson) => lesson.film)!.film!;
+      return { ...course, href: coursePath(locale, course.slug), count: copy.lessons(lessons.length), cover };
+    }),
+  },
+].filter((set) => set.items.length > 0);
+const chips = [{ id: undefined, label: copy.all, href: videosPath(locale) }, ...categories.map((c) => ({ ...c, href: categoryPath(locale, c.id) }))];
+---
+
+<div class="videos">
+  <header class="intro">
+    {!current && <p class="kind">{copy.title}</p>}
+    <h1>{heading}</h1>
+    <p class="lead">{lead}</p>
+  </header>
+
+  {
+    categories.length > 1 && (
+      <nav class="topics" aria-label={copy.categories}>
+        {chips.map((chip) => (
+          <a class="pill-nav" href={chip.href} aria-current={chip.id === current ? 'page' : undefined}>
+            {chip.label}
+          </a>
+        ))}
+      </nav>
+    )
+  }
+
+  {feature && <FilmCard film={feature} {locale} feature />}
+
+  {
+    sets.map((set) => (
+      <section class="sets" aria-labelledby={set.id}>
+        <h2 id={set.id}>{set.heading}</h2>
+        <ul>
+          {set.items.map((item) => (
+            <li class="card card-link">
+              <div class="cover">
+                <Image src={item.cover} alt="" widths={[320, 640]} sizes="(max-width: 700px) 100vw, 280px" />
+                <PlayMark corner />
+              </div>
+              <div lang={item.textLocale === locale ? undefined : htmlLang(item.textLocale)}>
+                <h3><a href={item.href}>{item.title}</a></h3>
+                <p>{item.description}</p>
+                <p class="count" lang={htmlLang(locale)}>{item.count}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+
+  {
+    rest.length > 0 && (
+      <ul class="grid">
+        {rest.map((film) => (
+          <li>
+            <FilmCard {film} {locale} showCategory={!current} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  <p class="channel">
+    <a href={YOUTUBE_CHANNEL_URL} target="_blank" rel="noopener">{copy.channel}<span aria-hidden="true">{' '}↗</span></a>
+  </p>
+</div>
+
+<style>
+  .intro {
+    margin-bottom: var(--sp-6);
+  }
+  .kind {
+    margin: 0 0 var(--sp-3);
+    color: var(--brand);
+    font-size: var(--fs-15);
+    font-weight: 700;
+  }
+  h1 {
+    margin: 0 0 var(--sp-4);
+    font-size: var(--fs-h1);
+    line-height: var(--lh-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0;
+    max-width: var(--measure-prose);
+    color: var(--ink-soft);
+    font-size: var(--fs-17);
+    line-height: var(--lh-body);
+  }
+  .topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: var(--sp-7);
+  }
+  .topics a {
+    min-height: 40px;
+    padding-inline: 1rem;
+    font-size: var(--fs-14);
+  }
+  .topics a[aria-current] {
+    color: var(--surface);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+  h2 {
+    margin: 0 0 var(--sp-5);
+    font-size: var(--fs-24);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--sp-7) var(--sp-5);
+  }
+  .videos > :global(.feature) {
+    margin-bottom: var(--sp-8);
+  }
+  .sets {
+    margin-bottom: var(--sp-8);
+  }
+  .sets ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+    gap: var(--sp-5);
+  }
+  .sets li {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+  }
+  .sets li :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+  .sets .cover {
+    position: relative;
+    height: 100%;
+  }
+  .sets li > div:not(.cover) {
+    padding: var(--sp-5);
+  }
+  @media (min-width: 700px) {
+    .sets li {
+      grid-template-columns: 17.5rem minmax(0, 1fr);
+      align-items: center;
+    }
+  }
+  h3 {
+    margin: 0;
+    font-size: var(--fs-18);
+  }
+  h3 a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+  h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .sets p {
+    margin: 0.5rem 0 0;
+    color: var(--ink-soft);
+    font-size: var(--fs-15);
+    line-height: var(--lh-body);
+  }
+  .sets .count {
+    color: var(--muted);
+    font-size: var(--fs-13);
+  }
+  .channel {
+    margin: var(--sp-8) 0 0;
+    font-size: var(--fs-15);
+  }
+</style>

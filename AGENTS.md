@@ -94,16 +94,17 @@ Seven queued posts is a week of cadence already written before the first daily s
   every seat that writes posts on this repository. A seat claims a slot there *before*
   writing a post's `date`, and two posts never share a day.
 - **An agent's `date` is its planned slot.** A post an agent writes carries the slot date
-  it will occupy, never stacks onto a day another post holds, and merges on that day.
-- **Merge time is publish time.** The site is a static build deployed on push to `main`
-  (`.github/workflows/cloudflare-pages.yml`), so a merged post is live within one CI
-  run. Cadence is therefore enforced **at the merge**: write and review a post whenever
-  it is ready, approve it, and merge it on its slot day. Do not batch-merge a backlog.
-  A stand-down or a "merge everything" instruction does not override the cadence — the
-  seat raises the conflict instead of merging through it, which is how the #128 cluster
-  happened.
+  it will occupy and never stacks onto a day another post holds.
+- **`date` is publish time, not the merge.** A post merged before its `date` waits and
+  goes live on that day (see "Scheduled publishing"), so finished, approved posts are
+  merged in a batch. Cadence is enforced **on the dates**: `pnpm content:lint` fails when
+  a waiting post shares its day with another. A post whose `date` has already come is live
+  within one CI run of its merge, so re-date a late post before merging it.
 - **A queue of approved posts is the healthy state**, not a backlog to flush. Several
   finished posts waiting is a reason to keep the cadence, not to spend it in one day.
+- **Checks due on the day still happen.** A post that needs something re-read or
+  re-measured just before it goes live gets that change in its own PR, merged before its
+  `date`. If it cannot be made in time, move the `date` or set `status: draft`.
 - **Forward-only.** Never rewrite the `date` of an already-published post to simulate a
   drip. Those posts really were published then; changing `date` falsifies the record,
   breaks any external reference, and fixes nothing — the crawl history already happened.
@@ -138,37 +139,26 @@ Seven queued posts is a week of cadence already written before the first daily s
 - Set `updated` for a **substantive** revision — new sections, corrected claims,
   refreshed numbers. Not for a typo fix.
 
-### Scheduled publishing — considered and deferred (2026-08-25)
+### Scheduled publishing
 
-`status` stays `published | archived`. A `scheduled` status (or a `publish_at` date the
-build filters on) was considered and **deliberately not implemented**, for one
-disqualifying reason:
+Asked for by the maintainer on 2026-12-24; it replaces the deferral of 2026-08-25.
 
-**Nothing would ever publish it.** The deploy workflow runs only on `push` to `main`, on
-`pull_request`, and on manual `workflow_dispatch`. There is no scheduled rebuild. A
-build-time filter on a future date would hold a post until the next *unrelated* push to
-`main` — a day later, a week later, or never. That is precisely the "silently invisible
-forever" failure a scheduled state exists to prevent, and shipping the filter without
-the rebuild would be worse than not having it: authors would mark posts scheduled, merge
-them, and watch nothing happen.
-
-Doing it properly is three coupled parts, not one field:
-
-1. a `schedule:` cron in the deploy workflow (a daily rebuild, and the deploy cost that
-   comes with it);
-2. the filter itself — schema, `content-lint`, `STATUS_COLOR`, the `noindex` rule, and
-   the `status` strings in all eight locales; and
-3. **a report of what is being held.** A scheduled post must be listed by
-   `pnpm content:lint` with its release date, so a post that never goes live fails a
-   gate instead of living only in someone's memory.
-
-At two posts a week, holding a merge for a day or two is not a real cost, and the queue
-is already visible as open PRs. Revisit when the cadence is actually running and
-merge-day scheduling is measurably in the way; land part 1 before part 2. The daily
-cadence ruled on 2026-10-17 (#267) meets the first condition this paragraph named for
-revisiting it: once the queue holds 7 posts a merge falls due every day, so the question
-is live. Whether merge-day scheduling is measurably in the way is still to be measured;
-nothing here is implemented by that ruling, and part 1 still lands before part 2.
+- **`status` is `draft | published | archived`.** A `draft` is never built. A `published`
+  post is live from 00:00 UTC (08:00 Beijing) on its `date`. There is no `scheduled`
+  status and no second date field: `published` with a `date` still to come is scheduled.
+- **One rule, one place:** `isLive` in `src/lib/release.ts`. A post that is not live has no
+  page and is in no list, topic hub, feed, sitemap, `llms.txt` or IndexNow submission.
+- **The deploy workflow rebuilds every day at 02:07 UTC** (10:07 Beijing), which is what
+  publishes a waiting post. GitHub may start it late or skip it; any later build catches
+  up, and `workflow_dispatch` on `main` publishes at once.
+- **What would fail on the day fails in the PR.** CI also builds the site with
+  `RELEASE_AS_OF=2100-01-01`, as if everything were out. `pnpm content:lint` lists every
+  post not live yet with its day, and fails when a post links to one that goes live later,
+  when its languages disagree on `status` or `date`, or when two posts share a day.
+- **Set the same `status` and `date` in every language file** of a post.
+- **An edit to a live post cannot be scheduled:** it is live when merged. A link from a live
+  post to a waiting one is added on or after the waiting post's day.
+- **The repository is public.** A merged post can be read on GitHub before its day.
 
 ## Working in this repo with agents
 
@@ -179,8 +169,8 @@ nothing here is implemented by that ruling, and part 1 still lands before part 2
   attribute loses to a stylesheet class, and text with neither inherits the dark default, so
   dark-on-dark text passes every gate.
 - **A visual defect is work, not a note** (maintainer, 2026-08-26).
-- **Merge time is publish time.** One post a day, never more, and daily only while the
-  approved queue holds at least 7 posts (#267); never batch-merge posts. A published
+- **`date` is publish time.** One post a day, never more, and daily only while the
+  approved queue holds at least 7 posts (#267). A published
   post's `date` is rewritten only by an explicit maintainer ruling recorded on the card;
   a queued post's `date` is its planned slot and moves only onto a slot claimed on the
   shared calendar on #267.

@@ -1,167 +1,116 @@
-import type { MarketingPage } from '../../../src/content-pages/types';
+import type { CapabilityPage } from '../../../src/content-pages/types';
 
 const page = {
-    slug: 'ai',
-    navLabel: 'AI Build & Ask',
-    title: 'AI Build & Ask: Create and Query Business Apps in Natural Language',
-    description:
-      'ObjectOS AI Build turns a described change into reviewable ObjectStack metadata. AI Ask answers over live business data inside user permissions; open-source ObjectStack supports your own agent via MCP.',
-    eyebrow: 'AI Build & Ask',
-    heroTitle: 'Describe the change. Review the diff. Ship the app.',
-    lead:
-      'Developers build ObjectStack apps by pointing a coding agent like Claude Code at the source project. ObjectOS adds a second path for teams: administrators describe the change to the in-app AI assistant, on Cloud Team and above and on Enterprise as a preview. Both produce the same typed ObjectStack metadata and run on the same governed runtime; ObjectOS AI Ask answers and acts on live data inside the permissions of the person asking.',
-    primary: { label: 'Compare editions and pricing', href: '/en/pricing/' },
-    secondary: { label: 'See how agents write metadata', href: '/en/agent-developer/' },
-    metrics: [
-      { value: '2 paths', label: 'Build with a coding agent in source, or by chatting with the in-app assistant' },
-      { value: 'Held whole', label: 'Apps small enough for AI to hold whole — the bundled CRM loads end-to-end' },
-      { value: 'Enterprise', label: 'AI action audit, guardrails, and permission scoping are part of ObjectOS Enterprise' },
-    ],
-    artifact: {
-      eyebrow: 'The build loop',
-      title: 'From one sentence to a governed application.',
-      body:
-        'The loop is designed so speed never outruns control: the AI moves fast on the draft, and a person owns the decision.',
-      steps: [
-        'Describe: “Track vendor contracts with renewal reminders and an approval for anything over $50k.”',
-        'Your AI — a coding agent in source, or the in-app assistant for admins — drafts the objects, fields, views, and renewal flow.',
-        'In source, the change is a compact git diff you review; in the in-app assistant, every change is saved as a draft for a person to review and publish.',
-        'Once it is merged or published, the ObjectStack runtime derives and ships tables, APIs, screens, automations, and audit.',
-        'AI Ask now answers contract questions for each user, scoped to what they may see.',
-      ],
+  kind: 'capability',
+  slug: 'ai',
+  navLabel: 'AI Build & Ask',
+  title: 'Build apps with AI: describe it, review the draft, publish',
+  description:
+    'Describe what you need and AI drafts the tables, pages and menu. Nothing goes live until you review it and publish. Your team can then ask AI for a number or a record update, each within their own permissions.',
+  heroTitle: 'Say what you need. AI builds it. You publish it.',
+  lead: 'Equipment loans, sample tracking, shift schedules: small systems like these no longer wait in line for a developer. Tell AI what you need. It drafts the tables, pages and menu, and you review them, then publish.',
+  hero: [
+    {
+      image: 'ai-en/said',
+      alt: 'AI lists what it drafted for equipment loans: two tables, a board and a menu, and notes that nothing is live yet',
+      captionTitle: 'AI drafts this',
+      caption: 'From one plain paragraph, in under a minute',
     },
-    sections: [
-      {
-        id: 'build',
-        eyebrow: 'AI Build',
-        title: 'Two ways to build — one reviewable definition',
-        copy:
-          'Whether the AI works in your repository or in the ObjectOS assistant, the output is the same typed ObjectStack metadata a human reviews and owns. The definition stays small enough for an agent to hold whole: the objectstack README’s bundled CRM — objects, views, a dashboard, a lead-conversion flow, permission sets, actions, translations — loads end-to-end and refactors in one change.',
-        items: [
-          {
-            title: 'In source, with your coding agent',
-            body: 'Developers point Claude Code, Cursor, or any coding agent at the project; it writes every metadata type as source files, previewed in the browser and reviewed as a git diff — a Salesforce DX-style workflow.',
-          },
-          {
-            title: 'In the product, by conversation',
-            body: 'On ObjectOS Cloud Team and above, and on Enterprise as a preview, administrators describe the change to the in-app AI assistant. It drafts ObjectStack metadata and checks each draft against the platform’s publish rules — Airtable-style ease with runtime governance.',
-          },
-          {
-            title: 'Visual designers to fine-tune',
-            body: 'Objects, views, flows, and dashboards each have a designer — drag-to-reorder fields, a flow canvas, kanban column config — and review mode diffs the draft against the published version, so tuning what the AI drafted never touches a file.',
-          },
-          {
-            title: 'A person publishes changes to a live app',
-            body: 'In source, your agent’s change is a git diff you review and merge. In the in-app assistant, the AI never publishes: every change is a draft until a person publishes it from the chat’s review card or in Studio.',
-          },
-        ],
-      },
-      {
-        id: 'ask',
-        eyebrow: 'AI Ask',
-        title: 'Answers and actions over live business data',
-        copy:
-          'AI Ask works inside the product, over real records — not a stale export — and it never sees more than the person asking.',
-        items: [
-          {
-            title: 'Question the business',
-            body: '“Which contracts renew this quarter?” “Which vendors slipped SLA twice?” — answered from live objects with permissions applied.',
-          },
-          {
-            title: 'Run actions exposed to AI',
-            body: 'Ask can run actions an admin has exposed to AI — assign, escalate, generate a summary — within the user’s permissions.',
-          },
-          {
-            title: 'Everything on the record',
-            body: 'On ObjectOS Enterprise, Ask queries and actions land in the audit log alongside human activity, so review works the same for both.',
-          },
-        ],
-      },
-      {
-        id: 'ask-sources',
-        eyebrow: 'AI Ask',
-        title: 'Ask: every number shows its source',
-        copy:
-          'Ask about the business in plain language, then check any figure in the answer. Ask is built into ObjectOS Cloud and Enterprise (a preview on Enterprise).',
-        items: [
-          {
-            title: 'A source line with every figure',
-            body: 'Each answer says where its numbers come from: the object, the filters, what was measured, and how it was grouped.',
-          },
-          {
-            title: 'Links to the records',
-            body: 'A record the answer names comes with a link to it, so you can open what sits behind a figure.',
-          },
-          {
-            title: 'Only what you may see',
-            body: 'Ask reads with the permissions of the person asking, so an answer never draws on records or fields that person cannot see.',
-          },
-        ],
-      },
-      {
-        id: 'record-edits',
-        eyebrow: 'AI record edits',
-        title: 'AI edits wait for you',
-        copy:
-          'When you ask the in-product AI to add or change a record, nothing is saved until you confirm. Built into ObjectOS Cloud and Enterprise (a preview on Enterprise).',
-        items: [
-          {
-            title: 'Old and new values first',
-            body: 'The AI proposes the change on a card that lists each field, and on an update shows the stored value beside the new one.',
-          },
-          {
-            title: 'Runs as you, after you confirm',
-            body: 'Only the person who asked can confirm the change. It then runs with that person’s permissions, under the same record, field, and validation rules as saving the form.',
-          },
-          {
-            title: 'One record at a time',
-            body: 'The in-product AI changes one record per confirmation. It cannot delete records or edit them in bulk; for those it points you to the record or the list.',
-          },
-        ],
-      },
-      {
-        id: 'byo-ai',
-        eyebrow: 'Open-source ObjectStack',
-        title: 'Bring your own AI, keep the same governance',
-        copy:
-          'Open-source ObjectStack has no built-in assistant — by design. Your coding agent writes the same metadata as source files, and any MCP client queries the same governed objects through its open runtime.',
-        items: [
-          {
-            title: 'Agent writes source files',
-            body: 'npm create objectstack@latest scaffolds a project and writes an AGENTS.md, so Claude Code, Cursor, or any coding agent starts with the protocol’s rules loaded; it edits ObjectStack definitions in your repo, npx os dev --ui renders them, and review happens as ordinary git diffs.',
-          },
-          {
-            title: 'Any MCP client can ask',
-            body: 'The MCP server exposes your objects, queries, and actions to whatever model you run — hosted or fully local.',
-          },
-          {
-            title: 'Same runtime, governance by edition',
-            body: 'On the open-source runtime, MCP tool calls run inside the caller’s permissions. ObjectOS adds in-app AI by edition: Ask on Free, Ask plus in-app AI Build for admins on Team, and on Enterprise in-app AI Ask and admin AI Build as a preview, plus AI governance — per-call audit of the in-app AI’s tool calls, guardrails, permission scoping.',
-          },
-        ],
-      },
-    ],
-    table: {
-      columns: ['Edition', 'How AI builds', 'How AI answers'],
-      rows: [
-        ['ObjectOS Community (open source)', 'Your coding agent edits metadata source files; review as git diffs', 'Any MCP client queries governed objects with your own model'],
-        ['ObjectOS Cloud Free', 'No in-app AI Build: paid plans only', 'In-app AI Ask, about 30 questions a week for the whole organization'],
-        ['ObjectOS Cloud Team', 'Admins build in the AI assistant; it saves drafts only, and a person publishes them', 'In-app AI Ask answers with a source line and proposes record changes the user confirms'],
-        ['ObjectOS Enterprise (one edition, a private deployment)', 'Preview: admins build in the AI assistant once your operator turns it on, as drafts a person publishes; or your coding agent edits metadata source, as on Community. AI governance covers the in-app AI’s tool calls with per-call audit, guardrails and permission scoping, on your own infrastructure with bring-your-own-model', 'Same, as a preview, with Ask’s tool calls audited and guardrailed, plus local models'],
-      ],
+    {
+      image: 'ai-en/board',
+      alt: 'The published equipment loans app: a board with one column for items on loan and one for items returned',
+      captionTitle: 'You get this',
+      caption: 'The app after publishing: who has what, and when it is due back',
     },
-    faqs: [
-      {
-        question: 'What stops AI from breaking production?',
-        answer:
-          'For any agent working over MCP, the ObjectStack runtime runs each tool call inside the requesting user’s permissions. In the product, an AI record change runs only after the user confirms it, and an app change the in-app assistant drafts waits as a draft for a person to publish. ObjectOS Enterprise adds AI governance for the in-app AI — per-call audit of its tool calls, guardrails, permission scoping.',
-      },
-      {
-        question: 'Which models does it use?',
-        answer:
-          'Cloud editions run managed models behind AI Build and Ask. The open-source ObjectStack brings your own — any MCP-compatible client or a local model. Self-managed ObjectOS Enterprise brings your own model or key.',
-      },
+  ],
+  concerns: {
+    title: 'Why small requests never get done',
+    items: [
+      { title: 'Developers are busy', body: 'The request is too small, so it always sits behind the big project. By the time its turn comes, people have found a workaround.' },
+      { title: 'Spreadsheets get messy', body: 'Everyone keeps a copy. Nobody knows who changed what, or which items never came back.' },
+      { title: 'AI-written code is hard to trust', body: 'It writes a program, but who may see the data, who looks after it, and what happens when it breaks? No one can say.' },
     ],
-  } satisfies MarketingPage;
+  },
+  diagram: {
+    kind: 'path',
+    title: 'From one paragraph to a working app',
+    stops: [
+      { title: 'You describe it', body: 'In plain words: what to track, how to see it' },
+      { title: 'AI drafts it', body: 'Tables, pages and menu, saved as drafts' },
+      { title: 'You review it', body: 'Go through what is new, item by item' },
+      { title: 'You publish it', body: 'Publish together: all of it goes live, or none of it' },
+      { title: 'Everyone uses it', body: 'Each person sees only what they should' },
+    ],
+    foot: 'Until a person publishes, nothing goes live',
+  },
+  steps: [
+    {
+      title: 'Describe it in plain words',
+      body: 'What equipment you have, who borrowed it, when it is due back, how you want to see it. Forgot something? Add a sentence, and AI keeps working on the same draft.',
+      shots: [{ image: 'ai-en/need', phone: 'whole', alt: 'The request for equipment loans, typed into the Ask AI box' }],
+    },
+    {
+      title: 'What AI hands over is a draft',
+      body: 'It lists every table and page it drafted, and marks whether each one is ready to publish. In the product, a table is called an object. Your team sees none of it yet.',
+      shots: [{ image: 'ai-en/drafts', phone: 'whole', alt: 'Drafts saved in this turn: two objects, two views and an app, each marked Will publish' }],
+    },
+    {
+      title: 'Check every change before it goes live',
+      body: 'Open the list to see which tables are new, which fields they have, and which parts AI drafted. If something is wrong, ask AI to change it, or change it yourself.',
+      shots: [{ image: 'ai-en/review', phone: 'whole', alt: 'Pending changes: the Equipment table is open, showing four new fields and a note that the AI assistant drafted them' }],
+    },
+    {
+      title: 'Publish, and it is ready to use',
+      body: 'There is nothing to deploy and no separate accounts to create. The new app sits next to the ones you have, with the same sign-in, permission system and audit log. You decide who gets access.',
+      shots: [{ image: 'ai-en/devices', alt: 'Equipment list: five items with asset number, category and whether they can be borrowed' }],
+    },
+    {
+      title: 'Need a number? Just ask',
+      body: 'No waiting for a report. AI works it out from your system, and tells you the period, the scope and where the number comes from.',
+      shots: [{ image: 'ai-en/ask', phone: 'whole', alt: 'AI answers how many deals each rep won over the last 12 months, with the date range and the source' }],
+    },
+    {
+      title: 'AI asks before it changes a record',
+      body: 'It shows each field with the old value and the new one. Nothing is saved until you confirm. The built-in AI changes one record at a time, and it never deletes for you.',
+      shots: [{ image: 'ai-en/confirm', phone: 'whole', alt: 'A confirmation card for a deal: old and new values for the close date and next steps, with a Confirm button' }],
+    },
+  ],
+  film: {
+    slug: 'ai-build-app',
+    heroLabel: 'Watch the one-minute video',
+    title: 'Watch an app go from nothing to working',
+    body: 'It starts with an empty app and ends with a loans board in use. Every screen comes from a running system. Only the waiting is cut.',
+  },
+  more: {
+    title: 'Prefer no AI, or your own AI? Both work',
+    items: [
+      { title: 'Change it by hand', body: 'Add fields, edit pages and draw flows with a few clicks. No code.' },
+      { title: 'Developers keep their own tools', body: 'With the open-source edition you can build with tools like Claude Code. Changes go into your repository and through your usual review.' },
+      { title: 'Connect the assistant you already use', body: 'Connect it through MCP, an open standard. It can see and change only what you can.' },
+    ],
+  },
+  faqs: [
+    {
+      question: 'Can AI break the system we are using?',
+      answer: 'It can’t change the live system directly. What it builds is saved as a draft that your team can’t see. It takes effect only after an administrator reviews and publishes it.',
+    },
+    {
+      question: 'Who can build apps with AI?',
+      answer:
+        'Administrators. On ObjectOS Cloud it is available from the Team plan up. On a private ObjectOS Enterprise deployment, building with AI is a preview for now: it is off by default, and an administrator turns it on.',
+    },
+    { question: 'Do I need technical skills?', answer: 'You don’t need to code. If you can say what to track and how to see it, that is enough. For links to other systems or very complex rules, bring in a developer.' },
+    { question: 'Can I still change what AI built?', answer: 'Yes. Its tables, pages and menus are the same as the ones you make by hand, so you can change them at any time.' },
+    {
+      question: 'Could AI show someone data they should not see?',
+      answer: 'No. AI looks things up with the permissions of the person asking. A record they can’t open is a record it can’t read.',
+    },
+  ],
+  closing: {
+    title: 'Bring a small request nobody has time for',
+    body: 'We describe it to AI in the demo and watch it draft. Whether to publish is up to you.',
+    secondary: { label: 'See pricing', href: '/en/pricing/' },
+  },
+} satisfies CapabilityPage;
 
 export default page;

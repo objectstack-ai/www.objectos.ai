@@ -7,6 +7,18 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+  # Publishes what is due: a post or film merged ahead goes live once its
+  # `date` has come (src/lib/release.ts), which takes a build on that day.
+  # 02:07 UTC is 10:07 in Beijing. A missed run is caught up by the next build.
+  schedule:
+    - cron: '7 2 * * *'
+
+# Production deploys run one at a time, in order: Pages serves whichever deploy
+# finished last, so two at once can put an older commit back (#469). A newer
+# waiting run replaces an older one. PR and merge-queue runs are never grouped.
+concurrency:
+  group: pages-${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && github.run_id || 'production' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -16,6 +28,13 @@ jobs:
   deploy:
     name: Build and deploy
     runs-on: ubuntu-latest
+    # Two merges close together must go live in order: a slower, older build
+    # used to finish last and put the newer pages back. Deploys of main wait for
+    # each other, and one still waiting gives way to a newer one, which holds
+    # the same commits and more. Every other run is a group of its own.
+    concurrency:
+      group: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'deploy-main' || format('check-{0}', github.run_id) }}
+      cancel-in-progress: false
 
     steps:
       - name: Checkout
@@ -41,6 +60,15 @@ jobs:
       - name: Content lint
         run: pnpm content:lint --published
 
+      # A scheduled post is not in today's build, so before a merge the site is
+      # also built as it will be once everything is out. Runs first: the build
+      # after it replaces dist/.
+      - name: Build with everything scheduled
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        run: pnpm build && pnpm seo:smoke
+        env:
+          RELEASE_AS_OF: '2100-01-01'
+
       - name: Build
         run: pnpm build
 
@@ -48,7 +76,7 @@ jobs:
         run: pnpm seo:smoke
 
       - name: Create Pages project
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: pnpm dlx wrangler@3.90.0 pages project create blog-objectos-ai --production-branch=main || true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -60,7 +88,7 @@ jobs:
       # `indexnow` job. continue-on-error: a failure here only degrades the
       # IndexNow job's diff, never this job or the required check.
       - name: Snapshot sitemaps for IndexNow
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
           mkdir -p indexnow/next
@@ -68,14 +96,14 @@ jobs:
           node scripts/indexnow-submit.mjs --snapshot indexnow/prev
 
       - name: Deploy
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         run: pnpm dlx wrangler@3.90.0 pages deploy dist --project-name=blog-objectos-ai --branch=main --commit-dirty=true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       - name: Upload IndexNow inputs
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
@@ -94,7 +122,7 @@ jobs:
   probe:
     name: Post-deploy probe
     needs: deploy
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -127,7 +155,7 @@ jobs:
   # deploy added, revised or removed to api.indexnow.org, so Bing (and through
   # it ChatGPT search and Copilot), Yandex and the other participating engines
   # learn of them without waiting for a sitemap crawl. Same shape as `probe`:
-  # its own job on `push` to main only, so a failure marks the run red and
+  # its own job, on main only, so a failure marks the run red and
   # never blocks a merge or the required check `Build and deploy`. The key is
   # public (scripts/lib/indexnow.mjs). How the changed set is derived — a diff
   # of the pre-deploy live sitemap against dist/, plus a git diff for pages
@@ -136,7 +164,7 @@ jobs:
   indexnow:
     name: IndexNow submit
     needs: deploy
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -154,8 +182,11 @@ jobs:
       # commits' trees, not the history between them, so fetching `before`
       # alone is enough. All zeros (a ref's first push) or a commit lost to a
       # force-push cannot be fetched; the script then reports the git source
-      # as unavailable and uses the sitemap diff alone.
+      # as unavailable and uses the sitemap diff alone. A scheduled or manual run
+      # has no `before`: what it changes is posts going live, which the sitemap
+      # diff sees.
       - name: Fetch the pre-push commit
+        if: github.event_name == 'push'
         env:
           BEFORE: ${{ github.event.before }}
         run: git fetch --no-tags --depth=1 origin "$BEFORE" || echo "::warning::could not fetch $BEFORE; the git half of the IndexNow diff is skipped"
