@@ -96,9 +96,10 @@ export const LANG_NATIVE: Record<Locale, string> = {
 
 // The statuses a status pill labels. A production build renders only
 // `published` posts (src/lib/posts.ts), so a pill reading "Published" told a
-// reader nothing; only a post that would not ship gets a pill, in `astro dev`
-// or a CONTENT_INCLUDE_ARCHIVED build.
-type StatusKey = 'archived';
+// reader nothing; only a post that is not live gets a pill, in `astro dev`
+// or a CONTENT_INCLUDE_ARCHIVED build. `scheduled` is not a frontmatter status:
+// it is `published` with a `date` still to come (pillStatus in src/lib/posts.ts).
+export type PillStatus = 'archived' | 'draft' | 'scheduled';
 
 interface Strings {
   siteName: string;
@@ -156,7 +157,7 @@ interface Strings {
   updated: string;
   empty: string;
   relatedTitle: string;
-  status: Record<StatusKey, string>;
+  status: Record<PillStatus, string>;
 }
 
 const en: Strings = {
@@ -195,7 +196,7 @@ const en: Strings = {
   updated: 'Updated',
   empty: 'No articles yet.',
   relatedTitle: 'Related articles',
-  status: { archived: 'Archived' },
+  status: { archived: 'Archived', draft: 'Draft', scheduled: 'Scheduled' },
 };
 
 const zhHans: Strings = {
@@ -234,7 +235,7 @@ const zhHans: Strings = {
   updated: '更新于',
   empty: '还没有文章。',
   relatedTitle: '相关文章',
-  status: { archived: '已归档' },
+  status: { archived: '已归档', draft: '草稿', scheduled: '待发布' },
 };
 
 const ja: Strings = {
@@ -273,7 +274,7 @@ const ja: Strings = {
   updated: '更新日',
   empty: '記事はまだありません。',
   relatedTitle: '関連記事',
-  status: { archived: 'アーカイブ済み' },
+  status: { archived: 'アーカイブ済み', draft: '下書き', scheduled: '公開予定' },
 };
 
 const de: Strings = {
@@ -312,7 +313,7 @@ const de: Strings = {
   updated: 'Aktualisiert',
   empty: 'Noch keine Artikel.',
   relatedTitle: 'Ähnliche Artikel',
-  status: { archived: 'Archiviert' },
+  status: { archived: 'Archiviert', draft: 'Entwurf', scheduled: 'Geplant' },
 };
 
 const es: Strings = {
@@ -351,7 +352,7 @@ const es: Strings = {
   updated: 'Actualizado',
   empty: 'Aún no hay artículos.',
   relatedTitle: 'Artículos relacionados',
-  status: { archived: 'Archivado' },
+  status: { archived: 'Archivado', draft: 'Borrador', scheduled: 'Programado' },
 };
 
 const fr: Strings = {
@@ -390,7 +391,7 @@ const fr: Strings = {
   updated: 'Mis à jour',
   empty: 'Aucun article pour le moment.',
   relatedTitle: 'Articles liés',
-  status: { archived: 'Archivé' },
+  status: { archived: 'Archivé', draft: 'Brouillon', scheduled: 'Programmé' },
 };
 
 const ko: Strings = {
@@ -429,7 +430,7 @@ const ko: Strings = {
   updated: '업데이트',
   empty: '아직 글이 없습니다.',
   relatedTitle: '관련 글',
-  status: { archived: '보관됨' },
+  status: { archived: '보관됨', draft: '초안', scheduled: '발행 예정' },
 };
 
 // Traditional UI is auto-derived from Simplified (s2twp) — never hand-kept.
@@ -476,7 +477,11 @@ const toHant = (s: Strings): Strings => ({
   updated: s2t(s.updated),
   empty: s2t(s.empty),
   relatedTitle: s2t(s.relatedTitle),
-  status: { archived: s2t(s.status.archived) },
+  status: {
+    archived: s2t(s.status.archived),
+    draft: s2t(s.status.draft),
+    scheduled: s2t(s.status.scheduled),
+  },
 });
 
 export const ui: Record<Locale, Strings> = {
@@ -493,6 +498,8 @@ export const ui: Record<Locale, Strings> = {
 // Theme tokens, not hex: the pill sits on a tint of --surface in both themes,
 // so one colour cannot clear 4.5:1 in light and dark. Values and ratios live
 // with the tokens in src/layouts/Base.astro.
-export const STATUS_COLOR: Record<StatusKey, string> = {
+export const STATUS_COLOR: Record<PillStatus, string> = {
   archived: 'var(--status-archived)',
+  draft: 'var(--status-archived)',
+  scheduled: 'var(--status-archived)',
 };

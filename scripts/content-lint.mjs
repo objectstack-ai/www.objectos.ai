@@ -2,7 +2,8 @@
 // Deterministic content checks for the blog publishing gate.
 //
 // Default behavior checks every MDX file. Use `--published` in CI/builds to
-// skip archived content and check only indexable content. `--dist` is a
+// skip archived content and drafts. A published post whose `date` is still to
+// come is checked like a live one, so it is known good before its day. `--dist` is a
 // separate mode that checks the BUILT HTML instead of the sources; it runs
 // after `astro build` (see the `build` script in package.json). `--self-test`
 // runs only the chooser-first rule's self-test (scripts/lib/chooser-first.mjs,
@@ -24,6 +25,7 @@ import {
   lastChar,
 } from './lib/cjk-segment-break.mjs';
 import { LOW_OPENERS, OPAQUE_INLINE, isApostrophe } from './lib/cjk-quotes.mjs';
+import { isLive, releaseNow } from '../src/lib/release.ts';
 import { chooserFirstIssues, selfTest as chooserFirstSelfTest } from './lib/chooser-first.mjs';
 
 const ROOT = cwd();
@@ -34,10 +36,11 @@ const CLUSTERS_MODULE = path.join(ROOT, 'src', 'lib', 'clusters.ts');
 const TERMS_MODULE = path.join(ROOT, 'src', 'lib', 'term-data.ts');
 const args = new Set(argv.slice(2));
 const onlyPublished = args.has('--published');
-const today = new Date();
+const now = releaseNow();
+const today = new Date(now);
 today.setHours(23, 59, 59, 999);
 
-const VALID_STATUS = new Set(['published', 'archived']);
+const VALID_STATUS = new Set(['draft', 'published', 'archived']);
 
 // ─── Built HTML: no literal `**` in rendered prose ────────────────────────
 //
@@ -1140,10 +1143,11 @@ async function readTermData() {
  *
  * Keyed on PUBLISHED posts whatever `--published` says: `astro build` exposes
  * published posts only (`shouldExposePost`), so a link asks what production
- * serves, not what `astro dev` additionally renders.
+ * serves, not what `astro dev` additionally renders. A hub first exists on the
+ * day its earliest post goes live, so each locale carries that instant.
  */
 async function readTermHubs() {
-  const usedByLocale = new Map();
+  const usedByLocale = new Map(); // locale -> term slug -> earliest release
   for (const file of await walk(BLOG)) {
     let data;
     try {
@@ -1153,14 +1157,16 @@ async function readTermHubs() {
     }
     if (data.status !== 'published') continue;
     const locale = localeFromFile(file);
-    const used = usedByLocale.get(locale) ?? new Set();
+    const used = usedByLocale.get(locale) ?? new Map();
+    const release = new Date(data.date).getTime();
     for (const slug of [
       data.topic,
       data.audience,
       ...(Array.isArray(data.solutions) ? data.solutions : []),
       ...(Array.isArray(data.industries) ? data.industries : []),
     ]) {
-      if (typeof slug === 'string' && slug !== '') used.add(slug);
+      if (typeof slug !== 'string' || slug === '' || Number.isNaN(release)) continue;
+      used.set(slug, Math.min(release, used.get(slug) ?? Infinity));
     }
     usedByLocale.set(locale, used);
   }
@@ -1171,13 +1177,14 @@ async function readTermHubs() {
     childSlugs.set(term.parent, [...(childSlugs.get(term.parent) ?? []), term.slug]);
   }
 
-  const byPath = new Map(); // hub path -> locales the site builds it in
+  const byPath = new Map(); // hub path -> locale -> instant the hub first exists
   const pathBySlug = new Map(); // term slug -> its one canonical hub path
   for (const term of RAW_TERMS) {
     const owned = [term.slug, ...(childSlugs.get(term.slug) ?? [])];
-    const locales = new Set();
+    const locales = new Map();
     for (const [locale, used] of usedByLocale) {
-      if (owned.some((slug) => used.has(slug))) locales.add(locale);
+      const releases = owned.filter((slug) => used.has(slug)).map((slug) => used.get(slug));
+      if (releases.length > 0) locales.set(locale, Math.min(...releases));
     }
     byPath.set(termSlugPath(term), locales);
     pathBySlug.set(term.slug, termSlugPath(term));
@@ -1254,7 +1261,7 @@ async function readPublicAssets(dir, prefix = '') {
  * is why a flat slug set is not enough to answer this: `governance/automation`
  * spells two real terms and names no page.
  */
-function resolveTopicHub(locale, segments, hubs) {
+function resolveTopicHub(locale, segments, hubs, at) {
   const example = [...hubs.byPath]
     .filter(([, locales]) => locales.has(locale))
     .map(([hubPath]) => hubPath)
@@ -1306,8 +1313,16 @@ function resolveTopicHub(locale, segments, hubs) {
       reason:
         `no published post in ${locale} carries the term "${slugPath}", and the hub route ` +
         `builds only the locales that have content, so this URL 404s — link ` +
-        `/${[...built].sort().join('|')}/blog/topics/${slugPath}/, or translate a post ` +
+        `/${[...built.keys()].sort().join('|')}/blog/topics/${slugPath}/, or translate a post ` +
         `that carries the term`,
+    };
+  }
+  if (built.get(locale) > at) {
+    return {
+      severity: 'error',
+      reason:
+        `the first post carrying "${slugPath}" goes live on ${ymd(built.get(locale))}, so this ` +
+        `URL 404s until then — add the link on or after that day`,
     };
   }
   return null;
@@ -1316,8 +1331,11 @@ function resolveTopicHub(locale, segments, hubs) {
 /**
  * Resolve one absolute internal link against the registries.
  * Returns null when the link resolves, otherwise `{ severity, reason }`.
+ *
+ * `at` is the instant the linking page is first read: a scheduled post may link
+ * to one that goes live on or before its own day, never to a later one.
  */
-function resolveInternalLink(href, registries) {
+function resolveInternalLink(href, registries, at) {
   const clean = href.split('#')[0].split('?')[0];
   const segments = clean.split('/').filter(Boolean);
   if (segments.length === 0) return null; // "/" — the locale-picking root page
@@ -1336,7 +1354,7 @@ function resolveInternalLink(href, registries) {
   if (rest.length === 1 && STATIC_ROUTES.has(rest[0])) return null;
 
   if (rest[0] === 'blog') {
-    if (rest[1] === 'topics') return resolveTopicHub(locale, rest.slice(2), registries.termHubs);
+    if (rest[1] === 'topics') return resolveTopicHub(locale, rest.slice(2), registries.termHubs, at);
     if (rest.length !== 2) {
       return { severity: 'error', reason: 'not a blog post URL (/<locale>/blog/<slug>/)' };
     }
@@ -1355,6 +1373,17 @@ function resolveInternalLink(href, registries) {
           `content/blog/${slug}/${blogLocaleFile(locale)} does not exist, and the blog ` +
           `route builds only the locales that have a file, so this URL 404s — ` +
           `translate the post or link ${`/${[...locales].sort().join('|')}/blog/${slug}/`}`,
+      };
+    }
+    const target = registries.releases.get(`${slug}/${locale}`);
+    if (target && !isLive(target, new Date(at))) {
+      return {
+        severity: 'error',
+        reason:
+          target.status === 'draft'
+            ? `that post is a draft, so this URL 404s — publish it first, or drop the link`
+            : `that post goes live on ${ymd(target.date)}, so this URL 404s until then — ` +
+              `add the link on or after that day`,
       };
     }
     return null;
@@ -1477,7 +1506,7 @@ function withLocale(href, locale) {
  * link is same-locale, carries no routable locale segment, or has no built
  * same-locale counterpart; otherwise `{ severity, reason }`.
  */
-function crossLocaleMiss(href, fileLocale, registries) {
+function crossLocaleMiss(href, fileLocale, registries, at) {
   const clean = href.split('#')[0].split('?')[0];
   const segments = clean.split('/').filter(Boolean);
   if (segments.length === 0) return null; // "/" — the locale-picking root page
@@ -1487,7 +1516,7 @@ function crossLocaleMiss(href, fileLocale, registries) {
   if (linkLocale === fileLocale) return null;
 
   const sameLocale = withLocale(href, fileLocale);
-  if (!sameLocale || resolveInternalLink(sameLocale, registries) !== null) return null;
+  if (!sameLocale || resolveInternalLink(sameLocale, registries, at) !== null) return null;
 
   // zh-Hant posts are generated from zh-Hans unless hand-maintained, so naming
   // the generated file as the place to edit would send the author to a file the
@@ -1518,11 +1547,26 @@ const registries = {
   publicAssets: await readPublicAssets(path.join(ROOT, 'public')),
 };
 registries.locales = routableLocales(registries.blog, registries.glossary, registries.pages);
+registries.releases = new Map(); // "<slug>/<locale>" -> { status, date }, filled below
 
 const files = await walk(BLOG);
 const posts = [];
 const issues = [];
 const snippetBacklog = { title: 0, description: 0 };
+
+// Links are resolved against every post's status and date, so both are read
+// before any body is. Unreadable frontmatter is reported by the main pass.
+for (const file of files) {
+  try {
+    const data = parseFrontmatterData(splitFrontmatter(await readFile(file, 'utf8'), file).raw, file);
+    const date = new Date(data.date);
+    if (Number.isNaN(date.getTime())) continue;
+    const slug = path.basename(path.dirname(file));
+    registries.releases.set(`${slug}/${localeFromFile(file)}`, { status: data.status, date });
+  } catch {
+    continue;
+  }
+}
 
 for (const file of files) {
   const rel = path.relative(ROOT, file);
@@ -1625,8 +1669,6 @@ for (const file of files) {
     const date = new Date(data.date);
     if (Number.isNaN(date.getTime())) {
       addIssue(issues, rel, data, 'error', `Invalid date: ${data.date}`);
-    } else if (date > today) {
-      addIssue(issues, rel, data, 'warn', `Date is in the future: ${data.date}`);
     }
   }
 
@@ -1684,8 +1726,9 @@ for (const file of files) {
     addIssue(issues, rel, data, 'error', `Cover image is duplicated in article body: ${data.cover}`);
   }
 
+  const at = Math.max(now.getTime(), new Date(data.date).getTime() || 0);
   for (const link of internalLinks(body)) {
-    const miss = resolveInternalLink(link.href, registries);
+    const miss = resolveInternalLink(link.href, registries, at);
     if (miss) {
       addIssue(
         issues,
@@ -1699,7 +1742,7 @@ for (const file of files) {
     // not the interesting fact about it, and a second finding on the same link
     // would send the author to fix the segment of a URL that 404s either way.
     if (miss?.severity === 'error') continue;
-    const crossed = crossLocaleMiss(link.href, locale, registries);
+    const crossed = crossLocaleMiss(link.href, locale, registries, at);
     if (crossed) {
       addIssue(
         issues,
@@ -1726,6 +1769,49 @@ for (const file of files) {
     if (count > 1) {
       addIssue(issues, rel, data, 'error', `Body image is repeated ${count} times: ${ref}`);
     }
+  }
+}
+
+// ─── Posts waiting for their day ───────────────────────────────────────────
+//
+// A merged post that is not live yet is invisible on the site, so it is listed
+// here, on every run, with its day (AGENTS.md, "Scheduled publishing"). Its day
+// arrives with nobody watching, so what would go wrong then fails now:
+//   * every language of the post must carry the same status and date, or it
+//     would go live in some languages only;
+//   * no other post may hold the same day (one post a day, #267).
+const releasesBySlug = new Map();
+for (const [key, release] of registries.releases) {
+  const slug = key.slice(0, key.lastIndexOf('/'));
+  releasesBySlug.set(slug, [...(releasesBySlug.get(slug) ?? []), release]);
+}
+const held = [];
+for (const [slug, releases] of releasesBySlug) {
+  if (releases.every((release) => isLive(release, now))) continue;
+  const file = path.join('content', 'blog', slug);
+  const variants = new Set(releases.map(({ status, date }) => `${status} ${ymd(date)}`));
+  held.push(`${[...variants].join(' / ')}  ${slug}`);
+  if (variants.size > 1) {
+    addIssue(
+      issues,
+      file,
+      { status: 'published' },
+      'error',
+      `Languages disagree on status or date (${[...variants].join(', ')}); the post would go ` +
+        `live in some languages only`
+    );
+  }
+  if (releases[0].status !== 'published') continue;
+  for (const [other, others] of releasesBySlug) {
+    if (other === slug || others[0].status !== 'published') continue;
+    if (ymd(others[0].date) !== ymd(releases[0].date)) continue;
+    addIssue(
+      issues,
+      file,
+      { status: 'published' },
+      'error',
+      `Shares ${ymd(releases[0].date)} with ${other}; one post a day (calendar: #267)`
+    );
   }
 }
 
@@ -1953,6 +2039,10 @@ const checked = `${posts.length} file${posts.length === 1 ? '' : 's'}, ${terms.l
 // that is the whole difference between a documented decision and a silent gap.
 for (const exemption of [...honouredExemptions].sort()) {
   console.log(`honoured exemption: ${exemption}`);
+}
+if (held.length > 0) {
+  console.log(`not live yet (${held.length}):`);
+  for (const line of held.sort()) console.log(`  ${line}`);
 }
 // Printed on a passing run too: it is the size of the backlog, not a pass.
 if (snippetBacklog.title + snippetBacklog.description > 0) {
