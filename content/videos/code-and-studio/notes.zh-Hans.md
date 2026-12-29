@@ -9,7 +9,7 @@
 1. 装上那个版本，确认有这两个命令，画面和终端输出与片中一致。
 2. 把版本写进 `recordedWith`。现在特意空着：空着时 `pnpm videos release` 会拒绝发布。
 3. 确认 `https://objectstack.ai/docs/deployment/syncable-packages` 能打开，再从页面链接过去。
-4. 用当时的标志重画封面：`pnpm videos cover code-and-studio zh-Hans`。
+4. 标志或片头那句话有变化时，重画封面：`pnpm videos cover code-and-studio zh-Hans`。
 5. 运行 `pnpm videos release code-and-studio zh-Hans`，并在 `build-as-code` 的页面上加一个指向这支片子的链接。
 
 ## 素材
