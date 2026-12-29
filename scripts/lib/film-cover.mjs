@@ -112,6 +112,8 @@ export async function drawFilmCover({ hook, label, color, locale, picture, out, 
       { input: mark, left: LEFT, top: COVER.height - 56 - 100 },
       { input: name.data, left: LEFT + 56 + 20, top: COVER.height - 100 - 28 - Math.round(name.info.height / 2) + 3 },
     ])
-    .jpeg({ quality: 84, mozjpeg: true })
+    // Every size on the site is cut from this file, so it keeps full colour detail:
+    // halved, as JPEG does by default, coloured words on the screen blur.
+    .jpeg({ quality: 92, chromaSubsampling: '4:4:4', mozjpeg: true })
     .toFile(out);
 }
