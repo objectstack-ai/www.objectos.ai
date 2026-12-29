@@ -2,9 +2,10 @@
 title: 在界面上改，代码跟着变
 description: 在 Studio 里改，源码跟着更新；在代码里改，界面也跟着变。两边同时改，也能自动合并。
 hook: 界面上改了，源码怎么办？
-status: draft
+status: published
 category: build
 voice: ai
+recordedWith: ObjectStack 19.0.0 之后的开发版（main，2026-12-29）
 cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 120
@@ -13,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 38989423
+date: 2026-12-29
 ---
 
 应用是 AI 写的，文件在你的仓库里。上线以后，同事在界面上加了字段、改了列名，源码是不是就过时了？这支片子用一个设备报修应用走一个来回：发到服务器，在 Studio 里改，再把改动拉回源码。
@@ -26,6 +28,8 @@ video:
 - 会丢数据的改动，推送会停下来并说明原因
 
 ## 两条命令
+
+`os push` 和 `os pull` 是 19.0.0 之后新加的，会随下一个正式版发布。19.0.0 里还没有这两个命令。
 
 片中的应用放在 `packages/com.acme.repair/`，它的清单里写了 `syncable: true`。发到服务器：
 
