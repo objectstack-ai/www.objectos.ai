@@ -4,7 +4,7 @@
  *
  *   node scripts/videos.mjs list                              what is live, scheduled or a draft
  *   node scripts/videos.mjs cover <film> <locale>             draw the cover from hook and screen picture
- *   node scripts/videos.mjs upload <film> <locale> <file>     upload the film; it stays a draft
+ *   node scripts/videos.mjs upload <film> <locale> <file>     upload its 1080p copy; the status stays
  *   node scripts/videos.mjs release <film> <locale> [<file>]  mark it published, uploading <file> first
  *        [--date YYYY-MM-DD]        the day it goes live; today when left out
  *        [--dry-run]                upload nothing, change nothing
@@ -25,6 +25,7 @@ import { drawFilmCover } from './lib/film-cover.mjs';
 import { splitFrontmatter } from './lib/frontmatter.mjs';
 
 const ROOT = fileURLToPath(new URL('../content/videos/', import.meta.url));
+const MAX_HEIGHT = 1080;
 const MEDIA_BASE = 'https://media.objectos.ai';
 const USAGE = 'usage: videos.mjs list | cover <film> <locale> | upload <film> <locale> <file.mp4> | release <film> <locale> [<file.mp4>]';
 // The languages that are recorded. Files of other languages hold words only.
@@ -100,17 +101,23 @@ function upload(film, locale, source, dryRun) {
   const missing = ['R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'].filter((name) => !process.env[name]);
   if (missing.length && !dryRun) die(`not set: ${missing.join(', ')}`);
 
+  // Films are recorded in 4K. The player is 960 pixels wide, so 1080p shows the
+  // same on nearly every screen in a third of the bytes.
+  const recorded = Number(run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=height', '-of', 'csv=p=0', source]));
+  if (recorded > MAX_HEIGHT) {
+    die(`${source} is ${recorded} pixels high; the site serves ${MAX_HEIGHT}. Make a copy first, in objectstack-ai/objectstack:\n  node docs/screenshots/product-demo/web-copy.mjs <film.mp4> <copy.mp4>`);
+  }
+
   const work = mkdtempSync(path.join(tmpdir(), 'videos-'));
   try {
     const movie = path.join(work, 'film.mp4');
-    // The picture and sound are copied, never re-encoded: the site serves the
-    // original. Only the container's index moves to the front, so that playback
-    // starts before the download ends.
+    // The picture and sound are copied, never re-encoded. Only the container's
+    // index moves to the front, so that playback starts before the download ends.
     run('ffmpeg', ['-y', '-loglevel', 'error', '-i', source, '-c', 'copy', '-movflags', '+faststart', movie]);
 
     const probe = (entries, ...select) => run('ffprobe', ['-v', 'error', ...select, '-show_entries', entries, '-of', 'csv=p=0', movie]).trim();
-    const duration = Math.round(Number(probe('format=duration')));
     const [width, height] = probe('stream=width,height', '-select_streams', 'v:0').split(',').map(Number);
+    const duration = Math.round(Number(probe('format=duration')));
     const hash = createHash('sha256').update(readFileSync(movie)).digest('hex').slice(0, 10);
     const key = `${film}/${locale}/${hash}-${height}p.mp4`;
     const video = { url: `${MEDIA_BASE}/${key}`, width, height, bytes: statSync(movie).size };

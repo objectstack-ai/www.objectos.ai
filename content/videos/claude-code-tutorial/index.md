@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 111
 video:
-  url: https://media.objectos.ai/claude-code-tutorial/en/9b5b2c277f-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 105662634
+  url: https://media.objectos.ai/claude-code-tutorial/en/ae84ee5963-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 34477472
 date: 2026-12-24
 ---
 

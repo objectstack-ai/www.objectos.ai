@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 106
 video:
-  url: https://media.objectos.ai/objectstack-overview/en/27e315a7fc-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 115198329
+  url: https://media.objectos.ai/objectstack-overview/en/afc2acca00-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 34893468
 date: 2026-12-24
 ---
 

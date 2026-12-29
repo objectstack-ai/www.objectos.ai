@@ -10,10 +10,10 @@ cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 43
 video:
-  url: https://media.objectos.ai/excel-import/zh-Hans/58c68f9ff5-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 60435258
+  url: https://media.objectos.ai/excel-import/zh-Hans/695199080f-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 18761899
 date: 2026-12-24
 ---
 

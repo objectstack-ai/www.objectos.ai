@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 42
 video:
-  url: https://media.objectos.ai/restore-deleted/en/8a6da9fbd0-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 49672030
+  url: https://media.objectos.ai/restore-deleted/en/f860c41480-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 15182483
 date: 2026-12-24
 ---
 

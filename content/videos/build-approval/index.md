@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 57
 video:
-  url: https://media.objectos.ai/build-approval/en/85706e3b8e-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 53642712
+  url: https://media.objectos.ai/build-approval/en/c4a955dcd7-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 16978928
 ---
 
 Sending every small request to a director wastes time. Letting a large one through unchecked is worse. In this lesson the amount decides who approves.
