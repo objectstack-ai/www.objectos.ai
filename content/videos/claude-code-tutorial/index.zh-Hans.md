@@ -10,10 +10,10 @@ cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 126
 video:
-  url: https://media.objectos.ai/claude-code-tutorial/zh-Hans/03f40ad6e2-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 116515432
+  url: https://media.objectos.ai/claude-code-tutorial/zh-Hans/454c8a95d8-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 37872585
 date: 2026-12-24
 ---
 
