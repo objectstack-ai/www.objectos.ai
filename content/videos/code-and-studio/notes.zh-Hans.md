@@ -2,15 +2,13 @@
 
 这份文件只在仓库里用，不出现在官网上。任务卡：#555。
 
-## 上线前
+## 新版本发布后
 
-片中的 `os push` 和 `os pull` 在录制那天（2026-12-29）还没有发布到 npm，`@objectstack/cli` 最新版是 19.0.0。等带这两个命令的正式版本发布以后再上线：
+2026-12-29 按负责人的决定提前上线。片中的 `os push` 和 `os pull` 当时还没有发布到 npm，`@objectstack/cli` 最新版是 19.0.0，页面上写明了这一点。等带这两个命令的正式版本发布以后：
 
-1. 装上那个版本，确认有这两个命令，画面和终端输出与片中一致。
-2. 把版本写进 `recordedWith`。现在特意空着：空着时 `pnpm videos release` 会拒绝发布。
+1. 装上那个版本，确认画面和终端输出与片中一致。
+2. 把版本写进 `recordedWith`，把「两条命令」里关于版本的那段改成从哪个版本起可用。
 3. 确认 `https://objectstack.ai/docs/deployment/syncable-packages` 能打开，再从页面链接过去。
-4. 标志或片头那句话有变化时，重画封面：`pnpm videos cover code-and-studio zh-Hans`。
-5. 运行 `pnpm videos release code-and-studio zh-Hans`，并在 `build-as-code` 的页面上加一个指向这支片子的链接。
 
 ## 素材
 
