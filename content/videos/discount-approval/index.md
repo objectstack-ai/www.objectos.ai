@@ -7,7 +7,10 @@ category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/_BMiUULWtDQ
+    published_at: 2026-12-29
 duration: 42
 video:
   url: https://media.objectos.ai/discount-approval/en/46e260e40f-1080p.mp4

@@ -7,7 +7,10 @@ category: ai
 voice: ai
 recordedWith: HotCRM 7.1.0 on ObjectOS Enterprise (built locally)
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/z6_C7ESv_3Q
+    published_at: 2026-12-29
 duration: 73
 video:
   url: https://media.objectos.ai/ask-data/en/3eb4c66b7b-1080p.mp4

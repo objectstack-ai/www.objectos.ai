@@ -7,7 +7,10 @@ category: overview
 voice: ai
 recordedWith: ObjectOS 19.0.0, with four screens from HotCRM 7.1.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/-_VWarihBEY
+    published_at: 2026-12-29
 duration: 86
 video:
   url: https://media.objectos.ai/objectos-overview/en/1f413452aa-1080p.mp4

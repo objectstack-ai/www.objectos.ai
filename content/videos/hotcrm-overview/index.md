@@ -7,7 +7,10 @@ category: overview
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/74P3B65jGLc
+    published_at: 2026-12-29
 date: 2026-12-24
 duration: 81
 video:

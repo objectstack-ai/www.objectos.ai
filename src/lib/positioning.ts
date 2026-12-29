@@ -87,7 +87,7 @@ export const CLOUD_SIGNIN_URL = 'https://cloud.objectos.ai/_console/login';
  * edition) and the YouTube channel (the videos page).
  */
 export const GITHUB_REPO_URL = 'https://github.com/objectstack-ai/objectstack';
-export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@objectstack';
+export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@ObjectOS';
 
 export const CANONICAL = {
   t1: 'The ontology is the software.',
