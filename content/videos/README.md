@@ -79,6 +79,8 @@ content/topics/
 pnpm videos cover discount-approval zh-Hans
 ```
 
+产品画面从录屏时的原始截图上按原尺寸截，至少 930×920；再小就要放大，封面会发虚，脚本会拒绝。
+
 封面用在视频列表、播放器和分享卡片，发到各平台也用这一张。改了 `hook` 或分类，要重画一次。
 
 ## 发布一支片子

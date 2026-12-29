@@ -84,6 +84,10 @@ export async function drawFilmCover({ hook, label, color, locale, picture, out, 
   const width = COVER.width - PICTURE.left;
   const height = COVER.height - PICTURE.top;
   const { radius, border } = PICTURE;
+  const screen = await sharp(picture).metadata();
+  if (screen.width < width - border || screen.height < height - border) {
+    throw new Error(`film cover: ${picture} is ${screen.width}x${screen.height}; cut at least ${width - border}x${height - border} from the original screenshot, a smaller piece is stretched and blurs`);
+  }
   // Only the top left corner is on the canvas; the others are cut by its edges.
   const corner = (r) => Buffer.from(`<svg width="${width}" height="${height}"><rect width="${width + r}" height="${height + r}" rx="${r}" fill="#fff"/></svg>`);
   const shot = await sharp(picture)
