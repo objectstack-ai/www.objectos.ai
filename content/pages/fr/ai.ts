@@ -65,6 +65,15 @@ const page = {
       shots: [{ image: 'ai-en/devices', alt: 'Liste du matériel : cinq articles avec numéro d’inventaire, catégorie et disponibilité au prêt (écran en anglais)' }],
     },
     {
+      title: 'L’IA écrit le code, vous relisez et ajustez à l’écran',
+      body: 'Les développeurs écrivent une appli avec un outil comme Claude Code et l’envoient sur un système de test. Vous l’ouvrez et vous regardez. Une colonne porte le mauvais nom, un champ manque ? Modifiez-le à l’écran. Les modifications sont récupérées dans le code, seules les lignes concernées changent, et l’IA continue à partir de là.',
+      note: 'Les tables, listes, rapports, tableaux de bord, menus et traductions se synchronisent dans les deux sens. Les flux, les pages et les droits sont gérés à part et ne se synchronisent pas. À partir de la version 19.1 de la plateforme.',
+      shots: [
+        { image: 'ai-en/edit', phone: 'right', caption: 'À l’écran : « Issue » devient « Symptom », et une colonne « Engineer » s’ajoute', alt: 'Modification de la liste des réparations dans Studio : la première colonne s’appelle désormais Symptom, et une colonne Engineer a été ajoutée à la fin (écran en anglais)' },
+        { image: 'ai-en/code', phone: 'whole', caption: 'Dans le code : seules les lignes concernées changent', alt: 'Comparaison du code : la ligne de Symptom a changé, celle d’Engineer est nouvelle, le reste est intact' },
+      ],
+    },
+    {
       title: 'Besoin d’un chiffre ? Demandez',
       body: 'Plus besoin d’attendre un rapport. L’IA calcule à partir de votre système et indique la période, le périmètre et l’origine du chiffre.',
       shots: [{ image: 'ai-en/ask', phone: 'whole', alt: 'L’IA indique combien d’affaires chaque commercial a gagnées sur les 12 derniers mois, avec la période et la source (écran en anglais)' }],
