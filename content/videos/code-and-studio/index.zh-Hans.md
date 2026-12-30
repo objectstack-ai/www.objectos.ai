@@ -29,7 +29,7 @@ date: 2026-12-29
 
 ## 两条命令
 
-`os push` 和 `os pull` 是 19.0.0 之后新加的，会随下一个正式版发布。19.0.0 里还没有这两个命令。
+`os push` 和 `os pull` 是 19.0.0 之后新加的，会随下一个正式版发布。npm 上的 next 版现在就能用，新建项目时运行 `npm create objectstack@next`。
 
 片中的应用放在 `packages/com.acme.repair/`，它的清单里写了 `syncable: true`。发到服务器：
 
