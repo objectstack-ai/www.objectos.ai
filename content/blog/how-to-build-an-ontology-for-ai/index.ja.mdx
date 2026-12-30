@@ -1,0 +1,381 @@
+---
+title: "AI のためのオントロジーの作り方：オープンソースのツールは何を決めてくれるのか？"
+description: "オープンソースのツールで AI のためのオントロジーを作る：関連する 3 つのオブジェクト、1 つのアクション、1 つの権限セットを手順ごとに計測。そして、どのツールも代わりに下せない判断。"
+author: ObjectStack Team
+date: 2026-12-23
+status: published
+topic: app-building
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - オントロジー
+  - AI エージェント
+  - MCP
+  - オープンソース
+  - エージェントの権限
+---
+
+**短い答え**。AI のためのオントロジーを作るとは、業務のオブジェクト、それらのつながり、人が行えるアクションと誰が行えるかを書き出し、ランタイム（その定義を動かすソフトウェア）にそれを AI エージェントが呼び出せるツールへ変えさせることです。オープンソースのツールを使い、何を作るかを事前に知っていた AI コーディングエージェントが、空のフォルダーから、エージェントが特定の社員として請求書を支払済みにするところまで、約 5 分で終えました。これはツールの時間であって、あなたの時間ではありません。何を作るかを決める時間は含まれていません。ツールが書いたのは 3 行のうち 2 行です。残りの 3 分の 1 は、どのツールも代わりに下せない判断でした。オブジェクトは何か、誰が誰のレコードを変更できるか、エージェントがどのアクションを実行できるか、どの変更を確定とするかです。
+
+*ObjectStack 19.0.0（2026 年 12 月 18 日の新規インストールで入ったバージョン）で計測。すべてのコマンドと応答は[証拠](#証拠)にあります。*
+
+## AI のためのオントロジーが持つべきもの
+
+AI エージェントにとって意味のある実務上の意味での[オントロジー](/ja/glossary/ontology/)とは、ソフトウェアが実行する業務の定義です。業務が扱うものの種類、それらのつながり、それらに何ができるか、誰がそれを行えるか。テーブルを読むだけのモデルは、この 4 つをすべて推測します。オントロジーを通じて動くエージェントは、それを渡されます。
+
+作る部分は 4 つ、そしてそのすべてにまたがる 5 つ目の問いがあります。
+
+1. **オブジェクト**：もの自体とそのフィールド。顧客、契約、請求書。
+2. **リレーション**：契約は顧客に属し、請求書は契約に属する。
+3. **アクション**：業務が認める名前付きの変更。「任意のフィールドを書き換える」ではなく「この請求書を支払済みにする」。
+4. **権限**：誰がどのレコードを読み、変更できるか。その人の代わりに動くエージェントにも同じルールが適用されます。
+5. **各数値の持ち主**：ある契約の 4 枚の請求書の合計が契約金額と一致しなければならないかは業務ルールであり、誰かが決めない限り誰も書きません。
+
+エージェントにデータだけでなく定義が必要な理由は[オントロジーこそがソフトウェアである](/ja/blog/the-ontology-is-the-software/)で、完成したオントロジーがエージェントのツールになる仕組みは [What Is Ontology MCP?](/en/blog/ontology-mcp-agent-tools/)（英語）で論じています。この記事は構築そのものです。
+
+## 手順ごとの構築
+
+オープンソースの ObjectStack コマンドラインツールと空のプロジェクトから始めました。AI コーディングエージェントがすべての編集を書き、すべてのコマンドを実行し、私たちは各手順の時間を計りました。完成したオントロジーには、関連する 3 つのオブジェクト（顧客、契約、請求書）、1 つのアクション（支払済みにする）、そして名前付きの権限のまとまりである 1 つの権限セット（経理担当）があります。その後、経理担当者が自分のアクセスキーでエージェントを接続し、エージェントはオントロジーを通じて読み、操作しました。
+
+| 私たちがしたこと | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| 空のプロジェクトを作成（2 回の実行で 17 秒と 38 秒、依存関係のインストールを含む） | フォルダー構成が整い、業務オブジェクトはまだないプロジェクト。加えてコーディングエージェント向けの指示ファイルがあり、エージェントに使わせる前に確認すべきファイルとして示される | 白紙ではなく、既知の形から始められます。エージェントへの指示もコードであり、ツール自身がそう伝えます。 |
+| 3 つのオブジェクトを生成（14 秒） | 各オブジェクトは既定で非公開。権限セットが付与するまで管理者しか開けないという警告 | アクセスは閉じた状態から始まります。開くことは、誰かが書き留めるべき判断です。 |
+| エージェントにフィールドとリレーションを追加させた：契約から顧客へ、請求書から契約へ、未払い／支払済みのステータス | 3 つのオブジェクトで 11 フィールド。後に、契約なしで送った請求書は「contract is required」で拒否された | 必須と指定したリレーションは、図に描かれるだけでなく強制されます。 |
+| アクションと権限セットを 1 つずつ生成（11 秒） | 出発点：値の入力を求めるアクションと、担当者に請求書の作成を許すが自分の分しか読めない権限セット | 生成された既定値は推測にすぎません。両方とも変更しました。 |
+| チェックを実行（5 秒） | 92 のルール、合格。新しいオブジェクトに通じるメニューがないという警告が 3 件 | 何かが動く前に誤りが見つかります。エージェントには関係のない警告も出るので、誰かが読む必要があります。 |
+| 定義をコンパイルしてアプリを起動 | 8.6 KB の定義ファイル（完成時 9.5 KB）。起動コマンドから 16〜21 秒でエージェント接続が準備完了 | オントロジー全体が、人がレビューできる 1 つのファイルです。 |
+| 担当者が自分のキーでエージェントを接続 | 仮パスワードを変えるまでは拒否。その後、レコードの読み取り、リレーションの追跡、アクションの実行を含む 20 のツール | エージェントは別のスーパーユーザーではありません。担当者本人であり、担当者の権限を持ちます。 |
+| エージェントが契約とその請求書を読んだ | 契約と 2 枚の請求書。どの答えにも、彼女に見えるレコードだけを対象にしていると明記 | エージェントはリレーションをたどれますが、彼女の権限の範囲内だけです。 |
+| エージェントが「支払済みにする」アクションを探した | 一覧にない。34 のアクションが示されたが、私たちのものはなかった | 作成者が許可するまで、どのアクションもエージェントに届きません。 |
+| アクションをエージェントに開放して実行 | **拒否**：このレコードへのアクセス権がない | 彼女はすべての請求書を読めても、変更できるのは自分のものだけでした。読むことと変えることは別の許可です。 |
+| 担当者がすべての請求書を変更できるようにして再実行 | 請求書は支払済みになり、担当者による変更として記録された | 変更は、エージェントが代理している人に帰属します。 |
+| エージェントに請求書の削除、作成、支払済みの請求書の再オープンを試させた | 削除と作成は拒否。再オープンは「A paid invoice cannot change status.」で拒否 | 担当者にできないことは、そのエージェントにもできません。支払済みの請求書は再オープンできず、もう一度支払済みにする操作は通りました。 |
+
+最初のコマンドから最後のエージェント呼び出しまで、時計の上では約 5 分で、その間コーディングエージェントが編集を書き続けました。コマンド自体は再起動を含めて約 2 分で、残りはエージェントが書いていた時間です。エージェントは計測開始前に何を作るかを知らされていたので、この 5 分に判断の時間は入っていません。人が手作業で行う場合の時間は計っていません。
+
+## 3 行のうち 2 行：ツールが書いたもの
+
+5 つの定義ファイルには、コメントを除いて 107 行のコードがあります。ジェネレーターがそのうち 73 行を書きました。この 73 行こそ、手で書くと間違えやすい部分です。オブジェクトの構造、ファイル同士の配線、既定で非公開のアクセス、アクションと権限の骨組み。そしてチェックを実行するたびに、92 のルールが何かが動く前に誤りを探しました。
+
+残りはランタイムが頼まれずにやりました。ストレージを作り、定義から 20 のエージェントツールを導き、エージェントの呼び出しを一つずつ担当者の権限で確認し、読み取りのたびに対象範囲を示しました。どれも私たちが 1 行も書く必要はありませんでした。
+
+## 3 行のうち 1 行：あなたにしか下せない判断
+
+残りの 34 行は手で書かれ、そのすべてが業務上の判断を記録しています。私たちはこれを**判断行**と呼びます。答えがソフトウェアの中ではなく会社の中にあるために、ジェネレーターが書けない行です。今回の構築には 4 種類が必要でした。
+
+**オブジェクトは何か**。契約は独立したものか、それとも顧客にあるいくつかのフィールドか。請求書は契約に属するのか、顧客に直接属するのか。私たちは契約の下に請求書を置く形を選びました。ツールはどちらも生成できますが、どちらが経理チームの実際の仕事に合うかは教えてくれません。
+
+**誰が誰のレコードを変更できるか**。担当者がすべての請求書を読めるようにした後、そのエージェントが初めて 1 枚を支払済みにしようとすると、ランタイムは拒否しました。彼女はすべての請求書を見られても、変更できるのは自分が所有するものだけで、それは 1 枚もありませんでした。請求書はすべて管理者が作成していたからです。答えは 1 行でした。経理担当者がどの請求書でも変更できるようにする。それが正しいかは経理責任者が答える問いであって、ツールの問いではありません。拒否があったからこそ、私たちはそれを問いました。
+
+**エージェントがどのアクションを実行できるか**。アクションは定義の中にありましたが、彼女のエージェントには見えませんでした。このランタイムでは、作成者が明示的に許可し、いつ使うかを平易な言葉で書いたときに初めて、アクションがエージェントに届きます。ボタンをエージェントのツールに変えるのがこの 1 行です。
+
+```typescript
+ai: { exposed: true, description: 'Mark an open invoice as paid once the payment has arrived in the bank account.' },
+```
+
+この説明も判断です。今後のすべてのエージェントに、そのアクションがいつ適切かを、経理責任者が確認できる言葉で伝えます。
+
+**どの変更を確定とするか**。最初は支払済みの請求書でボタンを隠しました。それはボタンを隠すだけです。エージェントは支払済みの請求書に対してもアクションを実行でき、成功しました。効き目があるのは定義の中のルールです。いったん支払済みになったら、ステータスは変えられない。これを入れると、支払済みの請求書を再オープンしようとしたエージェントは、ルール自身のメッセージで拒否されました。支払済みの請求書をもう一度支払済みにする操作は今も成功します。ステータスは変わらないので、ルールには拒否する対象がありません。支払済みの請求書を再オープンできるか、誰ができるかも、やはり経理の判断です。
+
+そして、何が起きるかを示すために、あえて下さなかった判断が 1 つあります。契約は年 48,000、請求書は 1 枚 12,000 です。4 枚の請求書の合計が契約金額と一致しなければならないとはオントロジーのどこにも書かれていないので、何も確認しません。**その数値の持ち主は誰か**は、エージェントが請求書を発行し始める前に決めておくべき問いです。
+
+## Palantir Foundry を選ぶ理由、または形式的オントロジーエディターを選ぶ理由
+
+有力な代替手段が 2 つあり、チームによってはどちらかのほうが良い選択です。
+
+- **クローズドなエンタープライズ・オントロジー・プラットフォーム**。Palantir Foundry の Ontology には、オブジェクトタイプ、リンクタイプ、アクションタイプがあり、同じ製品の中にデータパイプラインと視覚的な管理画面が付いています。何十ものソースシステムを 1 つのモデルに取り込み、運用の責任をベンダーに負ってほしいなら、自分で運用するオープンなランタイムのほうが手間がかかります。トレードオフは [Palantir Foundry vs Microsoft Fabric IQ](/en/blog/enterprise-ontology-platform-comparison/)（英語）で比較し、離れるときに何が残るかは[1 年の試験導入後、Palantir Foundry を更新すべきか？](/ja/blog/palantir-foundry-renewal-questions-after-a-year-pilot/)にあります。
+- **形式的オントロジーエディター**。形式的オントロジーのための W3C の標準言語である OWL 向けのオープンソースのエディター、たとえばスタンフォード大学の Protégé は、推論エンジンが結論を導けるオントロジーを作ります。クラス、継承、推論による所属です。問いが分類（「これらの化合物のうちどれがキナーゼ阻害剤か？」）なら、それが適切な道具であり、上で作ったような実行可能な業務オントロジーには推論エンジンがありません。違いは[実行可能なオントロジーと知識オントロジー](/ja/blog/executable-ontology-vs-knowledge-ontology/)で説明しています。
+
+**これは Palantir のオントロジーのオープンソースの代替なのか**？ 1 つの層については、そうです。ObjectStack は Apache 2.0 でライセンスされており、私たちが作ったものには同じ 4 つの部分、つまりオブジェクト、リンク、アクション、権限が、あなたが保持するファイルとしてあります。製品全体の代わりにはなりません。データパイプラインも視覚的なオントロジー管理画面もなく、今回のテストで Foundry は動かしておらず、ここには両者を規模の面で比較する内容は何もありません。
+
+オープンなランタイムが加えるものはもっと狭い範囲です。オントロジーは自分のリポジトリにある小さなファイルの集まりで、エージェントが書き、人が変更としてレビューし、エージェントが行動するときに従うのもその同じ定義です。オープンな定義とクローズドな定義のどちらが勝つかは、[オープン vs クローズドのエンタープライズ・オントロジー](/ja/blog/enterprise-ontology-race-open-vs-closed/)のテーマです。
+
+## これが解決しないこと
+
+- **オブジェクトを選んではくれません**。ツールは 3 つのオブジェクトのオントロジーを安く作れるようにしましたが、正しくはしてくれません。実際の業務のモデル化は、業務を回す人々の間の、時間がかかり議論の多い仕事です。
+- **既存のデータを移してはくれません**。4 件のレコードは手で入力しました。顧客リストの取り込みや稼働中のシステムとの接続は別の仕事です。
+- **モデルを制御しません**。エージェントの呼び出しは、エージェントと同じ形で私たちが自分で送りました。モデルが正しいツールを選ぶか、アクションの説明を引用するかは、モデルとクライアント次第です。モデルが自分で選ぶところは計測していません。
+- **持ち主のいない数値は片付きません**。前述のとおり、請求書の合計と契約金額の整合は、誰かが確認すべきだと決めるまで確認されません。
+- **隠したボタンはルールではありません**。アクションを隠すだけの条件では、エージェントからの呼び出しは止まりません。確定状態は、ここでの支払済みステータスのように、定義のルールに書くべきです。ルールがあっても、支払済みの請求書をもう一度支払済みにする操作は成功し、レコードの最終更新時刻が更新されました。
+- **アクションだけが入り口ではありません**。担当者は請求書を編集できるので、そのエージェントには汎用の「レコードを更新する」ツールもあります。試してみると、エージェントは請求書の金額を 12,000 から 1 に変え、未払いの請求書をアクションを通さずに支払済みにしました。ステータスのルールが止めるのは、支払済みの請求書の再オープンだけです。名前付きのアクションだけがレコードを変えるべきなら、あるいは金額は発行後に固定すべきなら、それも決めて書く必要があります。
+- **推論エンジンではありません**。継承も推論もありません。どちらかが必要なら、形式的オントロジーのツールを使うか、両方を使ってください。
+
+同じやり方で CRM 全体を作り、何が壊れたかまで記録したものは [Build a CRM With an AI Agent](/en/blog/how-to-build-a-crm-with-an-ai-agent/)（英語）に、1 つの要件がオブジェクト、ビュー、エージェントのツールになる流れは[要件から動くアプリへ](/ja/blog/from-requirement-to-app/)にあります。
+
+## エージェントを向けてみる
+
+一番早い試し方は、自分のコーディングエージェントに構築を任せ、判断行は自分の手に残すことです。[エージェントを ObjectStack に向けてください](/en/blog/how-to-point-your-agent-at-objectstack/)（英語）。最初の手順で入った指示ファイルがオブジェクトの書き方をエージェントに教え、判断行は小さな変更としてあなたのレビューに戻ってきます。始めさせる前に、上の 4 つの問いへの答えを書き出してください。それが、オントロジーの中であなたにしか用意できない部分です。
+
+{/* the-proof */}
+## 証拠
+
+上記はすべて 2026-12-18 に ObjectStack **19.0.0**、Node.js 22 で計測しました。応答は重要なフィールドだけに絞っています。`…` は省略、`$B` は `http://localhost:3466` で、各時間はシェルが計測したコマンド全体の実時間です。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 時間とサイズ
+
+| 手順 | コマンド | 時間 |
+|:--|:--|--:|
+| スキャフォールド（依存関係のインストールを含む） | `npm create objectstack@latest billing -- --template blank --locale en` | 17.1 秒と 38.2 秒 |
+| 3 つのオブジェクト | `npx os generate object customer`（と `contract`、`invoice`） | 14.0 秒 |
+| アクションと権限セット | `npx os generate action mark_paid …`、`npx os generate permission finance_clerk …` | 11.0 秒 |
+| チェック | `npx os validate` | 4.9 秒 |
+| コンパイル | `npx os compile` | 5.1〜5.4 秒 |
+| 起動から準備完了まで | `npx os dev --fresh -p 3466` | 16.1 秒と 20.7 秒 |
+| 編集後の再起動 | 開発サーバー自身のウォッチャー | 10.6〜11.7 秒 |
+| エージェントのツール一覧 | `tools/list` | 0.07 秒 |
+| その他のエージェント呼び出し（拒否を含む） | `query_records`、`get_record`、`run_action` など（計測した 13 回） | 各 0.06〜0.68 秒 |
+
+| 成果物 | サイズ |
+|:--|--:|
+| 定義のソース：オブジェクト 3、アクション 1、権限セット 1 | 5 ファイル、215 行、コメントを除き 107 行 |
+| ジェネレーターが書き、そのまま残った行 | 73 行 |
+| 手で書いた、または変えた行（ほかに生成行を 6 行削除） | 34 行 |
+| コンパイル後の定義 `dist/objectstack.json` | 9,733 バイト |
+| エージェントのツール一覧、`tools/list` の応答 | 20 ツール、42,176 バイト |
+
+スキャフォールドは 2 回実行しました。1 回目は 38.2 秒で、549 パッケージをインストールし、そのうち 523 はこのマシンのパッケージキャッシュにすでにありました。2 回目は 17.1 秒で、空のパッケージキャッシュから始めて 549 すべてをダウンロードしました。この手順の大部分を決めるのはツールではなくダウンロード速度です。どちらのインストールも 773 KB のエージェント用スキルファイルを書き込み、2 回目は 879 MB の `node_modules` フォルダーを残しました。起動から準備完了までの 2 つの時間は、同じ 2 回の実行のものです。スキャフォールド（12:06 UTC）から最後のエージェント呼び出し（12:11 UTC）までの実時間には、コーディングエージェントが編集を書く時間が含まれます。その後、下の「請求書を直接書き換える」のテストのために、2 回目のスキャフォールドで構築を繰り返しました。
+
+### スキャフォールドと生成
+
+```text
+$ npm create objectstack@latest billing -- --template blank --locale en
+  ║   ◆ Create ObjectStack v19.0.0    ║
+  Template: blank — An empty app, with tasks and notes from the platform in the menu
+  ✓ Template files written (39)
+  + .claude/skills/                   72 files, 773 KB  ⚠ skills
+  ⚠ Skill files run with your coding agent's full permissions.
+    Review the paths marked ⚠ above before letting an agent use them.
+  ✓ Environment created!
+    No objects of your own yet: add one with `npx objectstack generate object NAME`
+
+$ npx os generate object invoice
+  Object: billing_invoice (manifest.namespace 'billing')
+  ✓ Created src/objects/invoice.object.ts
+  ✓ Reaches the stack: objectstack.config.ts carries it in `objects` as 'billing_invoice'
+  ⚠ No permission set grants billing_invoice yet: only an administrator can open it
+```
+
+編集前の生成された権限セットは請求書だけを許可していました：`allowCreate: true`、`allowEdit: true`、`readScope: 'own'`。生成されたアクションは値の入力を求めていました：`params: [{ field: 'name' }]`。
+
+### 完成した定義
+
+5 つのファイルのうち手で書いた行。請求書オブジェクト：
+
+```typescript
+    contract: Field.lookup('billing_contract', { required: true }),
+    amount: Field.currency({ required: true }),
+    due_date: Field.date({}),
+    status: Field.select({
+      options: [{ label: 'Open', value: 'open' }, { label: 'Paid', value: 'paid' }],
+      defaultValue: 'open',
+      uiReadonly: true,
+    }),
+  …
+  sharingModel: 'private',   // generated
+
+  validations: [
+    {
+      name: 'paid_is_final',
+      type: 'state_machine',
+      field: 'status',
+      initialStates: ['open'],
+      transitions: { open: ['paid'], paid: [] },
+      message: 'A paid invoice cannot change status.',
+    },
+  ],
+```
+
+契約には `customer: Field.lookup('billing_customer', { required: true })`、`annual_value: Field.currency({})`、`start_date: Field.date({})` を、顧客には `industry: Field.select(['manufacturing', 'retail', 'services'], {})` を追加しました。生成されたコメントを除いたアクション：
+
+```typescript
+const markPaidAction: UI.Action = {
+  name: 'billing_mark_paid',
+  label: 'Mark Paid',
+  objectName: 'billing_invoice',
+  operation: 'update',
+  patch: { status: 'paid' },                      // hand: was params: [{ field: 'name' }]
+  visible: P`record.status == 'open'`,            // hand
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Mark an open invoice as paid once the payment has arrived in the bank account.' },  // hand
+};
+```
+
+権限セット：
+
+```typescript
+  objects: {
+    'billing_customer': { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false, readScope: 'org' },
+    'billing_contract': { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false, readScope: 'org' },
+    'billing_invoice': {
+      allowRead: true,
+      allowCreate: false,     // generated: true
+      allowEdit: true,
+      allowDelete: false,
+      readScope: 'org',       // generated: 'own'
+      writeScope: 'org',      // added after the first refusal
+    },
+  },
+```
+
+### チェックとコンパイル
+
+```text
+$ npx os validate
+  → Running author-time rules (92)...
+  ✓ Validation passed (227ms)
+  Data: 3 Objects  11 Fields
+  UI: 1 Apps  1 Actions
+  Security: 1 Permissions
+  ⚠ object "billing_contract": no navigation entry opens object "billing_contract" … so the app shell offers no way to its list
+  ⚠ object "billing_customer": …
+  ⚠ object "billing_invoice": …
+
+$ npx os compile
+  ✓ Build complete (249ms)
+  Artifact: dist/objectstack.json (9.5 KB)
+```
+
+### 起動、レコード、担当者
+
+```text
+$ npx os dev --fresh -p 3466
+  ✓ Server is ready
+  ➜  MCP:       http://localhost:3466/api/v1/mcp
+  🔑  Dev admin: admin@objectos.ai / admin123
+```
+
+管理者は `POST /api/v1/data/…` で、顧客 1 件（Northwind Tools）、契約 1 件（Northwind 2027 support、`annual_value` 48000）、各 12000 の請求書 2 件（INV-2027-001 は期日 2027-03-31、INV-2027-002 は期日 2027-06-30）を作成しました。次に担当者とその付与：
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/auth/admin/create-user -d '{"email":"clerk@example.com","password":"…","name":"Cleo Clerk"}'
+{"success":true,"data":{"user":{"id":"hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8",…},"mustChangePassword":true,…}}
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_permission_set -d '{"user_id":"hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8","permission_set":"billing_finance_clerk"}'
+{"object":"sys_user_permission_set","id":"FjuP6HzXgnpzhZSB",…}
+
+$ curl -b clerk.jar -X POST $B/api/v1/keys -d '{"name":"clerk-agent"}'
+{"success":false,"error":{"code":"PASSWORD_RESET_REQUIRED","message":"You must change your password before continuing.","httpStatus":403}}
+$ curl -b clerk.jar -X POST $B/api/v1/auth/change-password -d '{"currentPassword":"…","newPassword":"…"}'
+$ curl -b clerk.jar -X POST $B/api/v1/keys -d '{"name":"clerk-agent"}'
+{"success":true,"data":{"id":"Mbtdt7j7eKO_0SxJ","name":"clerk-agent","prefix":"osk_xj1WNumf","key":"osk_…",…}}
+```
+
+### 担当者としてのエージェント
+
+以下の呼び出しはすべて、`Authorization: Bearer` と担当者のキーを付けた `$B/api/v1/mcp` への JSON-RPC リクエストです。
+
+```text
+# initialize
+"serverInfo":{"name":"objectstack","version":"19.0.0"}
+
+# tools/list — 20 tools
+list_objects, describe_object, validate_expression, query_records, aggregate_records, get_record,
+create_record, update_record, delete_record, delete_records, read_file, create_upload_link,
+list_actions, run_action, resume_run, list_datasets, query_dataset, search_package_docs,
+read_package_doc, get_current_user
+
+# query_records {"objectName":"billing_invoice","fields":["name","amount","due_date","status","contract"]}
+"records": [ { "name": "INV-2027-002", "amount": 12000, "due_date": "2027-06-30", "status": "open", … },
+             { "name": "INV-2027-001", "amount": 12000, "due_date": "2027-03-31", "status": "open", … } ],
+"source": { "scope": "visible_to_you", "records": 2,
+  "line": "Source: Invoices (billing_invoice); 2 records; only records visible to you." }
+
+# get_record {"objectName":"billing_contract","recordId":"U_i1jaftbAhvCRvF",
+#             "related":[{"object":"billing_invoice","fields":["id","name","amount","status"]}]}
+"record": { "name": "Northwind 2027 support", "customer": "KI0-Mkvm0kmT6LOq", "annual_value": 48000, … },
+"related": [ { "object": "billing_invoice", "field": "contract", "total": 2,
+  "records": [ { "id": "okLuUQJqAFOXynqz", "name": "INV-2027-002", "amount": 12000, "status": "open" },
+               { "id": "vwBoFFn22q1n9TU4", "name": "INV-2027-001", "amount": 12000, "status": "open" } ] } ]
+```
+
+アクションを許可する前、`list_actions` は `"totalCount": 34` を返しました。すべてプラットフォームのアクション（ユーザーの招待、承認、セッション）で、`billing_mark_paid` という名前のものはありませんでした。同梱のエージェント用スキルは、19.0.0 のタグでこのルールを明記しています：[「An Action reaches AI only when it opts in」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/skills/objectstack-ai/SKILL.md#L76)。`ai` の行を加えると、ウォッチャーが 11.7 秒でサーバーを再起動し、次のようになりました。
+
+```text
+# list_actions — "totalCount": 35
+{ "name": "billing_mark_paid", "objectName": "billing_invoice", "label": "Mark Paid",
+  "description": "Mark an open invoice as paid once the payment has arrived in the bank account.",
+  "operation": "update", "requiresRecord": true, "requiresConfirmation": false, "aiExposed": true,
+  "face": "billing_invoice-billing_mark_paid" }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+  "message": "You do not have access to this record. Contact the person who owns it, or your administrator, if you need access.",
+  "status": 403 } }
+```
+
+管理者は `GET $B/api/v1/security/explain?object=billing_invoice&operation=update&userId=…&recordId=vwBoFFn22q1n9TU4` で、プラットフォームに理由を尋ねました。
+
+```text
+object_crud  grants   update on 'billing_invoice' is granted by [billing_finance_clerk].
+owd_baseline narrows  Record baseline (OWD) is private: rows are owner-visible only; sharing can only WIDEN from here.
+depth        neutral  Effective write depth: 'own' …
+sharing      widens   … "No ownership and no edit/full share grants write on this record."
+"record": { "recordId": "vwBoFFn22q1n9TU4", "visible": false, … }
+```
+
+レポートの先頭行の `"allowed": true` は請求書の更新一般についてのもので、拒否はこのレコードで起きています。担当者はこのレコードを読めても、変更はできませんでした。
+
+担当者は請求書を編集できますが、書き込みの深さは自分のレコードまでで、2 枚とも管理者が所有しています。権限セットのリファレンスは [`readScope` / `writeScope` の深さ](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/permission-sets.mdx#L125-L136)を説明しています。`writeScope: 'org'` を加え、10.6 秒の再起動の後：
+
+```text
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}
+{ "ok": true, "action": "billing_mark_paid",
+  "result": { "operation": "update", "record": { "name": "INV-2027-001", "status": "paid",
+    "owner_id": "m9rxha70u44seBRiytL68NS36FHit1O4", "updated_by": "hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8", … } } }
+
+# the same call again, on the now-paid invoice, before the status rule existed
+{ "ok": true, … "status": "paid" }
+
+# delete_record {"objectName":"billing_invoice","recordId":"okLuUQJqAFOXynqz","confirm":true}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+  "message": "You do not have permission to perform this action. Contact your administrator if you need access.", "status": 403 } }
+
+# create_record {"objectName":"billing_invoice","data":{"name":"INV-X","contract":"U_i1jaftbAhvCRvF","amount":1}}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED", … "status": 403 } }
+```
+
+`updated_by` は担当者のユーザー ID です。エージェントが行っても、変更は彼女のものです。2 回目の呼び出しは、支払済みの請求書でボタンを隠す条件である `visible` が、エージェントを止めなかったことを示しています。アプリをブラウザーで開いてはいないので、隠れること自体はドキュメントに書かれた動作であり、私たちが観察したものではありません。`paid_is_final` ルールを加えた後（`npx os validate` は 5.1 秒で合格）、担当者として：
+
+```text
+# update_record {"objectName":"billing_invoice","recordId":"vwBoFFn22q1n9TU4","data":{"status":"open"}}
+isError: true
+{ "error": { "code": "VALIDATION_FAILED", "message": "A paid invoice cannot change status." } }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}   — already paid
+{ "ok": true, … "status": "paid" }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"okLuUQJqAFOXynqz"}   — the open one
+{ "ok": true, … "name": "INV-2027-002", "status": "paid", "updated_by": "hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8" }
+```
+
+### 請求書を直接書き換える
+
+2 回目のスキャフォールド（`npx os dev --fresh -p 3487`、16.1 秒で準備完了）で、同じ 5 つの完成ファイル、新しいデータベース、管理者が所有する 12000 の請求書 1 枚、同じ権限セットを付与した新しい担当者で繰り返しました。彼女のエージェントはアクションを使いませんでした。
+
+```text
+# update_record {"objectName":"billing_invoice","recordId":"H29VssJnjTP5Qyr6","data":{"amount":1}}
+{ "object": "billing_invoice", "id": "H29VssJnjTP5Qyr6",
+  "record": { "name": "INV-2027-001", "amount": 1, "status": "open",
+    "updated_by": "b1r9Uq6X3QUqVfHJFXMryW43KWsRKwXu", … } }
+
+# update_record {"objectName":"billing_invoice","recordId":"H29VssJnjTP5Qyr6","data":{"status":"paid"}}
+{ … "record": { "name": "INV-2027-001", "amount": 1, "status": "paid", … } }
+```
+
+各呼び出しの後の `get_record` も同じ値を返しました。どちらの応答も、捨てられたフィールドを示していません。ステータスフィールドには `uiReadonly` が付いており、フォームには出ません。同梱のデータ用スキルは、そのレコードを編集できる人ならこのフィールドにも書き込めると説明しており、今回がまさにそのケースです。`paid_is_final` ルールは、書かれたとおり未払いから支払済みへの変更を許可しました。
+
+### 計測していないこと
+
+- モデル自身がこれらの呼び出しを選ぶこと：呼び出しはすべて私たちが自分で送りました。
+- 支払済みの請求書への「支払済みにする」の繰り返しが監査記録を残すか：監査ログは読んでいません。
+- 実データの取り込みや既存システムとの接続。

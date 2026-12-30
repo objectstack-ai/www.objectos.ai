@@ -1,0 +1,123 @@
+---
+title: "Audit Trail for AI Agents: Who Changed It, and for Whom?"
+description: "A credit limit doubled, and the audit trail names an account manager who never touched it. We changed one limit five ways to see who gets named."
+author: ObjectStack Team
+date: 2026-12-30
+status: published
+topic: governance
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Audit trail
+  - AI agents
+  - Permissions
+  - Accountability
+---
+
+At the March close, finance notices that the credit limit for Northwind, a customer, has doubled. The audit trail looks airtight: Priya, the account manager, changed it from 20,000 to 40,000 on the afternoon of March 12. Priya says she never touched it.
+
+She is telling the truth. Her AI assistant made the change. Whoever set it up took the quick route and gave it her personal key, a long password that stands for her. As far as the system could tell, the assistant was Priya.
+
+The story is invented. The problem is not. We ran the scenario, with scripts sending the changes the way an agent does, and **when an AI agent used an employee's personal key, its change looked exactly like the employee's own work.** Connect the agent another way and the same entry carries two names: who made the change, and for whom. So before an agent changes any data, decide what identity it signs in with.
+
+## One credit limit, five changes
+
+We built a small credit app on our own platform, ObjectStack, and raised Northwind's limit five times, by a different route each time. The first four ran on the current release. The fifth used the AI assistant built into ObjectOS Enterprise, our commercial edition, in a development build.
+
+| Who made the change | Who the audit trail names | Can you trace it afterward? |
+|:--|:--|:--|
+| Priya, in the app | Priya | Yes |
+| An agent using **Priya's personal key** | Priya. Nothing about an agent. | **Not from the entry.** It matches her own work. |
+| An **assistant Priya signed in and authorized** | Priya, with a note that her assistant did it | Yes |
+| An agent with **its own account** | Credit Review Agent | You can see it was an agent, but not whether anyone asked |
+| The **assistant built into ObjectOS**, asked by Priya | Priya, with a note that the assistant did it, plus a conversation and a confirmation number | Yes, with two more leads |
+
+Every entry had the time, the old value and the new value. The main difference was the name on it.
+
+The last row deserves a closer look. The built-in assistant does not simply go ahead. It shows Priya a card, "Credit limit 75,000 → 90,000", and writes the change only after she confirms. That is where the two extra numbers come from: one points to the conversation, the other to her confirmation.
+
+## The two-name test
+
+You can run this on any system you use, in about ten minutes:
+
+1. Pick a record that doesn't matter and have an agent change one number for a named employee.
+2. Open the audit trail and find that change.
+3. Check whether the entry names **both the employee and the agent**.
+
+If it names only the employee, the agent is passing as a person. That is the dangerous result, because the entry looks complete and nobody thinks to question it. If it names only the agent, you can't see who asked. Your system passes only if both names are there.
+
+## How to connect an agent
+
+- **An employee asks and the agent acts: have the employee authorize it.** This is the familiar "sign in and allow" step. The agent gets a pass of its own, so the trail shows both the agent and the person behind it.
+- **The agent runs on a schedule: give it its own account, with a named owner.** Nobody asked for the change, so an entry with only the agent's name is accurate. The two-name test doesn't apply.
+- **Personal keys: avoid them, and never use one for approvals.** An approval made with an employee's key can't show that the employee decided anything.
+
+## The customer page doesn't tell you everything
+
+Most people never open the audit trail. They look at the activity list on the customer's page. In the current ObjectStack release, 19.0.0, that list has a gap:
+
+![The activity list in 19.0.0. Credit Review Agent changed the credit limit from 60,000 to 75,000. The other three changes are all signed Priya Shah: 40,000 to 60,000, 25,000 to 40,000, and 20,000 to 25,000.](./record-activity-same-name.png)
+
+Three changes say "Priya Shah". One was hers, one was the agent with her key, and one was the assistant she authorized. The full entry is in the audit trail, which in our test only an administrator could open. Priya could not.
+
+**The development build we tested** closes this gap. It has not been released yet. After the same four changes plus the built-in assistant's, the page names both the authorized assistant and the built-in one:
+
+![The activity list in the development build. At the top, "AI employee ask (as Priya Shah)" changed the limit from 75,000 to 90,000. Below it are Credit Review Agent and "Test Assistant (as Priya Shah)". The last two changes are signed Priya Shah, and one of them was the agent using her key.](./record-activity-next.png)
+
+"Test Assistant" is the name our authorized assistant registered under. "ask" is the built-in assistant's system name, and "as Priya Shah" means it acted for her. Look at the two entries at the bottom, though. One of them is still the agent with her key. A better screen can't spot a borrowed identity. Only the way you connect the agent can prevent it.
+
+## What an audit trail won't do
+
+- **It may not show refused attempts. Ours doesn't.** We had the assistant try a limit of 150,000, over the 100,000 cap, and then try to edit a colleague's customer. Both were blocked, and neither added an entry. If an agent can move money, log its failed attempts somewhere else.
+- **It won't say why.** It records who changed what, and when. If you need the reason, add a required "reason for change" field to the form.
+- **It won't prove approval.** "As Priya Shah" means she let this assistant act for her, and a confirmation number means she confirmed her own request. Neither is someone else signing off. A large change still needs an approval step; see [who approved this purchase](/en/blog/who-approved-this-purchase-can-you-prove-it/).
+
+Could someone edit the trail itself? We tried as an administrator, and the system refused. For someone who goes around the app and edits the database directly, ObjectStack has a seal check. In our test it pointed to the exact entry we had altered. It catches only changes made after the entries are sealed, about ten minutes after each hour ends.
+
+## Before go-live, look at one entry
+
+Before an agent gets permission to change data, ask your implementation team to run the two-name test in front of you and open the entry. If an employee asked for the change and only one name is there, don't go live yet.
+
+What an agent is allowed to see is a separate question, covered in [ontology permissions for AI agents](/en/blog/ontology-permissions-ai-agents-field-level-security/). For the setup itself, send your team our guide, [How to point your agent at ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/).
+
+{/* the-proof */}
+## How we tested
+
+We ran the first four changes and the two refused attempts on ObjectStack 19.0.0 on 21 December 2026, and again on 26 December with the same result. The built-in assistant comes with ObjectOS Enterprise and ObjectOS Cloud. We tested it on 30 December in a development build of Enterprise, where we also repeated the first four changes. The names on the entries matched, except that the assistant's entry now included its name as well. No real AI model took part. A script made the first change with Priya's sign-in and sent the next three in the form an agent uses. For the built-in assistant, a script stood in for the model and proposed the change, while the chat, the confirmation card and the write all went through the real product.
+
+We did not test bulk changes, deletions, approvals, changes made by automations, or the cloud edition.
+
+<details>
+<summary>For technical readers: the audit entries and how we ran the test</summary>
+
+**The audit trail**, read by an administrator. The first four rows are from 19.0.0, the last from the Enterprise development build. Identifiers are shortened.
+
+```text
+user_id   old_value               new_value               metadata
+1drOmK…   {"credit_limit":20000}  {"credit_limit":25000}  null
+1drOmK…   {"credit_limit":25000}  {"credit_limit":40000}  null
+1drOmK…   {"credit_limit":40000}  {"credit_limit":60000}  {"performed_by":"WoIdBM…","on_behalf_of":"1drOmK…"}
+hpmobM…   {"credit_limit":60000}  {"credit_limit":75000}  null
+4CpNu2…   {"credit_limit":75000}  {"credit_limit":90000}  {"performed_by":"ask","on_behalf_of":"4CpNu2…","conversation_id":"conv_32aa…","confirmation_id":"pa_6956…"}
+```
+
+`1drOmK…` and `4CpNu2…` are Priya in the two environments, `hpmobM…` is Credit Review Agent, and `WoIdBM…` is the assistant she authorized. In 19.0.0 the assistant appears as an identifier, and you look its name up in the list of registered apps. The development build writes the name into the entry too. The assistant chose that name when it registered, so treat it as a label, not as proof of identity.
+
+**The three ways to connect.** A personal key (`POST /api/v1/keys`); OAuth authorization with the scopes `data:read data:write offline_access`; and an AI service account (`POST /api/v1/auth/service-account/register`). All three called the same `update_record` tool through `/api/v1/mcp`. Setup is in the [documentation](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/agents.mdx#L59-L94).
+
+**A personal key does leave a side trail.** The system logs when a key was used, but not which record it changed, and [at most once an hour per key](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/src/credential-use-audit.ts#L19-L51).
+
+**The refused attempts.** Both used the assistant's pass. We counted before and after: the trail for credit accounts held 6 entries each time (2 creations, 4 changes). [The documentation says](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L340-L344) that only operations that succeed are recorded.
+
+```text
+150000                       → VALIDATION_FAILED  Credit limits above 100,000 are set by the credit committee
+a colleague's customer       → RECORD_NOT_FOUND
+administrator edits an entry → 405 OBJECT_API_METHOD_NOT_ALLOWED
+Priya reads the audit trail  → 403 PERMISSION_DENIED
+```
+
+**The seal.** [Ten minutes after each hour ends](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/objects.mdx#L229-L238), the system signs that hour's entries. We tested this on 19.0.0 on 21 and 22 December. `os audit verify` first passed in full. Then we erased the assistant's identifier from one entry in a copy of the database, and the check failed and named that entry. Changes made before the seal don't show, and we did not test deleting a whole entry. Keep the signing key away from the people who run the database.
+
+</details>

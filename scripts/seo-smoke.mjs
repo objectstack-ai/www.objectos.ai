@@ -370,11 +370,18 @@ for (const locale of LOCALES) {
 // sweep below; the hreflang half is asserted only here. Marketing pages are a
 // first-class surface, so an empty content tree is an error, not a silent no-op.
 const MARKETING_SLUGS = [...marketingContentLocales.keys()].sort();
+// A page with no English file has nothing to fall back to, so it is built only
+// in the locales that have it.
+const marketingBuiltLocales = (slug) =>
+  marketingContentLocales.get(slug).has(FALLBACK_LOCALE)
+    ? LOCALES
+    : LOCALES.filter((locale) => marketingContentLocales.get(slug).has(locale));
 if (MARKETING_SLUGS.length === 0) {
   issues.push('content/pages: no marketing pages found — the marketing surface is empty');
 }
 for (const locale of LOCALES) {
   for (const slug of MARKETING_SLUGS) {
+    if (!marketingBuiltLocales(slug).includes(locale)) continue;
     const file = `${locale}/${slug}/index.html`;
     const html = await readDist(file);
     const contentLocales = marketingContentLocales.get(slug);
@@ -457,7 +464,7 @@ function checkSwitcher(file, html, locale, pathFor) {
 
 for (const locale of LOCALES) {
   for (const slug of MARKETING_SLUGS) {
-    if (marketingContentLocales.get(slug).has(locale)) continue;
+    if (marketingContentLocales.get(slug).has(locale) || !marketingBuiltLocales(slug).includes(locale)) continue;
     const file = `${locale}/${slug}/index.html`;
     checkSwitcher(file, await readDist(file), locale, (lang) => `/${lang}/${slug}/`);
   }
@@ -939,6 +946,47 @@ if (internalLinksChecked === 0) {
   if (switcherLinksToFallbacks === 0) {
     issues.push('fallback-link check: found no switcher links to a locale fallback — the check matched nothing');
   }
+}
+
+// ─── A menu stays in its language ───────────────────────────────────────────
+//
+// A menu entry whose page is not written in the reader's language is pointed
+// at the English page. Every page the Chinese menus and footer name is written
+// in Chinese. The other languages have every menu page; what they still read
+// in English is listed here, and a page leaves the list when it is translated.
+// The films are recorded in Chinese and English only.
+const ENGLISH_ONLY = new Set(
+  [
+    'ai-native-app-platform',
+    'app-ui',
+    'customer-stories',
+    'data-modeling',
+    'forward-deployed-engineers',
+    'privacy',
+    'refunds',
+    'terms',
+    'trust-center',
+  ].map((slug) => `/en/${slug}/`)
+);
+for (const locale of LOCALES.filter((l) => l !== 'en')) {
+  const chinese = locale.startsWith('zh');
+  const accepted = (href) => !chinese && (ENGLISH_ONLY.has(href) || href.startsWith('/en/videos/'));
+  const file = `${locale}/index.html`;
+  const html = pages.get(file)?.html ?? '';
+  const menus = [/<header[\s>][\s\S]*?<\/header>/, /<nav class="drawer-nav"[\s\S]*?<\/nav>/, /<footer[\s>][\s\S]*?<\/footer>/]
+    .map((part) => part.exec(html)?.[0]);
+  if (menus.some((part) => !part)) {
+    issues.push(`${file}: the header, the phone menu or the footer was not found`);
+    continue;
+  }
+  const inEnglish = new Set();
+  for (const part of menus) {
+    for (const [tag] of part.matchAll(TAG('a'))) {
+      const href = attrOf(tag, 'href');
+      if (/^\/en\/./.test(href ?? '') && !accepted(href)) inEnglish.add(href);
+    }
+  }
+  for (const href of inEnglish) issues.push(`${file}: the menu or footer leads to an English page, ${href}; write it in ${locale}`);
 }
 
 // ─── The root page ──────────────────────────────────────────────────────────

@@ -14,7 +14,7 @@ import {
 import { CLUSTERS, clusterPath } from '../lib/clusters';
 import { authoredClusterLocales, clusterCopy } from '../lib/cluster-i18n';
 import { CLOUD_SIGNIN_URL, CLOUD_SIGNUP_URL, positioning } from '../lib/positioning';
-import { getMarketingPages, marketingPagePath } from '../content-pages/registry';
+import { getProductPages, marketingPagePath } from '../content-pages/registry';
 import {
   getGlossaryTerms,
   glossaryIndexPath,
@@ -87,7 +87,7 @@ export const GET: APIRoute = async ({ site }) => {
     '## Primary Pages',
     '',
     `- [Home](${absoluteUrl(site, homePath('en'))}): ${p.t1} ${p.t2}`,
-    ...getMarketingPages('en').map(
+    ...getProductPages('en').map(
       (page) => `- [${page.navLabel}](${absoluteUrl(site, marketingPagePath('en', page.slug))}): ${page.description}`
     ),
     `- [Security](${absoluteUrl(site, securityPath('en'))}): Data residency, permissions, approvals, audit logs, and the ObjectOS Enterprise self-managed deployment boundary.`,

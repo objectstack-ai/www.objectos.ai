@@ -61,6 +61,7 @@ date: ${today}
 # "date" is the FIRST-publication date — never rewrite it. When you refresh a
 # published article, uncomment "updated" instead (it must be >= date).
 # updated: ${today}
+# draft: never built. published: goes live on "date", even if merged earlier.
 status: published
 # Topic (main axis): ai-agents | app-building | integration-data | automation | modernization | governance | customer-stories
 topic: ai-agents

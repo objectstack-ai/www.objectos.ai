@@ -11,8 +11,8 @@ const page = {
     eyebrow: '平台总览',
     heroTitle: '一个业务系统需要的一切，随时可投入生产。',
     lead: `你的 Agent 用一份类型化的 ObjectStack 本体描述业务。开放的 ObjectStack 运行时派生数据库、API、权限感知的界面、自动化流程、审批队列和仪表盘，并在每次调用中强制治理。${p.t4}`,
-    primary: { label: '把你的 Agent 指向 ObjectStack', href: '/en/agent-developer/' },
-    secondary: { label: '对比版本与定价', href: '/en/pricing/' },
+    primary: { label: '预约演示', href: '/en/contact/' },
+    secondary: { label: '把你的 Agent 指向 ObjectStack', href: '/en/agent-developer/' },
     metrics: [
       { value: '12', label: '运行时词汇里的类型化原语，从对象与权限到 AI 工具与数据源' },
       { value: '6', label: '能力域，从数据建模到报表分析' },
@@ -96,11 +96,11 @@ export const Order = ObjectSchema.create({
         eyebrow: '为 AI 而设计',
         title: '让 Agent 来写，让人来审',
         copy:
-          `上面每一项 ObjectStack 能力都以元数据定义——这正是「元数据驱动开发」在作者是 AI 时依然成立的原因：整体可装入上下文的定义、可读 diff 与运行时强制执行。ObjectOS 是${p.descriptor}，在这套开放机制之上增加产品内 AI Builder 与 Ask，在 ObjectOS 企业版（私有部署）中提供 AI 治理，并提供托管或自管交付。`,
+          `上面每一项 ObjectStack 能力都以元数据定义——这正是「元数据驱动开发」在作者是 AI 时依然成立的原因：整体可装入上下文的定义、可读 diff 与运行时强制执行。ObjectOS 有三个版本：${p.descriptor}。Cloud 内置问数，从 Team 方案起还能用 AI 搭建应用；ObjectOS 企业版装在你自己的服务器上，内置问数和 AI 治理，AI 搭建应用为预览版。`,
         items: [
           {
             title: 'AI Build & Ask',
-            body: '在 ObjectOS Cloud（托管版）与 ObjectOS 企业版中，用自然语言描述变更并审阅 diff，或对实时业务数据提问——始终在登录用户的权限之内。',
+            body: '用自然语言描述变更并审阅 diff，或对实时业务数据提问——始终在登录用户的权限之内。问数在 ObjectOS Cloud 与 ObjectOS 企业版中都有；AI 搭建应用从 Cloud 的 Team 方案起提供，在企业版中为预览版。',
             meta: '指南',
             href: '/en/ai/',
           },

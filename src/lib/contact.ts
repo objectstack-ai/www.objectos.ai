@@ -3,10 +3,10 @@ import { SECURITY_CONTACT } from './security';
 
 /**
  * The /contact/ page, per locale (#397). Every "contact" CTA on the site reads
- * this constant — the Enterprise pricing card, the footer's "Contact us" entry
- * and the home page's closing CTA — so the landing can later change (a booking
- * link, say) on one page instead of on every button. Same pattern as
- * `CLOUD_SIGNUP_URL` in `positioning.ts`.
+ * this constant (the bar's demo button, the home page, the Enterprise pricing
+ * card, the footer's "Contact us" entry), so that the landing can later change
+ * (a booking link, say) on one page instead of on every button. Same pattern
+ * as `CLOUD_SIGNUP_URL` in `positioning.ts`.
  *
  * The path is `marketingPagePath(locale, 'contact')`; it is spelled out here
  * because the contact page's own content files import this module, and the

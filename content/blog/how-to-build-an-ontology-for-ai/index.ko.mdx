@@ -1,0 +1,381 @@
+---
+title: "AI를 위한 온톨로지 구축 방법: 오픈소스 도구는 무엇을 대신 결정해 줄까?"
+description: "오픈소스 도구로 AI를 위한 온톨로지 구축하기: 서로 연결된 객체 3개, 액션 1개, 권한 세트 1개를 단계마다 측정했습니다. 그리고 어떤 도구도 대신 내려 주지 않는 결정들."
+author: ObjectStack Team
+date: 2026-12-23
+status: published
+topic: app-building
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - 온톨로지
+  - AI 에이전트
+  - MCP
+  - 오픈소스
+  - 에이전트 권한
+---
+
+**짧은 답**. AI를 위한 온톨로지를 만든다는 것은 업무 객체, 그 사이의 연결, 사람들이 할 수 있는 액션과 누가 할 수 있는지를 적어 두고, 런타임(그 정의를 실행하는 소프트웨어)이 그것을 AI 에이전트가 호출할 수 있는 도구로 바꾸게 하는 일입니다. 오픈소스 도구로, 무엇을 만들지 미리 알고 있던 AI 코딩 에이전트가 빈 폴더에서 시작해 에이전트가 특정 직원의 이름으로 청구서를 지급 완료로 표시하기까지 약 5분 만에 해냈습니다. 이것은 도구의 시간이지 여러분의 시간이 아닙니다. 무엇을 만들지 정하는 시간은 들어 있지 않습니다. 도구가 쓴 것은 세 줄 중 두 줄입니다. 나머지 3분의 1은 어떤 도구도 대신 내려 줄 수 없는 결정이었습니다. 객체가 무엇인지, 누가 누구의 레코드를 바꿀 수 있는지, 에이전트가 어떤 액션을 실행할 수 있는지, 어떤 변경을 확정으로 볼지입니다.
+
+*ObjectStack 19.0.0(2026년 12월 18일에 새로 설치하면 받던 버전)에서 측정했습니다. 모든 명령과 응답은 [증거](#증거)에 있습니다.*
+
+## AI를 위한 온톨로지가 담아야 할 것
+
+AI 에이전트에게 의미 있는 실무적 의미의 [온톨로지](/ko/glossary/ontology/)는 소프트웨어가 실행하는 업무의 정의입니다. 업무가 다루는 것들의 종류, 그것들이 어떻게 연결되는지, 그것들에 무엇을 할 수 있는지, 누가 할 수 있는지. 테이블만 읽는 모델은 이 네 가지를 모두 추측합니다. 온톨로지를 통해 일하는 에이전트는 이것을 건네받습니다.
+
+그래서 만들 부분은 네 가지이고, 그 모두에 걸친 다섯 번째 질문이 있습니다.
+
+1. **객체**: 대상 자체와 그 필드. 고객, 계약, 청구서.
+2. **관계**: 계약은 고객에 속하고, 청구서는 계약에 속합니다.
+3. **액션**: 업무가 허용하는 이름 붙은 변경. 「아무 필드나 쓰기」가 아니라 「이 청구서를 지급 완료로 표시하기」.
+4. **권한**: 누가 어떤 레코드를 읽고 바꿀 수 있는지, 그리고 그 사람을 대신하는 에이전트에도 같은 규칙.
+5. **각 숫자의 주인**: 한 계약에 딸린 청구서 네 장의 합이 계약 금액과 같아야 하는지는 업무 규칙이며, 누군가 정하지 않으면 아무도 쓰지 않습니다.
+
+에이전트에게 데이터만이 아니라 정의가 필요한 이유는 [온톨로지가 곧 소프트웨어다](/ko/blog/the-ontology-is-the-software/)에서, 완성된 온톨로지가 에이전트 도구가 되는 방식은 [What Is Ontology MCP?](/en/blog/ontology-mcp-agent-tools/)(영어)에서 다룹니다. 이 글은 구축 자체입니다.
+
+## 단계별 구축
+
+오픈소스 ObjectStack 명령줄 도구와 빈 프로젝트에서 시작했습니다. AI 코딩 에이전트가 모든 수정을 쓰고 모든 명령을 실행했으며, 우리는 단계마다 시간을 쟀습니다. 완성된 온톨로지에는 서로 연결된 객체 3개(고객, 계약, 청구서), 액션 1개(지급 완료 표시), 그리고 이름 붙은 권한 묶음인 권한 세트 1개(재무 담당)가 있습니다. 그다음 재무 담당자가 자신의 액세스 키로 에이전트를 연결했고, 에이전트는 온톨로지를 통해 읽고 작업했습니다.
+
+| 우리가 한 일 | 시스템의 응답 | 여러분에게 주는 의미 |
+|:--|:--|:--|
+| 빈 프로젝트 생성(두 번 실행에 17초와 38초, 의존성 설치 포함) | 폴더가 갖춰져 있고 업무 객체는 아직 없는 프로젝트, 그리고 코딩 에이전트용 지침 파일. 에이전트가 쓰기 전에 검토할 파일로 표시됨 | 빈 종이가 아니라 알려진 형태에서 시작합니다. 에이전트 지침도 코드이며, 도구가 그렇게 알려 줍니다. |
+| 객체 3개 생성(14초) | 각 객체는 기본적으로 비공개이며, 권한 세트가 허용하기 전까지 관리자만 열 수 있다는 경고 | 접근은 닫힌 상태에서 시작합니다. 여는 것은 누군가 적어 두어야 할 결정입니다. |
+| 에이전트에게 필드와 연결 추가: 계약에서 고객으로, 청구서에서 계약으로, 미지급/지급 완료 상태 | 세 객체에 걸쳐 필드 11개. 나중에 계약 없이 보낸 청구서는 「contract is required」로 거부됨 | 필수로 표시한 관계는 그림으로만 남지 않고 강제됩니다. |
+| 액션 1개와 권한 세트 1개 생성(11초) | 출발점: 값을 입력하라는 액션, 그리고 담당자에게 청구서 생성은 허용하지만 자기 것만 읽게 하는 권한 세트 | 생성된 기본값은 추측일 뿐입니다. 둘 다 바꿨습니다. |
+| 검사 실행(5초) | 규칙 92개, 통과, 새 객체로 가는 메뉴가 없다는 경고 3개 | 무엇이 실행되기 전에 실수가 잡힙니다. 에이전트와 상관없는 경고도 나오니 누군가는 읽어야 합니다. |
+| 정의를 컴파일하고 앱 시작 | 8.6 KB 정의 파일(완성 시 9.5 KB), 시작 명령 후 16~21초에 에이전트 연결 준비 완료 | 온톨로지 전체가 사람이 검토할 수 있는 파일 하나입니다. |
+| 담당자가 자신의 키로 에이전트 연결 | 임시 비밀번호를 바꾸기 전까지 거부. 그 뒤 레코드 읽기, 연결 따라가기, 액션 실행을 포함한 도구 20개 | 에이전트는 별도의 슈퍼유저가 아닙니다. 담당자 본인이며, 담당자의 권한을 가집니다. |
+| 에이전트가 계약과 그 청구서를 읽음 | 계약과 청구서 2장. 모든 응답에 그녀가 볼 수 있는 레코드만 대상이라고 표시 | 에이전트는 관계를 따라갈 수 있지만, 그녀의 권한 안에서만입니다. |
+| 에이전트가 「지급 완료 표시」 액션을 찾음 | 목록에 없음. 액션 34개가 나왔지만 우리 것은 없었음 | 작성자가 허용하기 전에는 어떤 액션도 에이전트에 닿지 않습니다. |
+| 액션을 에이전트에 열고 실행 | **거부**: 이 레코드에 접근할 권한이 없음 | 그녀는 모든 청구서를 읽을 수 있었지만 바꿀 수 있는 것은 자기 것뿐이었습니다. 읽기와 바꾸기는 별개의 권한입니다. |
+| 담당자가 모든 청구서를 바꿀 수 있게 하고 다시 실행 | 청구서가 지급 완료로 표시되고, 담당자가 바꾼 것으로 기록됨 | 변경은 에이전트가 대신하는 사람에게 귀속됩니다. |
+| 에이전트에게 청구서 삭제, 생성, 지급 완료 청구서 다시 열기를 시도하게 함 | 삭제와 생성은 거부. 다시 열기는 「A paid invoice cannot change status.」로 거부 | 담당자가 할 수 없는 일은 그녀의 에이전트도 할 수 없습니다. 지급 완료 청구서는 다시 열 수 없었고, 지급 완료로 한 번 더 표시하는 것은 통과했습니다. |
+
+첫 명령부터 마지막 에이전트 호출까지 시계로 약 5분이 걸렸고, 그동안 코딩 에이전트가 수정을 써 나갔습니다. 명령 자체는 재시작을 포함해 약 2분이었고, 나머지는 에이전트가 쓰는 시간이었습니다. 에이전트는 시계가 돌기 전에 무엇을 만들지 들었으므로, 이 5분에는 결정하는 시간이 없습니다. 사람이 손으로 하는 경우의 시간은 재지 않았습니다.
+
+## 세 줄 중 두 줄: 도구가 쓴 것
+
+정의 파일 5개에는 주석을 빼고 107줄의 코드가 있습니다. 생성기가 그중 73줄을 썼고, 이 73줄이 바로 손으로 쓰면 틀리기 쉬운 부분입니다. 객체 구조, 파일 사이의 연결, 기본 비공개 접근, 액션과 권한의 골격. 그리고 검사를 돌릴 때마다 규칙 92개가 무엇이 실행되기 전에 실수를 찾았습니다.
+
+나머지는 런타임이 시키지 않아도 했습니다. 저장소를 만들고, 정의에서 에이전트 도구 20개를 끌어내고, 에이전트 호출마다 담당자의 권한으로 확인하고, 읽을 때마다 대상 범위를 표시했습니다. 어느 것도 우리가 한 줄을 쓸 필요가 없었습니다.
+
+## 세 줄 중 한 줄: 여러분만 내릴 수 있는 결정
+
+나머지 34줄은 손으로 썼고, 하나하나가 업무 결정을 기록합니다. 우리는 이것을 **결정 줄**이라고 부릅니다. 답이 소프트웨어가 아니라 회사 안에 있기 때문에 생성기가 쓸 수 없는 줄입니다. 이번 구축에는 네 종류가 필요했습니다.
+
+**객체가 무엇인가**. 계약은 독립된 대상인가, 아니면 고객에 붙은 필드 몇 개인가? 청구서는 계약에 속하는가, 고객에 바로 속하는가? 우리는 계약 아래에 청구서를 두는 쪽을 골랐습니다. 도구는 둘 다 생성할 수 있지만, 어느 쪽이 재무팀의 실제 일하는 방식에 맞는지는 말해 주지 못합니다.
+
+**누가 누구의 레코드를 바꿀 수 있는가**. 담당자가 모든 청구서를 읽을 수 있게 넓혀 두었는데, 그녀의 에이전트가 처음으로 한 장을 지급 완료로 표시하려 하자 런타임이 거부했습니다. 그녀는 모든 청구서를 볼 수 있었지만 바꿀 수 있는 것은 자신이 소유한 것뿐이었고, 그런 것은 한 장도 없었습니다. 청구서는 모두 관리자가 만들었기 때문입니다. 답은 한 줄이었습니다. 재무 담당자가 어떤 청구서든 바꿀 수 있게 하기. 그것이 옳은지는 재무 책임자가 답할 질문이지 도구의 질문이 아니며, 거부가 있었기에 우리는 그 질문을 했습니다.
+
+**에이전트가 어떤 액션을 실행할 수 있는가**. 액션은 정의 안에 있었지만 그녀의 에이전트는 보지 못했습니다. 이 런타임에서는 작성자가 명시적으로 허용하고 언제 쓰는지를 쉬운 말로 적어야 액션이 에이전트에 닿습니다. 버튼을 에이전트 도구로 바꾸는 줄이 이것입니다.
+
+```typescript
+ai: { exposed: true, description: 'Mark an open invoice as paid once the payment has arrived in the bank account.' },
+```
+
+이 설명도 결정입니다. 앞으로의 모든 에이전트에게 그 액션이 언제 적절한지를, 재무 책임자가 확인할 수 있는 말로 알려 줍니다.
+
+**어떤 변경을 확정으로 볼 것인가**. 처음에는 지급 완료 청구서에서 버튼을 숨겼습니다. 그것은 버튼을 숨길 뿐입니다. 에이전트는 지급 완료 청구서에도 액션을 실행할 수 있었고, 성공했습니다. 효력이 있는 것은 정의 안의 규칙입니다. 일단 지급 완료가 되면 상태를 바꿀 수 없다. 이 규칙을 넣자 지급 완료 청구서를 다시 열려던 에이전트는 규칙 자신의 메시지로 거부됐습니다. 이미 지급 완료인 청구서를 다시 지급 완료로 표시하는 것은 여전히 성공합니다. 상태가 그대로이니 규칙이 거부할 것이 없습니다. 지급 완료 청구서를 다시 열 수 있는지, 누가 열 수 있는지도 역시 재무의 결정입니다.
+
+그리고 무슨 일이 생기는지 보여 주려고 일부러 내리지 않은 결정이 하나 있습니다. 계약은 연 48,000이고 청구서는 장당 12,000입니다. 청구서 네 장의 합이 계약 금액과 같아야 한다는 말이 온톨로지 어디에도 없으므로, 아무것도 그것을 확인하지 않습니다. **그 숫자의 주인이 누구인가**는 에이전트가 청구서를 발행하기 시작하기 전에 정해야 할 질문입니다.
+
+## Palantir Foundry를 택할 이유, 또는 형식 온톨로지 편집기를 택할 이유
+
+강력한 대안이 두 가지 있고, 어떤 팀에는 둘 중 하나가 더 나은 선택입니다.
+
+- **폐쇄형 엔터프라이즈 온톨로지 플랫폼**. Palantir Foundry의 Ontology에는 객체 유형, 링크 유형, 액션 유형이 있고, 같은 제품 안에 데이터 파이프라인과 시각적 관리 도구가 들어 있습니다. 수십 개의 원천 시스템을 하나의 모델로 끌어오고 운영 책임을 공급업체가 지기를 원한다면, 직접 운영하는 오픈 런타임이 더 손이 많이 갑니다. 장단점은 [Palantir Foundry vs Microsoft Fabric IQ](/en/blog/enterprise-ontology-platform-comparison/)(영어)에서 비교했고, 떠날 때 무엇이 남는지는 [Palantir Foundry를 1년 시범 도입한 뒤, 계약을 갱신해야 할까?](/ko/blog/palantir-foundry-renewal-questions-after-a-year-pilot/)에 있습니다.
+- **형식 온톨로지 편집기**. 형식 온톨로지를 위한 W3C의 표준 언어인 OWL용 오픈소스 편집기, 예를 들어 스탠퍼드 대학의 Protégé는 추론기가 결론을 끌어낼 수 있는 온톨로지를 만듭니다. 클래스, 상속, 추론된 소속. 질문이 분류(「이 화합물 중 어느 것이 키나아제 억제제인가?」)라면 그것이 맞는 도구이고, 위에서 만든 것 같은 실행 가능한 업무 온톨로지에는 추론기가 없습니다. 차이는 [실행 가능한 온톨로지 vs 지식 온톨로지](/ko/blog/executable-ontology-vs-knowledge-ontology/)에 정리했습니다.
+
+**이것은 Palantir 온톨로지의 오픈소스 대안인가**? 한 계층에 대해서는 그렇습니다. ObjectStack은 Apache 2.0 라이선스이며, 우리가 만든 것에는 같은 네 부분, 즉 객체, 링크, 액션, 권한이 여러분이 보관하는 파일로 들어 있습니다. 제품 전체를 대신하지는 못합니다. 데이터 파이프라인도 시각적 온톨로지 관리 도구도 없고, 이번 테스트에서 Foundry를 실행하지 않았으며, 여기에는 둘을 규모 면에서 비교하는 내용이 없습니다.
+
+오픈 런타임이 더해 주는 것은 더 좁습니다. 온톨로지는 여러분 저장소 안의 작은 파일 묶음이고, 에이전트가 쓰고, 사람이 변경으로 검토하며, 에이전트가 행동할 때 따르는 것도 그 같은 정의입니다. 열린 정의와 닫힌 정의 중 어느 쪽이 이길지는 [열린 기업 온톨로지](/ko/blog/enterprise-ontology-race-open-vs-closed/)의 주제입니다.
+
+## 이것이 해결하지 못하는 것
+
+- **객체를 골라 주지 않습니다**. 도구는 객체 3개짜리 온톨로지를 싸게 만들었지만, 옳게 만들어 주지는 않았습니다. 실제 업무를 모델링하는 일은 업무를 맡은 사람들 사이에서 느리고 논쟁이 많은 일입니다.
+- **기존 데이터를 옮겨 주지 않습니다**. 레코드 4개는 손으로 입력했습니다. 고객 목록을 가져오거나 가동 중인 시스템을 연결하는 것은 별도의 일입니다.
+- **모델을 통제하지 않습니다**. 에이전트 호출은 에이전트와 똑같은 형태로 우리가 직접 보냈습니다. 모델이 올바른 도구를 고르는지, 액션 설명을 인용하는지는 모델과 클라이언트에 달려 있으며, 모델이 스스로 고르는 것은 측정하지 않았습니다.
+- **주인 없는 숫자는 해결되지 않습니다**. 앞서 말했듯 청구서 합계와 계약 금액의 일치는 누군가 확인해야 한다고 정하기 전까지 확인되지 않습니다.
+- **숨긴 버튼은 규칙이 아닙니다**. 액션을 숨기기만 하는 조건은 에이전트의 호출을 막지 못합니다. 확정 상태는 여기의 지급 완료 상태처럼 정의의 규칙에 써야 합니다. 규칙이 있어도 지급 완료 청구서를 한 번 더 지급 완료로 표시하는 것은 성공했고, 레코드의 최종 수정 시각이 갱신됐습니다.
+- **액션만이 입구는 아닙니다**. 담당자는 청구서를 편집할 수 있으므로 그녀의 에이전트에게도 범용 「레코드 업데이트」 도구가 있습니다. 시험해 보니 에이전트는 청구서 금액을 12,000에서 1로 바꿨고, 미지급 청구서를 액션을 거치지 않고 지급 완료로 바꿨습니다. 상태 규칙이 막는 것은 지급 완료 청구서를 다시 여는 것뿐입니다. 이름 붙은 액션만 레코드를 바꿔야 한다면, 또는 금액은 발행 후 고정되어야 한다면, 그것도 정하고 써야 합니다.
+- **추론기가 아닙니다**. 상속도 추론도 없습니다. 둘 중 하나가 필요하면 형식 온톨로지 도구를 쓰거나 둘 다 쓰십시오.
+
+같은 방식으로 CRM 전체를 만들고 무엇이 깨졌는지까지 적은 글은 [Build a CRM With an AI Agent](/en/blog/how-to-build-a-crm-with-an-ai-agent/)(영어)에, 요구사항 하나가 객체, 뷰, 에이전트 도구가 되는 과정은 [하나의 요구사항에서 실행 앱까지](/ko/blog/from-requirement-to-app/)에 있습니다.
+
+## 에이전트에게 맡겨 보기
+
+가장 빠른 방법은 자신의 코딩 에이전트에게 구축을 맡기고 결정 줄은 직접 쥐는 것입니다. [에이전트를 ObjectStack으로 향하게 하십시오](/en/blog/how-to-point-your-agent-at-objectstack/)(영어). 첫 단계에서 설치된 지침 파일이 에이전트에게 객체 쓰는 법을 가르치고, 결정 줄은 작은 변경으로 여러분에게 돌아와 검토를 기다립니다. 시작시키기 전에 위 네 질문에 대한 답을 적어 두십시오. 그것이 온톨로지에서 여러분만 채울 수 있는 부분입니다.
+
+{/* the-proof */}
+## 증거
+
+위의 모든 내용은 2026-12-18에 ObjectStack **19.0.0**, Node.js 22에서 측정했습니다. 응답은 중요한 필드만 남겼습니다. `…`는 생략, `$B`는 `http://localhost:3466`이며, 각 시간은 셸이 잰 명령 전체의 실제 경과 시간입니다.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+```
+
+### 시간과 크기
+
+| 단계 | 명령 | 시간 |
+|:--|:--|--:|
+| 스캐폴드(의존성 설치 포함) | `npm create objectstack@latest billing -- --template blank --locale en` | 17.1초와 38.2초 |
+| 객체 3개 | `npx os generate object customer`(그리고 `contract`, `invoice`) | 14.0초 |
+| 액션과 권한 세트 | `npx os generate action mark_paid …`, `npx os generate permission finance_clerk …` | 11.0초 |
+| 검사 | `npx os validate` | 4.9초 |
+| 컴파일 | `npx os compile` | 5.1~5.4초 |
+| 시작부터 준비 완료까지 | `npx os dev --fresh -p 3466` | 16.1초와 20.7초 |
+| 수정 후 재시작 | 개발 서버 자체의 감시기 | 10.6~11.7초 |
+| 에이전트 도구 목록 | `tools/list` | 0.07초 |
+| 그 밖의 에이전트 호출(거부 포함) | `query_records`, `get_record`, `run_action` 등(측정한 13회) | 각 0.06~0.68초 |
+
+| 산출물 | 크기 |
+|:--|--:|
+| 정의 소스: 객체 3, 액션 1, 권한 세트 1 | 파일 5개, 215줄, 주석 제외 107줄 |
+| 생성기가 쓰고 그대로 둔 줄 | 73줄 |
+| 손으로 쓰거나 바꾼 줄(그 밖에 생성된 줄 6개 삭제) | 34줄 |
+| 컴파일된 정의 `dist/objectstack.json` | 9,733바이트 |
+| 에이전트 도구 목록, `tools/list` 응답 | 도구 20개, 42,176바이트 |
+
+스캐폴드는 두 번 실행했습니다. 첫 번째는 38.2초로, 패키지 549개를 설치했고 그중 523개는 이미 이 컴퓨터의 패키지 캐시에 있었습니다. 두 번째는 17.1초로, 빈 패키지 캐시에서 시작해 549개를 모두 내려받았습니다. 이 단계의 대부분을 좌우하는 것은 도구가 아니라 다운로드 속도입니다. 두 설치 모두 773 KB의 에이전트 스킬 파일을 썼고, 두 번째는 879 MB의 `node_modules` 폴더를 남겼습니다. 시작부터 준비 완료까지의 두 시간은 같은 두 번의 실행에서 나왔습니다. 스캐폴드(12:06 UTC)부터 마지막 에이전트 호출(12:11 UTC)까지의 경과 시간에는 코딩 에이전트가 수정을 쓰는 시간이 들어 있습니다. 그 뒤 아래 「청구서를 직접 고쳐 쓰기」 시험을 위해 두 번째 스캐폴드에서 구축을 반복했습니다.
+
+### 스캐폴드와 생성
+
+```text
+$ npm create objectstack@latest billing -- --template blank --locale en
+  ║   ◆ Create ObjectStack v19.0.0    ║
+  Template: blank — An empty app, with tasks and notes from the platform in the menu
+  ✓ Template files written (39)
+  + .claude/skills/                   72 files, 773 KB  ⚠ skills
+  ⚠ Skill files run with your coding agent's full permissions.
+    Review the paths marked ⚠ above before letting an agent use them.
+  ✓ Environment created!
+    No objects of your own yet: add one with `npx objectstack generate object NAME`
+
+$ npx os generate object invoice
+  Object: billing_invoice (manifest.namespace 'billing')
+  ✓ Created src/objects/invoice.object.ts
+  ✓ Reaches the stack: objectstack.config.ts carries it in `objects` as 'billing_invoice'
+  ⚠ No permission set grants billing_invoice yet: only an administrator can open it
+```
+
+수정 전, 생성된 권한 세트는 청구서만 허용했습니다: `allowCreate: true`, `allowEdit: true`, `readScope: 'own'`. 생성된 액션은 값 입력을 요구했습니다: `params: [{ field: 'name' }]`.
+
+### 완성된 정의
+
+파일 5개 중 손으로 쓴 줄. 청구서 객체:
+
+```typescript
+    contract: Field.lookup('billing_contract', { required: true }),
+    amount: Field.currency({ required: true }),
+    due_date: Field.date({}),
+    status: Field.select({
+      options: [{ label: 'Open', value: 'open' }, { label: 'Paid', value: 'paid' }],
+      defaultValue: 'open',
+      uiReadonly: true,
+    }),
+  …
+  sharingModel: 'private',   // generated
+
+  validations: [
+    {
+      name: 'paid_is_final',
+      type: 'state_machine',
+      field: 'status',
+      initialStates: ['open'],
+      transitions: { open: ['paid'], paid: [] },
+      message: 'A paid invoice cannot change status.',
+    },
+  ],
+```
+
+계약에는 `customer: Field.lookup('billing_customer', { required: true })`, `annual_value: Field.currency({})`, `start_date: Field.date({})`를, 고객에는 `industry: Field.select(['manufacturing', 'retail', 'services'], {})`를 더했습니다. 생성된 주석을 뺀 액션:
+
+```typescript
+const markPaidAction: UI.Action = {
+  name: 'billing_mark_paid',
+  label: 'Mark Paid',
+  objectName: 'billing_invoice',
+  operation: 'update',
+  patch: { status: 'paid' },                      // hand: was params: [{ field: 'name' }]
+  visible: P`record.status == 'open'`,            // hand
+  locations: ['record_page'],
+  ai: { exposed: true, description: 'Mark an open invoice as paid once the payment has arrived in the bank account.' },  // hand
+};
+```
+
+권한 세트:
+
+```typescript
+  objects: {
+    'billing_customer': { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false, readScope: 'org' },
+    'billing_contract': { allowRead: true, allowCreate: false, allowEdit: false, allowDelete: false, readScope: 'org' },
+    'billing_invoice': {
+      allowRead: true,
+      allowCreate: false,     // generated: true
+      allowEdit: true,
+      allowDelete: false,
+      readScope: 'org',       // generated: 'own'
+      writeScope: 'org',      // added after the first refusal
+    },
+  },
+```
+
+### 검사와 컴파일
+
+```text
+$ npx os validate
+  → Running author-time rules (92)...
+  ✓ Validation passed (227ms)
+  Data: 3 Objects  11 Fields
+  UI: 1 Apps  1 Actions
+  Security: 1 Permissions
+  ⚠ object "billing_contract": no navigation entry opens object "billing_contract" … so the app shell offers no way to its list
+  ⚠ object "billing_customer": …
+  ⚠ object "billing_invoice": …
+
+$ npx os compile
+  ✓ Build complete (249ms)
+  Artifact: dist/objectstack.json (9.5 KB)
+```
+
+### 시작, 레코드, 담당자
+
+```text
+$ npx os dev --fresh -p 3466
+  ✓ Server is ready
+  ➜  MCP:       http://localhost:3466/api/v1/mcp
+  🔑  Dev admin: admin@objectos.ai / admin123
+```
+
+관리자는 `POST /api/v1/data/…`로 고객 1건(Northwind Tools), 계약 1건(Northwind 2027 support, `annual_value` 48000), 각 12000인 청구서 2건(INV-2027-001 만기 2027-03-31, INV-2027-002 만기 2027-06-30)을 만들었습니다. 이어서 담당자와 그 부여:
+
+```text
+$ curl -b admin.jar -X POST $B/api/v1/auth/admin/create-user -d '{"email":"clerk@example.com","password":"…","name":"Cleo Clerk"}'
+{"success":true,"data":{"user":{"id":"hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8",…},"mustChangePassword":true,…}}
+$ curl -b admin.jar -X POST $B/api/v1/data/sys_user_permission_set -d '{"user_id":"hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8","permission_set":"billing_finance_clerk"}'
+{"object":"sys_user_permission_set","id":"FjuP6HzXgnpzhZSB",…}
+
+$ curl -b clerk.jar -X POST $B/api/v1/keys -d '{"name":"clerk-agent"}'
+{"success":false,"error":{"code":"PASSWORD_RESET_REQUIRED","message":"You must change your password before continuing.","httpStatus":403}}
+$ curl -b clerk.jar -X POST $B/api/v1/auth/change-password -d '{"currentPassword":"…","newPassword":"…"}'
+$ curl -b clerk.jar -X POST $B/api/v1/keys -d '{"name":"clerk-agent"}'
+{"success":true,"data":{"id":"Mbtdt7j7eKO_0SxJ","name":"clerk-agent","prefix":"osk_xj1WNumf","key":"osk_…",…}}
+```
+
+### 담당자로서의 에이전트
+
+아래 호출은 모두 `Authorization: Bearer`와 담당자의 키를 붙인 `$B/api/v1/mcp`로의 JSON-RPC 요청입니다.
+
+```text
+# initialize
+"serverInfo":{"name":"objectstack","version":"19.0.0"}
+
+# tools/list — 20 tools
+list_objects, describe_object, validate_expression, query_records, aggregate_records, get_record,
+create_record, update_record, delete_record, delete_records, read_file, create_upload_link,
+list_actions, run_action, resume_run, list_datasets, query_dataset, search_package_docs,
+read_package_doc, get_current_user
+
+# query_records {"objectName":"billing_invoice","fields":["name","amount","due_date","status","contract"]}
+"records": [ { "name": "INV-2027-002", "amount": 12000, "due_date": "2027-06-30", "status": "open", … },
+             { "name": "INV-2027-001", "amount": 12000, "due_date": "2027-03-31", "status": "open", … } ],
+"source": { "scope": "visible_to_you", "records": 2,
+  "line": "Source: Invoices (billing_invoice); 2 records; only records visible to you." }
+
+# get_record {"objectName":"billing_contract","recordId":"U_i1jaftbAhvCRvF",
+#             "related":[{"object":"billing_invoice","fields":["id","name","amount","status"]}]}
+"record": { "name": "Northwind 2027 support", "customer": "KI0-Mkvm0kmT6LOq", "annual_value": 48000, … },
+"related": [ { "object": "billing_invoice", "field": "contract", "total": 2,
+  "records": [ { "id": "okLuUQJqAFOXynqz", "name": "INV-2027-002", "amount": 12000, "status": "open" },
+               { "id": "vwBoFFn22q1n9TU4", "name": "INV-2027-001", "amount": 12000, "status": "open" } ] } ]
+```
+
+액션을 허용하기 전에 `list_actions`는 `"totalCount": 34`를 돌려주었고, 모두 플랫폼 액션(사용자 초대, 승인, 세션)이었으며 `billing_mark_paid`라는 이름은 없었습니다. 함께 제공되는 에이전트 스킬은 19.0.0 태그에서 이 규칙을 밝히고 있습니다: [「An Action reaches AI only when it opts in」](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/skills/objectstack-ai/SKILL.md#L76). `ai` 줄을 더하자 감시기가 11.7초 만에 서버를 재시작했고, 결과는 다음과 같습니다.
+
+```text
+# list_actions — "totalCount": 35
+{ "name": "billing_mark_paid", "objectName": "billing_invoice", "label": "Mark Paid",
+  "description": "Mark an open invoice as paid once the payment has arrived in the bank account.",
+  "operation": "update", "requiresRecord": true, "requiresConfirmation": false, "aiExposed": true,
+  "face": "billing_invoice-billing_mark_paid" }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+  "message": "You do not have access to this record. Contact the person who owns it, or your administrator, if you need access.",
+  "status": 403 } }
+```
+
+관리자는 `GET $B/api/v1/security/explain?object=billing_invoice&operation=update&userId=…&recordId=vwBoFFn22q1n9TU4`로 플랫폼에 이유를 물었습니다.
+
+```text
+object_crud  grants   update on 'billing_invoice' is granted by [billing_finance_clerk].
+owd_baseline narrows  Record baseline (OWD) is private: rows are owner-visible only; sharing can only WIDEN from here.
+depth        neutral  Effective write depth: 'own' …
+sharing      widens   … "No ownership and no edit/full share grants write on this record."
+"record": { "recordId": "vwBoFFn22q1n9TU4", "visible": false, … }
+```
+
+보고서 첫 줄의 `"allowed": true`는 청구서 업데이트 전반에 대한 것이고, 거부는 이 레코드에서 일어났습니다. 담당자는 이 레코드를 읽을 수는 있었지만 바꿀 수는 없었습니다.
+
+담당자는 청구서를 편집할 수 있지만 쓰기 깊이는 자신의 레코드까지이고, 두 장 모두 관리자 소유입니다. 권한 세트 레퍼런스가 [`readScope` / `writeScope` 깊이](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/permission-sets.mdx#L125-L136)를 설명합니다. `writeScope: 'org'`를 더하고 10.6초 재시작한 뒤:
+
+```text
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}
+{ "ok": true, "action": "billing_mark_paid",
+  "result": { "operation": "update", "record": { "name": "INV-2027-001", "status": "paid",
+    "owner_id": "m9rxha70u44seBRiytL68NS36FHit1O4", "updated_by": "hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8", … } } }
+
+# the same call again, on the now-paid invoice, before the status rule existed
+{ "ok": true, … "status": "paid" }
+
+# delete_record {"objectName":"billing_invoice","recordId":"okLuUQJqAFOXynqz","confirm":true}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED",
+  "message": "You do not have permission to perform this action. Contact your administrator if you need access.", "status": 403 } }
+
+# create_record {"objectName":"billing_invoice","data":{"name":"INV-X","contract":"U_i1jaftbAhvCRvF","amount":1}}
+isError: true
+{ "error": { "code": "PERMISSION_DENIED", … "status": 403 } }
+```
+
+`updated_by`는 담당자의 사용자 ID입니다. 에이전트가 했어도 변경은 그녀의 것입니다. 두 번째 호출은 지급 완료 청구서에서 버튼을 숨기는 조건인 `visible`이 에이전트를 막지 못했음을 보여 줍니다. 앱을 브라우저에서 열지 않았으므로, 숨겨지는 것 자체는 문서에 적힌 동작이지 우리가 관찰한 것이 아닙니다. `paid_is_final` 규칙을 더한 뒤(`npx os validate`가 5.1초에 통과), 담당자로서:
+
+```text
+# update_record {"objectName":"billing_invoice","recordId":"vwBoFFn22q1n9TU4","data":{"status":"open"}}
+isError: true
+{ "error": { "code": "VALIDATION_FAILED", "message": "A paid invoice cannot change status." } }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"vwBoFFn22q1n9TU4"}   — already paid
+{ "ok": true, … "status": "paid" }
+
+# run_action {"actionName":"billing_mark_paid","recordId":"okLuUQJqAFOXynqz"}   — the open one
+{ "ok": true, … "name": "INV-2027-002", "status": "paid", "updated_by": "hwUT4fNfdy7WlaCr2GTmRBa5tTDEVhi8" }
+```
+
+### 청구서를 직접 고쳐 쓰기
+
+두 번째 스캐폴드(`npx os dev --fresh -p 3487`, 16.1초에 준비 완료)에서 같은 완성 파일 5개, 새 데이터베이스, 관리자 소유의 12000 청구서 1장, 같은 권한 세트를 받은 새 담당자로 반복했습니다. 그녀의 에이전트는 액션을 쓰지 않았습니다.
+
+```text
+# update_record {"objectName":"billing_invoice","recordId":"H29VssJnjTP5Qyr6","data":{"amount":1}}
+{ "object": "billing_invoice", "id": "H29VssJnjTP5Qyr6",
+  "record": { "name": "INV-2027-001", "amount": 1, "status": "open",
+    "updated_by": "b1r9Uq6X3QUqVfHJFXMryW43KWsRKwXu", … } }
+
+# update_record {"objectName":"billing_invoice","recordId":"H29VssJnjTP5Qyr6","data":{"status":"paid"}}
+{ … "record": { "name": "INV-2027-001", "amount": 1, "status": "paid", … } }
+```
+
+각 호출 뒤의 `get_record`도 같은 값을 돌려주었습니다. 두 응답 모두 버려진 필드를 알리지 않았습니다. 상태 필드에는 `uiReadonly`가 붙어 있어 양식에는 나오지 않습니다. 함께 제공되는 데이터 스킬은 레코드를 편집할 수 있는 사람이면 이런 필드도 여전히 쓸 수 있다고 설명하며, 이번이 바로 그 경우입니다. `paid_is_final` 규칙은 쓰인 대로 미지급에서 지급 완료로의 변경을 허용했습니다.
+
+### 측정하지 않은 것
+
+- 모델이 스스로 이 호출들을 고르는 것: 모든 호출은 우리가 직접 보냈습니다.
+- 지급 완료 청구서에 「지급 완료 표시」를 반복하면 감사 기록이 남는지: 감사 로그는 읽지 않았습니다.
+- 실제 데이터 가져오기나 기존 시스템과의 연결.
