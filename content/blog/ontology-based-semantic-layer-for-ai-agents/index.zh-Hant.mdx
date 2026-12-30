@@ -1,7 +1,7 @@
 ---
 # @generated zh-Hant from zh-Hans (s2twp) — edit the zh-Hans file; delete this line to hand-maintain.
-title: "本體語義層：AI 問數和報表，指標口徑怎麼統一？"
-description: "本體語義層把一個指標只定義一次。實測中，改動一處贏單率公式，Agent 的查詢結果和儀表盤一起從 87.5% 變為 97.9%。"
+title: 同一個贏單率，看板說 87.5%，AI 說 58.3%，聽誰的？
+description: 兩個數字都沒算錯，只是口徑不同。我們用十二筆商機實測：把口徑只寫在一個地方，看板和 AI 查到的就是同一個數字；沒寫下來的口徑，AI 只能自己猜。
 author: ObjectStack Team
 date: 2027-01-01
 status: published
@@ -12,293 +12,156 @@ solutions:
 industries: []
 cover: ./cover.svg
 tags:
+  - 指標口徑
   - 語義層
-  - 本體
-  - AI Agent
-  - 儀表盤
+  - AI 問數
+  - 銷售看板
 ---
 
-**簡短的回答**。 本體語義層把每個業務數字只定義一次，定義就寫在它所統計的記錄之上。AI Agent 和儀表盤都去查這個定義，而不是各算各的。在我們的測試裡，Agent 的查詢和儀表盤給出的贏單率都是 87.5%。我們在一個地方改了定義，兩邊都變成 97.9%。選哪個公式仍然是你的事。如果有兩個定義同名，系統會讓 Agent 先問你指的是哪一個；如果一個定義都沒有，系統會讓它直接從記錄裡算，並說明這一點。
+週一例會，銷售總監周嵐開啟看板：贏單率 87.5%。總經理也剛問過公司的 AI 助手，得到的是 58.3%。會議的前二十分鐘，大家都在爭哪個數字是錯的。
 
-*基於 ObjectStack 19.0.0 實測，即 2026 年 12 月 21 日新安裝得到的版本；用的是開源 CRM 示例和它自帶的十二條商機。沒有 AI 模型參與：Agent 會發出的請求由腳本傳送，儀表盤由瀏覽器開啟。所有請求和響應見[證據](#證據)。*
+其實兩個都沒算錯。十二筆商機裡，贏了七筆，丟了一筆，還有四筆在談。看板只算有結果的八筆，七除以八；AI 把在談的也算了進去，七除以十二。
 
-## 先把幾個詞說清楚
+所以先別急著問聽誰的，先問一句：這是怎麼算的？
 
-- [**本體**](/zh-Hant/glossary/ontology/)是業務記錄的共同定義：什麼是一條商機，它經過哪些階段，屬於哪個客戶。
-- [**語義層**](/zh-Hant/glossary/semantic-layer/)是業務數字的共同定義：「贏單率」是什麼意思，可以按什麼拆分。
-- **本體語義層**，就是把後者寫在前者之上。贏單率用商機和階段來定義，而不是用資料庫的表來定義。
-- **指標**是這一層裡的一個數字。它有名稱、公式、一段大白話說明，以及大家對它的其他叫法。系統把這樣定義出來的數字稱為*受治理的指標*（governed metric）。
+周嵐和這場例會是我們編的，數字也選得小，方便口算。但這樣的爭論並不少見。**AI 和報表對不上，常常不是誰算錯了，而是「贏單率怎麼算」從來沒有寫下來。** 我們實測了一遍：把演算法只寫在一個地方，看板和 AI 的查詢都從那裡取，拿到的就是同一個數字。測試時沒有接真實的 AI 模型，AI 會發出的查詢由腳本代發。
 
-這兩層有什麼不同、一個專案需要哪一層，見[另一篇文章](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)。本文只檢驗一個承諾：報表和 AI 對同一個人給出同一個數字。兩邊我們用的是同一個管理員賬號。能看到的商機不同，兩個人得到的數字也會不同，[之前那次銷售管道測試](/zh-Hant/blog/can-you-trust-the-ai-pipeline-number/)已經測過。
+## 十二筆商機，四種贏單率
 
-## 我們做了什麼，得到了什麼
+先看看這個數字有多容易對不上。我們準備了十二筆示例商機，用同一份資料，可以算出四個贏單率：
 
-示例應用裡沒有贏單率，所以我們寫了一個：贏下的商機數除以已有結果的商機數，「已有結果」指贏單或丟單。我們把它放到應用的銷售儀表盤上，再通過 AI Agent 使用的連線去查它。
+| 怎麼算 | 結果 |
+|:--|--:|
+| 贏單筆數 ÷ 有結果的筆數 | **87.5%** |
+| 贏單筆數 ÷ 全部筆數，在談的也算 | **58.3%** |
+| 贏單金額 ÷ 有結果的金額 | **97.9%** |
+| 贏單金額 ÷ 全部金額，在談的也算 | **48.8%** |
 
-| 我們做了什麼 | 系統怎麼回答 | 對你意味著什麼 |
-|:--|:--|:--|
-| 像 Agent 那樣查 `win rate`（贏單率），同時開啟儀表盤 | 兩處都是 **87.5%** | 一個定義，兩個讀者，一個數字。 |
-| 查 `close rate`，這是我們給同一指標登記的另一個叫法 | 同一個指標 | 只要有人登記過，銷售就可以用自己的說法。 |
-| 不用指標，直接要各階段的商機數和金額 | 贏單七條，丟單一條，四條仍在進行，並附金額。沒有贏單率 | 原料都對，但誰來做除法，誰就在選公式。 |
-| 把定義從數條數改成算金額 | 兩處都是 **97.9%**。儀表盤自己的檔案沒有動 | 只需評審一處改動，我們檢查的兩個讀者都跟著變了。 |
-| 加入另一個團隊的第二個「贏單率」 | 沒有給數字。給 Agent 的指示是：問使用者指的是哪一個 | 團隊之間的分歧以一個問題的形式出現，而不是兩份報表。 |
-| 查 `conversion rate`（轉化率），沒有人登記過這個詞 | 沒有匹配。給 Agent 的指示是：從記錄裡算出來，並**說明沒有使用受治理的指標** | 缺少定義並不會攔下答案，只會給它貼上標籤。 |
-| 查 `total pipeline`，它是同一個儀表盤上一張卡片（儀表盤上的一個小方塊）的標題 | 沒有匹配，儘管卡片上顯示 710,000 | 儀表盤上有的數字，Agent 不一定找得到。 |
+四種演算法拿到會上都說得通。所以光換一個更聰明的 AI 解決不了：它除法做得再好，也不知道你們公司認哪一種，最多反過來問你。
 
-## 一個問題，四個都站得住的答案
+## 把口徑寫在一個地方
 
-問銷售團隊贏單率是多少，算起來似乎很簡單。可是就這十二條示例商機，同一組正確的原料能支援四種讀法：
+我們用自家的 ObjectStack 平台搭了一個小型銷售應用，給贏單率寫下一條統一的定義。存放這類定義的地方，業內叫[語義層](/zh-Hant/glossary/semantic-layer/)。這條定義裡有三樣東西：
 
-- **87.5%**：八條有結果的商機贏了七條。
-- **58.3%**：全部十二條商機贏了七條，進行中的也算在內。
-- **97.9%**：有結果的 705,000 裡贏下 690,000，算金額而不是條數。
-- **48.8%**：全部 1,415,000 裡贏下 690,000，算金額，並把進行中的也算在內。
+- **公式**：贏單筆數除以有結果的筆數。
+- **一句說明**：「還在談的不算。」
+- **別的叫法**：成交率、贏單比例。
 
-這裡沒有一個是算錯的。每一個都是公司可能選用的公式，在會上都說得通。所以換一個更好的模型並不能解決問題。能力更強的 Agent 除法會做得更穩，但它無從知道你的銷售總監指的是哪一種除法，因為資料裡哪兒都沒有寫。
+看板上的卡片不再自己寫公式，只寫「顯示贏單率」。AI 來查的時候，拿到的也是這條定義。結果兩邊都是 87.5%；換成「成交率」來問，查到的還是它。
 
-這四個除法是我們自己做的，資料取自表格第三行的回答。我們沒有讓模型來選，所以不會說哪種讀法被選中的頻率有多高。我們只想說明：這些記錄對四種讀法都成立。如果 Agent 每次都為問題現寫一條資料庫查詢（text-to-SQL），它每次都要重新做一遍這個選擇，而且未必會告訴你。
+接著我們扮演周嵐，決定改按金額算。只改定義這一處，看板的配置一個字沒動。重新啟動後，兩邊都變成了 97.9%：
 
-## 改一處，兩個讀者都跟著變
+![改口徑之前的銷售看板：贏單率 87.5%，在談商機總額 710,000。各客戶贏單率中，北辰貿易和遠山建材是 100%，華銳電子約 67%。](./win-rate-before-zh-Hans.png)
 
-共同定義有沒有用，不看寫下它的那天，要看它變更的那天。
+*改之前，按筆數算。*
 
-我們扮演一位銷售總監，決定贏單率應該按金額計算。改動只有一個檔案，新增十二行，刪除十行，大白話說明也包括在內。儀表盤沒有改。應用重新構建之後，儀表盤卡片和 Agent 的查詢都給出 97.9%。按客戶拆分的結果也同步變化：唯一有丟單的那個客戶，兩邊都從 66.7% 變為 80%。
+![改口徑之後的銷售看板：贏單率 97.9%，在談商機總額仍是 710,000。華銳電子的贏單率升到 80%，另外兩家客戶仍是 100%。](./win-rate-after-zh-Hans.png)
 
-![同樣兩張儀表盤卡片在改動前後的樣子：贏單率從 87.5% 變為 97.9%，客戶 Initech 的柱子從約 67% 升到 80%](./win-rate-before-after.webp)
+*改之後，按金額算。商機一筆沒變。*
 
-*左：改動前。右：改動後。儀表盤第二次繪製時客戶的順序變了，請按名稱對比：Initech 在左圖是第一根柱子，在右圖是中間那根。*
+這裡要提醒一句：贏單率一夜之間漲了十個百分點，看著像喜訊，其實只是換了演算法。看板和 AI 會一起換成新數字，但系統不會替你通知大家，**改口徑的那天，記得自己說一聲**。
 
-之所以能這樣，是因為兩邊都不儲存公式。儀表盤卡片說的是「顯示贏單率」，Agent 的請求說的是「給我贏單率」，公式只存在於指標裡。文件寫明瞭這條規則：報表和儀表盤[按名稱選取數字](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L18-L21)。
+## AI 遇到說不清的詞，會怎麼辦
 
-它也改變了你要評審的東西。說明是定義的一部分，所以這次改動讀起來就是一句銷售總監可以批准的話：「按商機條數」變成了「按商機金額」。Agent 拿到數字的同時也拿到這句話，因此可以告訴讀者這是哪一種贏單率。
+真實的公司裡，總有沒寫清楚的地方。我們試了三種：
 
-這次跳變本身值得提醒一句。贏單率一夜之間漲了十個點，看上去像好訊息，其實只是有人改了公式。凡是按名稱來查這個指標的讀者，系統都會一起更新；但它不會告訴他們，過去是用另一種方法算的。這個通知要由你來發。
+| 情況 | 系統給 AI 的指示 |
+|:--|:--|
+| 「贏單率」只有一條定義 | 用這條定義回答，並註明來源 |
+| 兩個部門各寫了一條「贏單率」 | 先問使用者指的是哪一條，**回答之前不要計算** |
+| 問「轉化率」，沒有人定義過 | 從原始記錄裡算，並**註明沒有使用統一口徑** |
 
-## 影子定義：只有儀表盤知道的口徑
+第三種最容易被忽略。照這條指示，AI 仍然會給你一個數字，只是多一句說明。看到這句話，就要知道：公式是 AI 自己選的。如果你們平時就把贏單率叫作轉化率，把這個叫法補進定義裡就行。
 
-表格最後一行，值得拿到你自己的系統裡查一查。示例的儀表盤上有一張叫 `Total Pipeline`（管道總額）的卡片，顯示 710,000。我們像 Agent 那樣去查 `total pipeline`，什麼也沒匹配到。
+第二種也要留意：同名的定義加進來時，系統沒有報警，要等到有人提問才會發現。
 
-原因在於規則寫在哪裡。這張卡片背後的共享指標，是全部商機的總額，贏單和丟單都算在內。「只算進行中的商機」這一條，是[卡片自己身上的篩選條件](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/examples/app-crm/src/dashboards/pipeline.dashboard.ts#L44-L53)。我們把它叫作**影子定義**：一條只存在於某張圖表裡的業務規則，人看得到它的結果，按名稱去查卻找不到它。這張卡片的問題，我們[已經提交給 ObjectStack 專案](https://github.com/objectstack-ai/objectstack/issues/42681)。
+## 看板上有的數字，AI 不一定找得到
 
-一家已經有語義層的公司，仍然會得到兩個數字，原因就在影子定義。人在螢幕上讀到 710,000。Agent 找不到叫這個名字的指標，被要求從記錄裡自己算，於是只能猜「總額」包含什麼。單單「pipeline」這個詞會引出什麼，[那次測試](/zh-Hant/blog/can-you-trust-the-ai-pipeline-number/)裡有寫。
+上面的看板還有一張卡片：在談商機總額 710,000。我們照 AI 的方式去查這個數，卻查不到。
 
-修起來很小。我們把篩選條件從卡片移到一個新指標裡，把 `pipeline` 和 `total pipeline` 登記為它的叫法，再讓卡片指向它。卡片仍然顯示 710,000，而 Agent 的查詢現在能找到這個指標，也回答 710,000。
+原因是「只算在談的」這個條件，寫在了卡片自己身上，沒有寫進統一的定義。截圖裡其實有線索：標題寫著「在談商機總額」，下面的小字卻是「商機金額合計」。人看得見結果，AI 卻不知道有這條規則，只好自己猜「總額」包含什麼。我們把條件挪進定義，看板的數字沒變，同樣的查詢也能查到 710,000 了。
 
-由此得到一條簡單的規則：說明*看哪一塊*的篩選（本季度、這個大區）可以留在圖表上；說明*這個數字是什麼意思*的篩選（只算進行中的商機、不含退款）應當寫進指標。
+這種藏在圖表裡的口徑，平時很難發現。哪些條件該寫進定義，辦法很簡單：只是換個範圍看，比如「本季度」「華東區」，留在圖表上沒關係；會改變數字含義的，比如「只算在談的」「扣掉退款」，就要寫進定義。
 
-## 兩個定義會引出提問，沒有定義只會貼標籤
+## 先挑三個數字，把口徑對齊
 
-人們很容易以為，有了語義層，Agent 只要拿不準就會問。在我們試過的三種情形裡，系統只在其中兩種讓它去問。
+不管你用哪家的軟體，都可以先做這幾步：
 
-**有兩個定義時，它會問**。我們以一個虛構的銷售運營團隊的名義，加了第二個資料集（一組有名稱的指標），裡面也有一個按金額計算的「贏單率」。查詢把兩個都列了出來，讓 Agent 去問使用者指的是哪一個，並且 `compute nothing until they answer`（使用者回答之前什麼都不要算）。請注意這是在什麼時候發現的：是在提問的時候。應用自帶的檢查讓兩個定義都通過了，沒有就重名發出警告。文件說，指標[在共享資料集中只定義一次，所以兩個儀表盤不可能對數字的含義有分歧](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/capabilities/analytics.mdx#L25)。只有一個定義時，這句話成立。在我們的測試裡，沒有什麼能阻止別人再加一個同名的定義；直接查詢時，兩者分別給出 87.5% 和 97.9%。我們沒有為它另建第二個儀表盤。
+1. 列出例會上最常提到的三個數字。
+2. 每個數字找兩個人，分別問「這是怎麼算的」。答案不一樣的，先挑出來。
+3. 請負責人定下演算法，寫成一句他願意簽字的話，再補上大家平時的叫法。
+4. 讓看板和 AI 都用這一條，然後兩邊各問一次，對一對。
 
-**差一點就匹配時，它通常會問**。`win rate by value`（按金額的贏單率）沒有完全匹配，但系統把我們的指標列為一種可能的讀法。它的指示是向用戶確認，除非這個問題需要一種該指標給不出的拆分。
+如果公司已經有資料倉儲，也在上面統一過指標，那麼全公司的報表繼續用它就好。dbt 這類工具同樣做到了[改一處，處處更新](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)，也[能讓 AI 來查](https://docs.getdbt.com/docs/dbt-ai/about-mcp)。不少報表工具也有類似的功能。把定義寫在業務系統裡，好處是不用另外同步資料，沒有資料倉儲的公司也能做；代價是隻管得到這一個系統裡的資料。兩邊都用的話，指定一處為準，另一處定期核對。
 
-**沒有定義時，它不會問**。對 `conversion rate`（轉化率）、`forecast`（預測）和 `quota attainment`（配額完成率），指示都是從記錄裡回答，並說明沒有使用受治理的指標。這個預設做法是合理的，因為大多數問題並不涉及指標。但有些團隊正是把贏單率叫作轉化率，而系統沒有提示兩者有關。這裡有兩件事能保護你：把大家真正在用的詞登記進去；看到「沒有使用受治理的指標」時，就把它讀作「公式是有人猜的」。
+## 它不能替你做的事
 
-## 支援資料倉儲語義層的理由
+- **不能替你選演算法。** 87.5% 和 97.9%，系統報出來時一樣篤定，不會告訴你哪個更合適。選哪個，要由人來定。
+- **不能保證 AI 照做。** 「先問使用者」「註明口徑」都是給 AI 的指示，我們沒有測真實的模型會不會每次都聽。
+- **不能修正資料。** 丟了的單子沒人去標記，哪種贏單率都會偏高。
 
-如果貴公司已經有資料倉儲（把各個系統的資料集中存放一份的地方），上面還有語義層，那麼做全公司的報表，它是更強的選擇，本文並不是讓你搬家的理由。
+另外，每個人能看到的商機不同，算出來的數字也會不同，這時口徑沒有問題，差別在權限。見 [AI 報出的各階段銷售管道金額，能信嗎？](/zh-Hant/blog/can-you-trust-the-ai-pipeline-number/)。
 
-- **它給出同樣的承諾，覆蓋更多資料**。dbt 是資料團隊用來在資料倉儲里加工資料的工具。它的文件說，指標定義一旦改變，[凡是用到它的地方都會重新整理](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)。它的指標定義在團隊於倉庫中建好的資料模型之上，而不是在某一個應用裡面。
-- **它同樣向 Agent 開放**。dbt 提供[面向 AI 工具的連線](https://docs.getdbt.com/docs/dbt-ai/about-mcp)，其中包括查詢它的語義層。該頁面說，這讓 AI 工具能以一致、受治理的方式訪問指標。
-- **歷史資料在那裡有歸宿**。公司通常把過去的資料存在倉庫裡，所以去年的數字可以在那裡重新計算。兩種做法都不會替你保留舊公式：dbt 的頁面說，改過的定義會在各處重新整理；在我們的測試裡，舊公式也被替換掉了。
-
-本體語義層多出來的，是位置。指標就在產生商機的應用裡，用的是即時記錄，和「誰能看到這些記錄」的規則在同一個地方。這些規則我們這次沒有測。這個位置適合運營類問題，比如銷售主管問本週的情況，也適合根本沒有資料倉儲的公司。很多公司會兩者並用。這樣的話，兩層對贏單率的定義必須一致，而這又是一個要由人來做的決定。
-
-## 指標口徑怎麼統一：先花一小時
-
-1. 列出各團隊在會上最常引用的十個數字。
-2. 每個數字找兩個人問公式。凡是對不上的，都是你還沒有的定義。
-3. 對儀表盤上的每個數字，查清它的規則寫在哪裡。寫在圖表裡的，就是影子定義。
-4. 每個數字寫一個指標，配上負責人願意簽字的說明，以及大家對它的叫法。
-5. 讓儀表盤和 Agent 都指向這個指標，再把兩邊的答案對一次。
-
-## 它解決不了的事
-
-- **它不替你定公式**。系統給出 87.5% 和給出 97.9% 時同樣篤定。真正的工作是選擇。
-- **它不控制模型**。提問、貼標籤、註明來源，都是給 Agent 的指示。模型是否照做，我們沒有測。
-- **它攔不住第二個定義**。在我們的測試裡，直到有人提問之前，沒有任何東西指出兩個資料集裡有同名指標。
-- **它不會修正資料**。丟了單卻沒人標記，每一種贏單率都會偏高。
-- **我們測的場景很窄**。一個管理員賬號，一類記錄，十二條示例商機，一臺開發伺服器。沒有測大數據量、跨多個系統的指標、其他報表工具，也沒有測權限更小的第二個使用者。
-
-## 把你的 Agent 指向它
-
-這些定義是應用裡的純文本，編碼 Agent 可以起草，人可以逐行評審。[把你的 Agent 指向 ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/)，把第 1 步的清單給它，讓它為每個數字寫一個指標。先讀說明，再讀公式。CRM 裡的 AI 從哪裡起步，見[Agent 如何在現有權限內讀取客戶資料](/zh-Hant/blog/crm-ai-understands-customers/)。
+下次例會之前，先挑一個數字，問兩個人它是怎麼算的。如果答案不一樣，就從它開始。
 
 {/* the-proof */}
-## 證據
+## 實測依據
 
-2026-12-21 在 ObjectStack **19.0.0** 上測量。所有呼叫都由腳本發出。響應只保留了相關欄位；`…` 表示有刪節。
+2026 年 12 月 30 日在 ObjectStack 19.0.0 上實測，共十二筆示例商機，全程使用同一個管理員賬號。沒有真實的 AI 模型參與：AI 會發出的查詢由腳本按同樣的格式傳送，看板用瀏覽器開啟。每種情況都用全新的資料庫重做一遍。開頭故事裡的 58.3% 是我們按同一份資料算出來的，不是某個 AI 的實際回答。
 
-```text
-$ npm view @objectstack/cli dist-tags
-{ next: '19.0.0', latest: '19.0.0' }
-$ npx os --version
-@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
-```
+沒有測的有：大量資料、跨多個系統的指標、其他報表工具，以及權限更小的賬號。
 
-### 準備
+<details>
+<summary>給技術人員：定義、查詢和返回原文</summary>
 
-取自標籤 `@objectstack/cli@19.0.0`（提交 [`da04932`](https://github.com/objectstack-ai/objectstack/commit/da0493279e71916fb1506074897406f95cd3b65c)）的 CRM 示例，把其中的 `workspace:*` 依賴設為 `19.0.0`，並去掉測試。在 `src/datasets/opportunity.dataset.ts` 中加了三個度量：
+**定義。** 寫在應用的資料集檔案裡。兩個中間值 `won_deals` 和 `decided_deals` 是帶篩選條件的計數。
 
 ```typescript
-{
-  name: 'won_deals', label: 'Deals Won', aggregate: 'count',
-  filter: { stage: 'closed_won' },
-  description: 'How many opportunities are Closed Won.',
-},
-{
-  name: 'decided_deals', label: 'Deals Decided', aggregate: 'count',
-  filter: { stage: { $in: ['closed_won', 'closed_lost'] } },
-  description: 'How many opportunities have an outcome: Closed Won or Closed Lost.',
-},
-{
-  name: 'win_rate', label: 'Win Rate', format: '0.0%',
+{ name: 'won_deals', label: '贏單數', aggregate: 'count', filter: { stage: 'closed_won' } },
+{ name: 'decided_deals', label: '有結果的商機數', aggregate: 'count',
+  filter: { stage: { $in: ['closed_won', 'closed_lost'] } } },
+{ name: 'win_rate', label: '贏單率', format: '0.0%',
   derived: { op: 'ratio', of: ['won_deals', 'decided_deals'] },
-  description: 'Deals won divided by deals decided (won plus lost), by number of deals. Open deals are left out.',
-  synonyms: ['close rate', '贏單率'],
-},
+  description: '贏單的筆數，除以有結果（贏單加丟單）的筆數。還在談的不算。',
+  synonyms: ['成交率', '贏單比例'] },
 ```
 
-在 `src/dashboards/pipeline.dashboard.ts` 中加了兩張卡片，都不帶公式，也不帶篩選：
+看板卡片只按名稱引用：`dataset: 'sales_deal_metrics', values: ['win_rate']`。這是平台[寫明的規則](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L18-L21)。
 
-```typescript
-{ id: 'win_rate', type: 'metric', title: 'Win Rate',
-  dataset: 'crm_opportunity_metrics', values: ['win_rate'], layout: { x: 6, y: 6, w: 6, h: 2 } },
-{ id: 'win_rate_by_account', type: 'bar', title: 'Win Rate by Account',
-  dataset: 'crm_opportunity_metrics', dimensions: ['account'], values: ['win_rate'], layout: { x: 6, y: 8, w: 6, h: 4 } },
-```
-
-然後執行 `npx os dev --fresh -p 3491`，它會寫入一個用完即棄的資料庫。腳本以開發管理員身份登入，建立訪問金鑰，再向 `/api/v1/mcp` 傳送 JSON-RPC `tools/call` 請求。無介面的 Chromium 用同一賬號開啟儀表盤。
-
-### 1. 兩處同一個數字
+**原始資料**，按階段彙總（`aggregate_records`）：
 
 ```text
-# list_datasets {"terms":["win rate"]}
-"nextStep": { "decision": "one_measure", "terms": ["win rate"],
-  "note": "\"win rate\" equals one measure: Win Rate (dataset: Opportunity Metrics), … Answer with query_dataset
-           using that measure, and cite the answer's sourceLine as its source." }
-
-# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["win_rate"]}}
-"rows": [ { "won_deals": 7, "decided_deals": 8, "win_rate": 0.875 } ], …
-"sourceLine": "Metric: Win Rate (dataset: Opportunity Metrics)"
-
-# the same, with "dimensions":["account"]
-Acme Corp 1 · Globex Ltd 1 · Initech 0.6666666666666666
-
-# text of the dashboard page
-Total Pipeline
-710,000
-…
-Win Rate
-87.5%
+初步接觸  1 筆   80,000
+需求確認  2 筆  510,000
+方案報價  1 筆  120,000
+贏單      7 筆  690,000
+丟單      1 筆   15,000
 ```
 
-`list_datasets {"terms":["close rate"]}` 返回 `one_measure`，是同一個指標。
+7/8 = 87.5%，7/12 = 58.3%，690,000/705,000 = 97.9%，690,000/1,415,000 = 48.8%。
 
-### 2. 不用指標時拿到的原料
+**改口徑前後**，通過 `/api/v1/mcp` 呼叫 `query_dataset`：
 
 ```text
-# aggregate_records {"objectName":"crm_opportunity","groupBy":["stage"],
-#   "aggregations":[{"function":"count","alias":"deals"},{"function":"sum","field":"amount","alias":"amount"}]}
-prospecting     deals 1   amount  80000
-qualification   deals 2   amount 510000
-proposal        deals 1   amount 120000
-closed_won      deals 7   amount 690000
-closed_lost     deals 1   amount  15000
-"line": "Source: Opportunities (crm_opportunity); count, sum of Deal Value; grouped by Stage; 12 records; only records visible to you."
+按筆數  {"won_deals":7,"decided_deals":8,"win_rate":0.875}
+按金額  {"won_amount":690000,"decided_amount":705000,"win_rate":0.9787234042553191}
+來源    指標：贏單率（資料集：商機指標）
 ```
 
-這裡把各行排成了表格，實際響應是 JSON。我們做的除法：7/8 = 87.5%，7/12 = 58.3%，690,000/705,000 = 97.9%，690,000/1,415,000 = 48.8%。
-
-### 3. 同一個名稱，兩個定義
-
-第二個資料集 `crm_sales_ops` 有自己的 `win_rate`，即贏單金額除以有結果的金額。`npx os validate` 以 `✓ Validation passed` 結束，有三條警告，沒有一條提到重名。然後：
+**系統給 AI 的指示**，`list_datasets` 返回的原文，有刪節：
 
 ```text
-# list_datasets {"terms":["win rate"]}
-"nextStep": { "decision": "several_measures", "terms": ["win rate"],
-  "note": "\"win rate\" equals several measures: Win Rate (dataset: Opportunity Metrics); Win Rate (dataset: Sales Ops).
-           Ask the user which one they mean, listing each one's label, dataset label and description; do not pick one,
-           and compute nothing until they answer." }
+贏單率，一條定義  「贏單率」只等於一個指標：贏單率（資料集：商機指標）……用 query_dataset 按這個指標回答，並引用返回的 sourceLine 作為來源。
+贏單率，兩條定義  「贏單率」等於多個指標……先問使用者指的是哪一個，列出每一個的名稱、所屬資料集名稱和說明；不要替使用者選，使用者回答前不要計算。
+轉化率，沒有定義  「轉化率」沒有匹配任何指標，也沒有可能的候選。改用物件查詢工具……回答，並在回答中註明未使用治理指標（非指標口徑）。
 ```
 
-直接查詢時，一個數據集給出 `0.875`，另一個給出 `0.9787234042553191`。進入下一步之前，我們刪掉了第二個資料集。
+加入第二條同名定義後，`os validate` 仍然通過，沒有提到重名。
 
-### 4. 改一處
+**在談商機總額。** 篩選條件寫在卡片上時，用這個名稱查詢，返回「沒有匹配任何指標」。把條件移進新指標 `open_amount` 後，查詢返回 `{"open_amount":710000}`，看板仍顯示 710,000。ObjectStack 自帶的 CRM 示例在 19.0.0 裡也有同樣的問題，[提交](https://github.com/objectstack-ai/objectstack/issues/42681)後已在開發中的版本里修好。
 
-```diff
--      name: 'won_deals',
--      label: 'Deals Won',
--      aggregate: 'count',
-+      name: 'won_amount',
-+      label: 'Amount Won',
-+      aggregate: 'sum',
-+      field: 'amount',
-…
--      derived: { op: 'ratio', of: ['won_deals', 'decided_deals'] },
-+      derived: { op: 'ratio', of: ['won_amount', 'decided_amount'] },
-…
--        'Deals won divided by deals decided (won plus lost), by number of deals. Open deals are left out.',
-+        'Amount won divided by amount decided (won plus lost), by deal value. Open deals are left out.',
-```
+**改口徑時改了什麼。** 公式和它用到的兩個中間值，從計數換成金額合計。看板檔案沒有改。
 
-`git diff --stat`：`1 file changed, 12 insertions(+), 10 deletions(-)`。開發伺服器在儲存時重新構建，資料庫不變。
+dbt 的文件讀取於 2026 年 12 月 21 日。
 
-```text
-# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["win_rate"]}}
-"rows": [ { "won_amount": 690000, "decided_amount": 705000, "win_rate": 0.9787234042553191 } ]
-
-# with "dimensions":["account"]
-Acme Corp 1 · Globex Ltd 1 · Initech 0.8
-
-# text of the dashboard page
-Win Rate
-97.9%
-```
-
-上文的圖片來自第二次執行：兩個版本各用一個全新的資料庫，數字相同。
-
-### 5. 沒有定義，以及影子定義
-
-```text
-# list_datasets {"terms":["conversion rate"]}
-"nextStep": { "decision": "no_measure", "terms": ["conversion rate"],
-  "note": "\"conversion rate\" equals no measure and has no possible reading. Answer with the object query tools
-           (query_records, aggregate_records) and say in the answer that no governed metric was used." }
-```
-
-`forecast`、`quota attainment` 和 `total pipeline` 得到同樣的回答。`win rate by value` 得到 `candidates_only`，Win Rate 被列為可能的讀法。那段提示先要求兩項檢查（從更長的短語裡截下來的詞要重新查一次；資料集給不出的拆分要從記錄裡回答），其餘情況則要求 `ask the user which one they mean`（問使用者指的是哪一個）。隨後，我們把篩選條件從卡片移進指標：
-
-```diff
-# src/dashboards/pipeline.dashboard.ts, tile total_pipeline
--      filter: { stage: { $nin: ['closed_won', 'closed_lost'] } },
-       dataset: 'crm_opportunity_metrics',
--      values: ['total_amount'],
-+      values: ['open_pipeline'],
-
-# src/datasets/opportunity.dataset.ts
-+      name: 'open_pipeline',
-+      label: 'Open Pipeline',
-+      aggregate: 'sum',
-+      field: 'amount',
-+      filter: { stage: { $nin: ['closed_won', 'closed_lost'] } },
-…
-+      synonyms: ['total pipeline', 'pipeline'],
-```
-
-```text
-# list_datasets {"terms":["total pipeline"]}
-"decision": "one_measure" … "Open Pipeline (dataset: Opportunity Metrics)"
-# query_dataset {"datasetName":"crm_opportunity_metrics","selection":{"measures":["open_pipeline"]}}
-"rows": [ { "open_pipeline": 710000 } ]
-# text of the dashboard page
-Total Pipeline
-710,000
-```
-
-### 出處
-
-- 19.0.0 標籤下的 ObjectStack 文件：[在指標與記錄之間如何選擇的規則](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L380-L397)、[資料集參考](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/references/ui/dataset.mdx#L11-L21)、[分析功能概覽](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/capabilities/analytics.mdx#L25)。
-- dbt 文件，2026-12-21 讀取：[dbt Semantic Layer](https://docs.getdbt.com/docs/use-dbt-semantic-layer/dbt-sl)、[About the dbt MCP server](https://docs.getdbt.com/docs/dbt-ai/about-mcp)。
+</details>
