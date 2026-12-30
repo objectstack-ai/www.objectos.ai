@@ -138,8 +138,9 @@ const en: HomeCopy = {
   shotsNote: 'Recorded in a real running system. People and data are fictional.',
   steps: [
     {
-      title: 'Say what you need. AI builds it. You approve it.',
-      body: 'Describe the app in plain words. AI drafts the tables, the board and the menu. People get it once you have reviewed and published it.',
+      title: 'AI builds it. You review and edit on screen, then publish.',
+      body: 'Describe the app in plain words. AI drafts the tables, the board and the menu. If something is off, ask AI to change it, or change it yourself on screen. People get it once you publish.',
+      code: 'Apps that developers write with tools like Claude Code go to a test system first, where you can open and review them too. Edit tables, reports and menus on screen. Developers pull the edits into the code, and AI carries on from there.',
       note: 'Built into paid ObjectOS Cloud plans, a preview on Enterprise',
       link: 'Build apps with AI',
       shots: [{ alt: 'The request written to AI: devices, loans, and a board of loans by status' }, { alt: 'The equipment loan board AI built' }],
@@ -198,8 +199,9 @@ const ja: HomeCopy = {
   shotsNote: '実際に動いているシステムの画面です。人物とデータは架空のものです。',
   steps: [
     {
-      title: '必要なことを伝える。AI が作る。承認して公開する。',
-      body: '普段の言葉で書けば、AI が表、ボード、メニューを下書きします。あなたが確認して公開するまで、社員には届きません。',
+      title: 'AI が作る。画面で確認して直し、公開する。',
+      body: '普段の言葉で書けば、AI が表、ボード、メニューを下書きします。違うところは AI に直してもらうか、自分で画面上で直します。あなたが公開するまで、社員には届きません。',
+      code: '開発者が Claude Code などのツールで書いたアプリも、テスト環境に送れば、開いて確認できます。表、レポート、メニューを画面で直し、その変更をコードに取り込めば、AI がその続きを書きます。',
       note: 'ObjectOS Cloud の有料プランに内蔵、Enterprise ではプレビュー',
       link: 'AI でアプリを作る',
       shots: [{ alt: 'AI への依頼文（英語）：機器の登録、貸出の登録、状態別のボード' }, { alt: 'AI が作った機器貸出のボード（画面は英語）' }],
@@ -258,8 +260,9 @@ const de: HomeCopy = {
   shotsNote: 'Aufgenommen in einem laufenden System. Personen und Daten sind erfunden.',
   steps: [
     {
-      title: 'Sie sagen, was Sie brauchen. KI baut es. Sie geben es frei.',
-      body: 'Beschreiben Sie die App in eigenen Worten. KI entwirft Tabellen, Board und Menü. Nutzen kann sie das Team erst, wenn Sie geprüft und veröffentlicht haben.',
+      title: 'KI baut es. Sie prüfen und ändern am Bildschirm und geben es frei.',
+      body: 'Beschreiben Sie die App in eigenen Worten. KI entwirft Tabellen, Board und Menü. Passt etwas nicht, lassen Sie es die KI ändern oder ändern es selbst am Bildschirm. Nutzen kann das Team die App erst, wenn Sie sie veröffentlichen.',
+      code: 'Auch Apps, die Entwickler mit Werkzeugen wie Claude Code schreiben, können Sie prüfen: Sie kommen zuerst auf ein Testsystem, und dort öffnen Sie sie. Tabellen, Berichte und Menüs ändern Sie am Bildschirm, die Änderungen werden in den Code geholt, und die KI schreibt dort weiter.',
       note: 'In den kostenpflichtigen Cloud-Plänen enthalten, auf Enterprise als Vorschau',
       link: 'Apps mit KI bauen',
       shots: [{ alt: 'Die Anfrage an die KI (auf Englisch): Geräte, Ausleihen und ein Board nach Status' }, { alt: 'Das von KI gebaute Board für Geräteausleihen (Oberfläche auf Englisch)' }],
@@ -318,8 +321,9 @@ const es: HomeCopy = {
   shotsNote: 'Grabado en un sistema real en funcionamiento. Las personas y los datos son ficticios.',
   steps: [
     {
-      title: 'Di qué necesitas. La IA lo crea. Tú lo apruebas.',
-      body: 'Describe la app con tus palabras. La IA prepara las tablas, el tablero y el menú. El equipo la recibe cuando la has revisado y publicado.',
+      title: 'La IA lo crea. Tú lo revisas, lo ajustas en pantalla y lo publicas.',
+      body: 'Describe la app con tus palabras. La IA prepara las tablas, el tablero y el menú. Si algo no encaja, pide a la IA que lo cambie o cámbialo tú en pantalla. El equipo la recibe cuando la publicas.',
+      code: 'Las apps que los desarrolladores escriben con herramientas como Claude Code van primero a un sistema de pruebas, y ahí también las puedes revisar. Cambia tablas, informes y menús en pantalla. Los desarrolladores llevan los cambios al código y la IA sigue desde ahí.',
       note: 'Incluido en los planes de pago de ObjectOS Cloud, en vista previa en Enterprise',
       link: 'Crear apps con IA',
       shots: [{ alt: 'La petición a la IA (en inglés): equipos, préstamos y un tablero por estado' }, { alt: 'El tablero de préstamos de equipos que creó la IA (interfaz en inglés)' }],
@@ -378,8 +382,9 @@ const fr: HomeCopy = {
   shotsNote: 'Filmé dans un système réel en fonctionnement. Les personnes et les données sont fictives.',
   steps: [
     {
-      title: 'Dites ce qu’il vous faut. L’IA le crée. Vous l’approuvez.',
-      body: 'Décrivez l’appli avec vos mots. L’IA prépare les tables, le tableau et le menu. L’équipe y accède une fois que vous avez relu et publié.',
+      title: 'L’IA le crée. Vous relisez, ajustez à l’écran, puis publiez.',
+      body: 'Décrivez l’appli avec vos mots. L’IA prépare les tables, le tableau et le menu. Si quelque chose ne va pas, demandez à l’IA de le corriger ou corrigez-le vous-même à l’écran. L’équipe y accède une fois que vous avez publié.',
+      code: 'Les applis que les développeurs écrivent avec des outils comme Claude Code vont d’abord sur un système de test, où vous pouvez aussi les relire. Modifiez tables, rapports et menus à l’écran. Les développeurs récupèrent ces modifications dans le code, et l’IA continue à partir de là.',
       note: 'Inclus dans les offres payantes d’ObjectOS Cloud, en préversion sur Enterprise',
       link: 'Créer des applis avec l’IA',
       shots: [{ alt: 'La demande adressée à l’IA (en anglais) : appareils, prêts et tableau par statut' }, { alt: 'Le tableau des prêts d’appareils créé par l’IA (interface en anglais)' }],
@@ -438,8 +443,9 @@ const ko: HomeCopy = {
   shotsNote: '실제로 운영되는 시스템을 녹화한 화면입니다. 인물과 데이터는 가상입니다.',
   steps: [
     {
-      title: '필요한 것을 말하면 AI가 만들고, 당신이 승인합니다',
-      body: '평소 쓰는 말로 적으면 AI가 표, 보드, 메뉴의 초안을 만듭니다. 검토하고 게시해야 직원들이 쓸 수 있습니다.',
+      title: 'AI가 만들고, 화면에서 검토하고 고친 뒤 게시합니다',
+      body: '평소 쓰는 말로 적으면 AI가 표, 보드, 메뉴의 초안을 만듭니다. 맞지 않는 부분은 AI에게 고쳐 달라고 하거나 화면에서 직접 고칩니다. 게시해야 직원들이 쓸 수 있습니다.',
+      code: '개발자가 Claude Code 같은 도구로 작성한 앱도 테스트 환경에 올리면 열어서 검토할 수 있습니다. 표, 보고서, 메뉴를 화면에서 고치고 그 변경을 코드로 가져오면, AI가 이어서 작성합니다.',
       note: 'ObjectOS Cloud 유료 플랜에 내장, Enterprise에서는 프리뷰',
       link: 'AI로 앱 만들기',
       shots: [{ alt: 'AI에게 보낸 요청(영어): 장비 등록, 대여 등록, 상태별 보드' }, { alt: 'AI가 만든 장비 대여 보드(화면은 영어)' }],

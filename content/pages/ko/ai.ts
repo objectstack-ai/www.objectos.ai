@@ -65,6 +65,15 @@ const page = {
       shots: [{ image: 'ai-en/devices', alt: '장비 목록: 자산 번호, 분류, 대여 가능 여부가 있는 다섯 건(영어 화면)' }],
     },
     {
+      title: 'AI가 쓴 코드도 화면에서 검토하고 고칩니다',
+      body: '개발자가 Claude Code 같은 도구로 앱을 작성해 테스트 환경에 올리면, 열어서 바로 볼 수 있습니다. 열 이름이 틀렸거나 필드가 빠졌으면 화면에서 직접 고치세요. 변경을 코드로 가져오면 고친 줄만 바뀌고, AI가 거기서 이어서 작성합니다.',
+      note: '테이블, 목록, 보고서, 대시보드, 메뉴, 번역은 양방향으로 동기화됩니다. 흐름, 페이지, 권한은 따로 두며 동기화되지 않습니다. 플랫폼 19.1 버전부터.',
+      shots: [
+        { image: 'ai-en/edit', phone: 'right', caption: '화면에서: ‘Issue’ 열을 ‘Symptom’으로 바꾸고 ‘Engineer’ 열을 추가', alt: 'Studio에서 수리 목록을 편집: 첫 번째 열 이름이 Symptom으로 바뀌고 끝에 Engineer 열이 추가됨(영어 화면)' },
+        { image: 'ai-en/code', phone: 'whole', caption: '코드에서는: 고친 줄만 바뀜', alt: '코드 비교: Symptom 줄이 바뀌고 Engineer 줄이 추가되었으며 나머지는 그대로' },
+      ],
+    },
+    {
       title: '숫자가 필요하면 물어보세요',
       body: '보고서를 기다릴 필요가 없습니다. AI가 시스템의 데이터로 계산하고, 기간과 범위와 숫자의 출처를 알려 줍니다.',
       shots: [{ image: 'ai-en/ask', phone: 'whole', alt: '지난 12개월 동안 영업 담당자별 수주 건수를 AI가 기간과 출처와 함께 답함(영어 화면)' }],

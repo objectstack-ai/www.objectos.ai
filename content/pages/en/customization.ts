@@ -61,6 +61,15 @@ const page = {
       shots: [{ image: 'customization-en/restore', phone: 'whole', alt: 'The large deal approval is marked Overrides HotCRM, taken from HotCRM 7.1.0, with a button to restore the package original', caption: 'The Large Deal Approval after a change: open the mark to restore it' }],
     },
     {
+      title: 'For apps you build: you and AI can both make changes',
+      body: 'Developers keep AI working on the code while the business team changes lists and reports on screen. Nobody waits. Changes in different places are merged. If both changed the same place, both versions are kept and a person decides.',
+      note: 'Tables, lists, reports, dashboards, menus and translations sync both ways. Flows, pages and permissions are kept separately and do not sync. From platform version 19.1.',
+      shots: [
+        { image: 'customization-en/rename', phone: 'right', caption: 'On screen: “Equipment” is renamed “Machine”', alt: 'Editing a field of the repair ticket in Studio: its label changes from Equipment to Machine' },
+        { image: 'customization-en/merged', phone: 'whole', caption: 'Merged in the code: the name changed on screen, and the “Cost” field added in code', alt: 'The merged code: the lines for Machine and Cost are both highlighted in green' },
+      ],
+    },
+    {
       title: 'See what an upgrade will touch',
       body: 'When a new version is out, you can list what it changes before you install it. If it changes the type of a field, or seems to rename one, it goes ahead only after you confirm. Fields the new version drops are listed, and their data is not deleted.',
       points: {

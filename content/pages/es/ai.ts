@@ -65,6 +65,15 @@ const page = {
       shots: [{ image: 'ai-en/devices', alt: 'Lista de equipos: cinco elementos con número de inventario, categoría y si se pueden prestar (pantalla en inglés)' }],
     },
     {
+      title: 'La IA escribe el código y tú lo revisas y ajustas en pantalla',
+      body: 'Los desarrolladores escriben una app con una herramienta como Claude Code y la envían a un sistema de pruebas. Tú la abres y la miras. ¿Una columna tiene mal el nombre o falta un campo? Cámbialo en pantalla. Los cambios pasan al código, solo cambian las líneas que tocaste y la IA sigue desde ahí.',
+      note: 'Las tablas, listas, informes, paneles, menús y traducciones se sincronizan en ambos sentidos. Los flujos, las páginas y los permisos se guardan aparte y no se sincronizan. Desde la versión 19.1 de la plataforma.',
+      shots: [
+        { image: 'ai-en/edit', phone: 'right', caption: 'En pantalla: «Issue» pasa a ser «Symptom» y se añade la columna «Engineer»', alt: 'Edición de la lista de reparaciones en Studio: la primera columna se llama ahora Symptom y al final hay una columna nueva, Engineer (pantalla en inglés)' },
+        { image: 'ai-en/code', phone: 'whole', caption: 'En el código: solo cambian las líneas que tocaste', alt: 'Diferencias en el código: la línea de Symptom ha cambiado, la de Engineer es nueva y el resto sigue igual' },
+      ],
+    },
+    {
       title: '¿Necesitas un dato? Pregunta',
       body: 'Sin esperar un informe. La IA lo calcula con los datos de tu sistema y te dice el periodo, el alcance y de dónde sale la cifra.',
       shots: [{ image: 'ai-en/ask', phone: 'whole', alt: 'La IA responde cuántas ventas cerró cada comercial en los últimos 12 meses, con el periodo y la fuente (pantalla en inglés)' }],
