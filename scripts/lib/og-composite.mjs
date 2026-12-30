@@ -180,7 +180,7 @@ async function setTitle(sharp, title, locale, color) {
 
 // ─── Brand ──────────────────────────────────────────────────────────────────
 
-/** The ObjectOS mark (public/logo.svg) and the wordmark beside it. */
+/** The ObjectOS mark on its tile (public/logo.svg) and the wordmark beside it. */
 async function setBrand(sharp, root, color) {
   const logo = readFileSync(path.join(root, 'public', 'logo.svg'));
   const { width: logoWidth } = await sharp(logo).metadata();

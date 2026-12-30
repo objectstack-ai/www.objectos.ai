@@ -17,8 +17,8 @@ const page = {
     heroTitle: p.t1,
     lead:
       `${p.t2}这一页说清这个词在这里指什么。本体是你的业务里那份由运行时直接执行的定义：以类型化元数据写在你的仓库里，编译成一个工件，然后运行——数据库、API、界面和 Agent 工具都从它派生，定义本身在每一次调用时被强制执行。同时写给做选择的人和写定义的 Agent。`,
-    primary: { label: '把你的 Agent 指向 ObjectStack', href: '/en/agent-developer/' },
-    secondary: { label: '看它与其他方案的对比', href: '/en/compare/' },
+    primary: { label: '预约演示', href: '/en/contact/' },
+    secondary: { label: '把你的 Agent 指向 ObjectStack', href: '/en/agent-developer/' },
     metrics: [
       { value: '6 类', label: '核心由六类东西构成：对象与字段、关系、动作、权限、流程、Agent 与工具定义' },
       { value: '4 种投影', label: '视图、仪表盘、应用和翻译——同样用元数据编写、过同一道门禁，但不是本体的一部分' },

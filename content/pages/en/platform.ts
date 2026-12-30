@@ -11,8 +11,8 @@ const page = {
     eyebrow: 'Platform',
     heroTitle: 'Everything a business system needs. Ready for production.',
     lead: `Your agent describes the business as one typed ObjectStack ontology. The open ObjectStack runtime derives the database, APIs, permission-aware screens, automated processes, approval queues, and dashboards, enforcing governance on every call. ${p.t4}`,
-    primary: { label: 'Point your agent at ObjectStack', href: '/en/agent-developer/' },
-    secondary: { label: 'Compare editions and pricing', href: '/en/pricing/' },
+    primary: { label: 'Book a demo', href: '/en/contact/' },
+    secondary: { label: 'Point your agent at ObjectStack', href: '/en/agent-developer/' },
     metrics: [
       { value: '12', label: 'Typed primitives in the runtime vocabulary, from objects and permissions to AI tools and datasources' },
       { value: '6', label: 'Capability areas, from data modeling to analytics' },
@@ -96,11 +96,11 @@ export const Order = ObjectSchema.create({
         eyebrow: 'Built for AI',
         title: 'Designed to be written by agents, reviewed by people',
         copy:
-          `Every ObjectStack capability above is defined as metadata, which is what makes metadata driven development work when the author is an AI: a whole-context definition, readable diffs, and runtime enforcement. ObjectOS, ${p.descriptor}, adds the in-app AI Builder and Ask on top of that open mechanism, with AI governance on Enterprise and hosted or self-managed delivery.`,
+          `Every ObjectStack capability above is defined as metadata, which is what makes metadata driven development work when the author is an AI: a whole-context definition, readable diffs, and runtime enforcement. ObjectOS comes in three editions, ${p.descriptor}. Cloud has Ask built in, and AI app building from the Team plan. Enterprise runs on your own servers with Ask and AI governance built in, and AI app building in preview.`,
         items: [
           {
             title: 'AI Build & Ask',
-            body: 'In ObjectOS Cloud and Enterprise, describe a change in natural language and review the diff, or ask questions over live business data — always inside the signed-in user’s permissions.',
+            body: 'Describe a change in natural language and review the diff, or ask questions over live business data — always inside the signed-in user’s permissions. Ask is in ObjectOS Cloud and Enterprise; app building comes with Cloud’s Team plan and is a preview on Enterprise.',
             meta: 'Guide',
             href: '/en/ai/',
           },

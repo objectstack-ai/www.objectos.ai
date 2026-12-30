@@ -18,8 +18,8 @@ const page = {
     heroTitle: p.t1,
     lead:
       `${p.t2} This page is what the word means here. The ontology is the definition of your business that the runtime executes: authored as typed metadata in your repository, compiled into one artifact, and run — the database, API, UI and agent tools are derived from it, and the definition is enforced on every call. Written for the person who chooses and for the agent that writes.`,
-    primary: { label: 'Point your agent at ObjectStack', href: '/en/agent-developer/' },
-    secondary: { label: 'See how it compares', href: '/en/compare/' },
+    primary: { label: 'Book a demo', href: '/en/contact/' },
+    secondary: { label: 'Point your agent at ObjectStack', href: '/en/agent-developer/' },
     metrics: [
       { value: '6 kinds', label: 'of thing in the core: objects and fields, relations, actions, permissions, flows, and agent and tool definitions' },
       { value: '4 projections', label: 'Views, dashboards, apps and translations — authored in metadata and validated by the same gate, but not part of the ontology' },
