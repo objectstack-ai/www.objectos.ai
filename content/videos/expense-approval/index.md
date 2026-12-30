@@ -7,7 +7,10 @@ category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/pN7G3TQWvxU
+    published_at: 2026-12-30
 duration: 49
 video:
   url: https://media.objectos.ai/expense-approval/en/66cdf19007-1080p.mp4
