@@ -10,10 +10,10 @@ cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 65
 video:
-  url: https://media.objectos.ai/build-as-code/zh-Hans/552d7e86e8-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 60165056
+  url: https://media.objectos.ai/build-as-code/zh-Hans/9f7cfeb875-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 19425419
 date: 2026-12-24
 ---
 
@@ -25,6 +25,8 @@ date: 2026-12-24
 - 把整个应用导出成一个文件，放进 Git
 - 让 Claude Code 连上来，加一个字段
 - 改动先存成草稿，检查通过，由人发布
+
+应用的文件放在自己的仓库里、想和界面来回同步的，可以看[在界面上改，代码跟着变](/zh-Hans/videos/code-and-studio/)。
 
 ## 文字稿
 

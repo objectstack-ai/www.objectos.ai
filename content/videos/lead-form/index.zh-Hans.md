@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 45
 video:
-  url: https://media.objectos.ai/lead-form/zh-Hans/9598d0bb08-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 49772959
+  url: https://media.objectos.ai/lead-form/zh-Hans/6a3069d64f-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 14814979
 ---
 
 客户在官网留了言，如果没人马上接住，线索就凉了。这支短片看一条留言怎么从官网走到销售手里，中间不用人转手。

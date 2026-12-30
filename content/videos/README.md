@@ -26,7 +26,7 @@ content/topics/
 | 一支片子 | `/zh-Hans/videos/discount-approval/` |
 | 一个专题 | `/zh-Hans/videos/series/sales/` |
 | 一门课程 | `/zh-Hans/courses/build-first-app/` |
-| 成片文件 | `media.objectos.ai/<片子>/<语言>/<版本>-2160p.mp4` |
+| 成片文件 | `media.objectos.ai/<片子>/<语言>/<版本>-1080p.mp4` |
 
 片子和文件的地址里都没有分类，所以以后换分类、进课程，链接都不会断。文件夹名就是网址，发布以后不要改。
 
@@ -79,6 +79,8 @@ content/topics/
 pnpm videos cover discount-approval zh-Hans
 ```
 
+产品画面从录屏时的原始截图上按原尺寸截，至少 930×920；再小就要放大，封面会发虚，脚本会拒绝。
+
 封面用在视频列表、播放器和分享卡片，发到各平台也用这一张。改了 `hook` 或分类，要重画一次。
 
 ## 发布一支片子
@@ -90,7 +92,13 @@ pnpm videos upload discount-approval zh-Hans /path/to/film.mp4
 pnpm videos release discount-approval zh-Hans
 ```
 
-`upload` 把原片传到 R2，不重新压缩，核对线上文件的大小，填好时长和地址，状态仍是草稿。它打印的地址点开就能播。`release` 把状态改成发布，日期是当天。两步的改动都提成 PR。
+官网放 1080p，不放 4K 原片：原片留在素材库（不公开的 R2 桶 `objectos-video-library`），先用 `objectstack-ai/objectstack` 仓库的命令转出一份，再把这一份交给 `upload`：
+
+```bash
+node docs/screenshots/product-demo/web-copy.mjs /path/to/film-4k.mp4 /path/to/film.mp4
+```
+
+`upload` 不再压缩，收到 4K 文件会拒绝。它把文件传到 R2，核对线上文件的大小，填好时长和地址，状态不变。它打印的地址点开就能播。`release` 把状态改成发布，日期是当天。两步的改动都提成 PR。
 
 - 还没发布的内容都在预览站 `https://preview.blog-objectos-ai.pages.dev/zh-Hans/videos/`：main 加上所有打开的 PR，草稿和没到日期的也显示。PR 有更新就自动重建（`.github/workflows/preview.yml`）。
 - 发布前填好 `recordedWith`（录制时的产品和版本），并画好封面。

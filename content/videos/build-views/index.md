@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 58
 video:
-  url: https://media.objectos.ai/build-views/en/20b78935f8-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 65147937
+  url: https://media.objectos.ai/build-views/en/a5b8ccab70-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 20824058
 ---
 
 Buyers want the details, managers want the progress, and somebody has to watch the dates. You enter the data once and look at it in several ways.

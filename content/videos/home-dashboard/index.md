@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 42
 video:
-  url: https://media.objectos.ai/home-dashboard/en/a9f3970506-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 47890910
+  url: https://media.objectos.ai/home-dashboard/en/7dbd8bb02a-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 14831593
 date: 2026-12-24
 ---
 

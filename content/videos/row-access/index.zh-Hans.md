@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 40
 video:
-  url: https://media.objectos.ai/row-access/zh-Hans/27346c39bb-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 40317621
+  url: https://media.objectos.ai/row-access/zh-Hans/9b7ee72f62-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 13080366
 ---
 
 客户名单是公司的家底，不是每个人都该看到全部。这支短片用两个账号打开同一张表，看到的内容各不相同。

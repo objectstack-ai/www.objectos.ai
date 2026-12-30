@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 68
 video:
-  url: https://media.objectos.ai/build-tables/en/696978aa16-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 62334882
+  url: https://media.objectos.ai/build-tables/en/1ae7b42418-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 20130914
 ---
 
 Purchasing often lives in spreadsheets: a supplier list in one, requests in another, line items in a third. In lesson 1 we move them into one system, as three tables that know about each other.

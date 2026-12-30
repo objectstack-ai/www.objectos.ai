@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 56
 video:
-  url: https://media.objectos.ai/build-as-code/en/af1e66f84b-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 54983028
+  url: https://media.objectos.ai/build-as-code/en/27883b17c8-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 17408528
 date: 2026-12-24
 ---
 
@@ -25,6 +25,8 @@ Business people build in the browser, developers continue with their own tools, 
 - The whole app exported as one file and committed to Git
 - Claude Code connected, adding a field
 - The change saved as a draft, checked, and published by a person
+
+If the app's files are in your own repository and you want them in step with the screen, see [Edit on screen, the code follows](/en/videos/code-and-studio/).
 
 ## Transcript
 

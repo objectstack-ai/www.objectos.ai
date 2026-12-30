@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 49
 video:
-  url: https://media.objectos.ai/expense-approval/en/c6edab22ae-2160p.mp4
-  width: 3840
-  height: 2160
-  bytes: 52375654
+  url: https://media.objectos.ai/expense-approval/en/66cdf19007-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 16423346
 date: 2026-12-24
 ---
 
