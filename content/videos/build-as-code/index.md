@@ -26,6 +26,8 @@ Business people build in the browser, developers continue with their own tools, 
 - Claude Code connected, adding a field
 - The change saved as a draft, checked, and published by a person
 
+If the app's files are in your own repository and you want them in step with the screen, see [Edit on screen, the code follows](/en/videos/code-and-studio/).
+
 ## Transcript
 
 Can developers take over an app built with clicks? Open the source and see.
