@@ -29,7 +29,7 @@ AI wrote the app, and its files are in your repository. Then a colleague adds a 
 
 ## The two commands
 
-`os push` and `os pull` are new since 19.0.0 and come with the next release. They are not in 19.0.0.
+`os push` and `os pull` are new since 19.0.0 and come with the next release. The `next` version on npm has them today: create a project with `npm create objectstack@next`.
 
 The app in the film is in `packages/com.acme.repair/`, and its manifest says `syncable: true`. Send it to a server:
 
