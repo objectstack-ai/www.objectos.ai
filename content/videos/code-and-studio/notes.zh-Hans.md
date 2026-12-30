@@ -4,10 +4,10 @@
 
 ## 新版本发布后
 
-2026-12-29 按负责人的决定提前上线。片中的 `os push` 和 `os pull` 当时还没有发布到 npm，`@objectstack/cli` 最新版是 19.0.0，页面上写明了这一点。等带这两个命令的正式版本发布以后：
+2026-12-29 按负责人的决定提前上线。片中的 `os push` 和 `os pull` 当时还没有发布到 npm，`@objectstack/cli` 最新版是 19.0.0，页面上写明了这一点。2026-12-30 起 npm 的 next 版（19.1.0-next.20261229.1）已经带上，页面改为说明 next 版可用。等正式版本发布以后：
 
 1. 装上那个版本，确认画面和终端输出与片中一致。
-2. 把版本写进 `recordedWith`，把「两条命令」里关于版本的那段改成从哪个版本起可用。
+2. 中英文两个页面都改：把版本写进 `recordedWith`，把「两条命令」（The two commands）里关于版本的那段改成从哪个版本起可用。
 3. 确认 `https://objectstack.ai/docs/deployment/syncable-packages` 能打开，再从页面链接过去。
 
 ## 素材
@@ -15,7 +15,7 @@
 - 录制版本：`objectstack` 仓库 main，2026-12-29，19.0.0 之后。
 - 4K 成片和制作素材在素材库的 `objectstack/code-and-studio/`。
 - 封面右侧的画面截自素材 `screens/diff.png`，是片中 `os pull` 之后真实的 `git diff`。
-- 目前只有中文版。
+- 英文版的素材在同一处的 `source/en/`，英文页面是 `index.md`。
 
 ## 分镜
 

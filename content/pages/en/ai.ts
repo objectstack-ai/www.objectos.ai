@@ -65,6 +65,15 @@ const page = {
       shots: [{ image: 'ai-en/devices', alt: 'Equipment list: five items with asset number, category and whether they can be borrowed' }],
     },
     {
+      title: 'AI writes the code, you review and edit on screen',
+      body: 'Developers write an app with a tool like Claude Code and send it to a test system. You open it and look. A column has the wrong name, or a field is missing? Change it on screen. The edits are pulled into the code, only the edited lines change, and AI carries on from there.',
+      note: 'Tables, lists, reports, dashboards, menus and translations sync both ways. Flows, pages and permissions are kept separately and do not sync. From platform version 19.1.',
+      shots: [
+        { image: 'ai-en/edit', phone: 'right', caption: 'On screen: “Issue” is now “Symptom”, and there is a new column, “Engineer”', alt: 'Editing the ticket list in Studio: the first column is now headed Symptom, and an Engineer column was added at the end' },
+        { image: 'ai-en/code', phone: 'whole', caption: 'In the code: only the edited lines changed', alt: 'A code diff: the line for Symptom was changed, the line for Engineer was added, and the rest is untouched' },
+      ],
+    },
+    {
       title: 'Need a number? Just ask',
       body: 'No waiting for a report. AI works it out from your system, and tells you the period, the scope and where the number comes from.',
       shots: [{ image: 'ai-en/ask', phone: 'whole', alt: 'AI answers how many deals each rep won over the last 12 months, with the date range and the source' }],
