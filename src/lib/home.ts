@@ -26,6 +26,8 @@ interface CaptionedShot extends Shot {
 interface Step {
   title: string;
   body: string;
+  /** The same for an app written as code, over the film that shows it. */
+  code?: string;
   /** Where the reader gets this, when it is not in every edition. */
   note?: string;
   link: string;
@@ -75,8 +77,9 @@ const zhHans: HomeCopy = {
   shotsNote: '画面录自真实运行的系统，人物和数据是虚构的。',
   steps: [
     {
-      title: '说清要什么，AI 搭好，你点头才上线',
-      body: '用平常的话写下需求，AI 起草表格、看板和菜单。你审过、点了发布，大家才用得到。',
+      title: 'AI 搭好，你在界面上审和改，点头才上线',
+      body: '用平常的话写下需求，AI 起草表格、看板和菜单。哪里不合适，让它再改，或者自己在界面上改。你点了发布，大家才用得到。',
+      code: '开发用 Claude Code 这类工具写的应用，先发到测试环境，你也能打开来审。表格、报表、菜单在界面上改好，改动同步回代码，AI 接着写。',
       note: 'ObjectOS Cloud 付费方案内置，企业版为预览版',
       link: 'AI 搭建应用',
       shots: [{ alt: '写给 AI 的需求：登记设备、登记借用、按状态做成看板' }, { alt: 'AI 搭好的设备借用看板' }],

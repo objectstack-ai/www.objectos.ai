@@ -12,7 +12,7 @@ export type IntroducedFilm =
   | 'story-projects' | 'enterprise-overview' | 'row-access' | 'payment-plan' | 'story-subscription'
   | 'ai-build-app' | 'claude-code-tutorial' | 'objectstack-overview'
   | 'hotcrm-overview' | 'ask-data' | 'ai-update-record' | 'home-dashboard' | 'data-views' | 'lead-form'
-  | 'add-field' | 'build-tables' | 'story-product';
+  | 'add-field' | 'build-tables' | 'story-product' | 'code-and-studio';
 
 type FilmCopy = Record<IntroducedFilm, readonly [answer: string, about: string]>;
 
@@ -34,12 +34,14 @@ export const HOME_FILMS: IntroducedFilm[] = [
  * each about what that page says. A page with no film on its subject has none.
  */
 export const PAGE_FILMS: Partial<Record<string, IntroducedFilm[]>> = {
-  // Under the film that /ai/ names itself (`film` in its page data).
-  ai: ['ai-update-record', 'ask-data'],
+  // /ai/ and /customization/ show these under the film they name themselves
+  // (`film` in their page data).
+  ai: ['code-and-studio', 'ai-update-record', 'ask-data'],
   analytics: ['ask-data', 'home-dashboard'],
   'app-ui': ['data-views', 'lead-form'],
   automation: ['expense-approval', 'discount-approval', 'critical-case'],
   'crm-case-management-ai': ['hotcrm-overview', 'critical-case'],
+  customization: ['code-and-studio', 'data-views', 'build-tables'],
   'data-modeling': ['add-field', 'build-tables'],
   'product-tour': ['objectos-overview'],
   'use-cases': ['story-product', 'story-projects', 'story-subscription'],
@@ -67,6 +69,7 @@ const zhHans: FilmCopy = {
   'add-field': ['业务要多记一项，管理员自己就能加', '加字段'],
   'build-tables': ['从零建出三张互相关联的表', '采购管理课程'],
   'story-product': ['一笔生意，从询价一直走到回款', '产品销售'],
+  'code-and-studio': ['AI 写代码，你在界面上审和改', '界面上改，代码跟着变'],
 };
 
 export const filmCopy: Record<Locale, FilmCopy> = {
@@ -94,6 +97,7 @@ export const filmCopy: Record<Locale, FilmCopy> = {
     'add-field': ['Need one more field? An admin adds it', 'Fields'],
     'build-tables': ['Build three linked tables from scratch', 'Purchasing app course'],
     'story-product': ['One deal, from inquiry to payment', 'Product sales'],
+    'code-and-studio': ['AI writes the code, you review and edit on screen', 'Edit on screen, the code follows'],
   },
   ja: {
     'objectos-overview': ['ルールを一つの定義に。システムはその通りに動きます', 'ObjectOS の紹介'],
@@ -117,6 +121,7 @@ export const filmCopy: Record<Locale, FilmCopy> = {
     'add-field': ['項目を増やしたいとき、管理者がすぐ追加', '項目の追加'],
     'build-tables': ['つながった三つの表を、ゼロから作る', '購買管理アプリの講座'],
     'story-product': ['一件の取引を、引き合いから入金まで', '製品販売'],
+    'code-and-studio': ['AI がコードを書き、人が画面で確認して直す', '画面で直せば、コードにも反映'],
   },
   de: {
     'objectos-overview': ['Ihre Regeln in einer Definition, und das System führt sie aus', 'ObjectOS kennenlernen'],
@@ -140,6 +145,7 @@ export const filmCopy: Record<Locale, FilmCopy> = {
     'add-field': ['Ein Feld fehlt? Die Administration ergänzt es selbst', 'Felder'],
     'build-tables': ['Drei verknüpfte Tabellen von Grund auf anlegen', 'Kurs: Einkaufs-App'],
     'story-product': ['Ein Geschäft von der Anfrage bis zur Zahlung', 'Produktverkauf'],
+    'code-and-studio': ['KI schreibt den Code, Sie prüfen und ändern am Bildschirm', 'Am Bildschirm ändern, der Code zieht nach'],
   },
   es: {
     'objectos-overview': ['Tus reglas en una definición, y el sistema las cumple', 'Conoce ObjectOS'],
@@ -163,6 +169,7 @@ export const filmCopy: Record<Locale, FilmCopy> = {
     'add-field': ['¿Falta un campo? Un administrador lo añade', 'Campos'],
     'build-tables': ['Crea desde cero tres tablas relacionadas', 'Curso: app de compras'],
     'story-product': ['Una venta, de la consulta al cobro', 'Venta de productos'],
+    'code-and-studio': ['La IA escribe el código y tú lo revisas y ajustas en pantalla', 'Cambias en pantalla y el código se pone al día'],
   },
   fr: {
     'objectos-overview': ['Vos règles dans une définition, et le système les applique', 'Découvrir ObjectOS'],
@@ -186,6 +193,7 @@ export const filmCopy: Record<Locale, FilmCopy> = {
     'add-field': ['Il manque un champ ? Un administrateur l’ajoute', 'Champs'],
     'build-tables': ['Créer trois tables liées en partant de zéro', 'Cours : appli d’achats'],
     'story-product': ['Une vente, de la demande au paiement', 'Vente de produits'],
+    'code-and-studio': ['L’IA écrit le code, vous relisez et ajustez à l’écran', 'Modifiez à l’écran, le code suit'],
   },
   ko: {
     'objectos-overview': ['규칙을 하나의 정의로, 시스템은 그대로 움직입니다', 'ObjectOS 소개'],
@@ -209,6 +217,7 @@ export const filmCopy: Record<Locale, FilmCopy> = {
     'add-field': ['항목이 더 필요하면 관리자가 바로 추가합니다', '필드 추가'],
     'build-tables': ['서로 연결된 표 세 개를 처음부터 만듭니다', '구매 관리 앱 강좌'],
     'story-product': ['거래 한 건, 문의부터 입금까지', '제품 판매'],
+    'code-and-studio': ['코드는 AI가 쓰고, 검토와 수정은 화면에서', '화면에서 고치면 코드도 따라옵니다'],
   },
 };
 
