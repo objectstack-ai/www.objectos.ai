@@ -5,7 +5,15 @@ hook: 表上写着三百二，仓库里只剩一百八，信哪个？
 status: draft
 category: build
 voice: ai
+recordedWith: ObjectOS 19.1.0-next.20261230.1
+cover: ./cover.zh-Hans.jpg
 channels: []
+duration: 71
+video:
+  url: https://media.objectos.ai/sync-external-data/zh-Hans/39a0a9e6fe-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 18730526
 ---
 
 采购要看库存，库存却在仓库的数据库里。靠人每天导出、再导入，表上的数字常常已经过时。这支短片用三步配好同步，以后按时自己更新。
