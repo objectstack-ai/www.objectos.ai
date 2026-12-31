@@ -7,7 +7,10 @@ category: stories
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/tPLG2DSOLqU
+    published_at: 2026-12-31
 duration: 116
 video:
   url: https://media.objectos.ai/story-subscription/en/bb388b989d-1080p.mp4
