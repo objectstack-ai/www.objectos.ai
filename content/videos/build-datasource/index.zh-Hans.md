@@ -2,7 +2,7 @@
 title: 老数据库，直接接进来
 description: 连上现有的数据库，不搬数据，就能在新系统里看。
 hook: 供应商资料都在老 ERP 里，非得搬过来吗？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
@@ -14,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 15861056
+date: 2026-12-31
 ---
 
 供应商资料一直在老 ERP 里，搬一次很麻烦，以后还要两边对。这一课把老数据库直接接进来看。

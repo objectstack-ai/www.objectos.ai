@@ -18,7 +18,7 @@ Repository only, not shown on the website.
 
 ## Notes
 
-- Recorded on 2026-12-31 on 19.1.0-next.20261230.1 with the English purchasing app (Starfield Manufacturing); check the screens again once 19.1.0 is out.
+- Recorded on 2026-12-31 on 19.1.0-next.20261230.1 with the English purchasing app (Starfield Manufacturing); walked through again that day on the released 19.1.0, the screens are the same.
 - Data: New hire computers 36,800 (Maplewood Computers), Meeting room furniture 12,600 (Harbor Office Supply), Packing supplies 5,200 (Pinecrest Paper). The wrong cell reads "five hundred".
 - Import as Leo Park, so the approval goes to Jordan Lee. Same mapping as the Chinese film, see notes.zh-Hans.md.
 

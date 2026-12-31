@@ -2,7 +2,7 @@
 title: Excel 导采购申请，不会只进来一半
 description: 每行一条明细，单据内容只填一次。错的格子当场改，整张单据一起进来。
 hook: Excel 里一格写错，采购申请只进来一半。谁会发现？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
@@ -14,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 19768062
+date: 2026-12-31
 ---
 
 采购申请下面有明细，订单下面也有明细。先导单据、再导明细，明细里有一行写错，单据就缺了一行。这支短片用一个 Excel，把三张采购申请和六行明细一次导进来。

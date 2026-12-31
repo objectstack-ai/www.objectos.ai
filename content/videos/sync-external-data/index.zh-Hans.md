@@ -2,7 +2,7 @@
 title: 仓库的库存，不用天天导表了
 description: 接好数据库，再配三步，不用写代码。仓库的库存按时复制过来，只读，每次同步都有记录。
 hook: 表上写着三百二，仓库里只剩一百八，信哪个？
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
@@ -14,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 18730526
+date: 2026-12-31
 ---
 
 采购要看库存，库存却在仓库的数据库里。靠人每天导出、再导入，表上的数字常常已经过时。这支短片用三步配好同步，以后按时自己更新。

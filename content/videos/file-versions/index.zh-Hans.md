@@ -2,7 +2,7 @@
 title: 三个「最终版」合同，到底签哪份
 description: 附件可以传新版本，旧版都留着，随时能看、能恢复。谁下载过，也查得到。
 hook: 最终版，最终版二，打死不改版。客户要签的，是哪一份？
-status: draft
+status: published
 category: business
 voice: ai
 recordedWith: HotCRM 7.2.0，ObjectStack 19.1.0-next.20261230.1
@@ -14,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 18855663
+date: 2026-12-31
 ---
 
 合同来回改，文件夹里就有了「最终版」「最终版 2」「打死不改版」。这支短片把客户改过的合同传成新版本，再把上一版找回来，最后查一查谁下载过。

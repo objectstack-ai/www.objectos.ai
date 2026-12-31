@@ -2,7 +2,7 @@
 title: Connect the database you already have
 description: Connect an existing database and see its data in the new system, without moving it.
 hook: All your suppliers are in the old ERP. Do you have to move them?
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
@@ -14,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 16292784
+date: 2026-12-31
 ---
 
 The supplier data sits in an old ERP. Moving it is slow, and afterwards two copies have to be kept in step. This lesson connects the old database as it is.

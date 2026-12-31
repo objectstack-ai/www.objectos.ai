@@ -17,7 +17,7 @@ Repository only, not shown on the website.
 
 ## Notes
 
-- Recorded on 2026-12-31 on 19.1.0-next.20261230.1 and HotCRM 7.2.0; check the screens again once 19.1.0 is out.
+- Recorded on 2026-12-31 on 19.1.0-next.20261230.1 and HotCRM 7.2.0; walked through again that day on the released 19.1.0, the screens are the same.
 - Nina Reyes creates a draft contract for Vertex Analytics and attaches versions 1 and 2 before the take. The film uploads version 3. The three PDF files must really differ.
 - Marta Quinn and Nina Reyes each download the file once before the take.
 - Closing small line: Recorded in HotCRM, a CRM built on ObjectOS

@@ -17,7 +17,7 @@ Repository only, not shown on the website.
 
 ## Notes
 
-- Recorded on 2026-12-31 on 19.1.0-next.20261230.1; check the screens again once 19.1.0 is out. Needs 19.1 or later: on 19.0.0, Create datasource first shows an error (objectstack#43582, fixed).
+- Recorded on 2026-12-31 on 19.1.0-next.20261230.1; walked through again that day on the released 19.1.0, the screens are the same. Needs 19.1 or later: on 19.0.0, Create datasource first shows an error (objectstack#43582, fixed).
 - The purchasing app already has an object named supplier, so the table in the old database is called erp_supplier.
 
 ## YouTube

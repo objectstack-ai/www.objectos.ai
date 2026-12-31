@@ -19,7 +19,7 @@ Repository only, not shown on the website.
 
 ## Notes
 
-- Recorded on 2026-12-31 on 19.1.0-next.20261230.1 with the English purchasing app (Starfield Manufacturing); check the screens again once 19.1.0 is out.
+- Recorded on 2026-12-31 on 19.1.0-next.20261230.1 with the English purchasing app (Starfield Manufacturing); walked through again that day on the released 19.1.0, the screens are the same.
 - Same preparation as the Chinese film, see notes.zh-Hans.md.
 
 ## YouTube

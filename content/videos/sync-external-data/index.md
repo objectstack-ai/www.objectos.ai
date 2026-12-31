@@ -2,7 +2,7 @@
 title: Stop copying stock levels by hand
 description: 'Once the database is connected: three steps, no code. Warehouse stock is copied on a schedule, read only, with every run on record.'
 hook: The list says 300. The warehouse has 100. Which is right?
-status: draft
+status: published
 category: build
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
@@ -14,6 +14,7 @@ video:
   width: 1920
   height: 1080
   bytes: 18636927
+date: 2026-12-31
 ---
 
 Purchasing needs to see stock levels, but the stock lives in the warehouse database. Someone ends up exporting and importing it every day. This short sets up a sync in three steps, and after that it runs by itself.
