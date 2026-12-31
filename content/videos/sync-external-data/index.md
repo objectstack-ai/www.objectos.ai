@@ -1,11 +1,19 @@
 ---
-title: "Stop copying stock levels by hand"
-description: "Once the database is connected: three steps, no code. Warehouse stock is copied on a schedule, read only, with every run on record."
-hook: "The list says three hundred. The warehouse has one hundred. Which is right?"
+title: Stop copying stock levels by hand
+description: 'Once the database is connected: three steps, no code. Warehouse stock is copied on a schedule, read only, with every run on record.'
+hook: The list says 300. The warehouse has 100. Which is right?
 status: draft
 category: build
 voice: ai
+recordedWith: ObjectOS 19.1.0-next.20261230.1
+cover: ./cover.en.jpg
 channels: []
+duration: 69
+video:
+  url: https://media.objectos.ai/sync-external-data/en/2f0962964f-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 18636927
 ---
 
 Purchasing needs to see stock levels, but the stock lives in the warehouse database. Someone ends up exporting and importing it every day. This short sets up a sync in three steps, and after that it runs by itself.
@@ -39,9 +47,9 @@ Step three. Choose how often it runs. Here, every fifteen minutes.
 
 Click Create. All five items are in, and cartons show one hundred.
 
-The warehouse ships more cartons. Only forty are left. After the next sync, it says forty here too.
+The warehouse ships more cartons. Only forty are left. After the next run, it says forty here too.
 
-Every run shows how many records it read and how many it changed.
+Every run shows how many records it read, and how many it changed.
 
 Here, the records are read only. To change one, change it in the warehouse database.
 

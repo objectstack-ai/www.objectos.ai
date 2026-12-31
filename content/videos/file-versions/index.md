@@ -1,11 +1,19 @@
 ---
-title: 'Three "final" contracts. Which one gets signed?'
-description: "Upload a new version and keep the old ones. Open or restore any of them, and see who downloaded the file."
-hook: "Final. Final two. Final, really. Which contract does the customer sign?"
+title: Three "final" contracts. Which one gets signed?
+description: Upload a new version and keep the old ones. Open or restore any of them, and see who downloaded the file.
+hook: Final. Final two. Final, really. Which contract does the customer sign?
 status: draft
 category: business
 voice: ai
+recordedWith: HotCRM 7.2.0, ObjectStack 19.1.0-next.20261230.1
+cover: ./cover.en.jpg
 channels: []
+duration: 62
+video:
+  url: https://media.objectos.ai/file-versions/en/abb63d38b8-1080p.mp4
+  width: 1920
+  height: 1080
+  bytes: 18744196
 ---
 
 Contracts go back and forth, and the folder fills with files named final, final 2 and final really. In this short, a sales rep uploads the customer's changes as a new version, brings an earlier one back, and an admin checks who downloaded the file.
