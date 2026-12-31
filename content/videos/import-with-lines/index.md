@@ -1,14 +1,14 @@
 ---
-title: "Import records and their lines from one Excel file"
+title: "One wrong Excel cell, and half the request is missing"
 description: "One row per line, with the record filled in once. Fix a wrong cell on the spot, and each record comes in whole."
-hook: "One request, several lines. Do you still import them separately?"
+hook: "One wrong Excel cell. Half the purchase request is missing. Who notices?"
 status: draft
 category: business
 voice: ai
 channels: []
 ---
 
-A purchase request has lines, and so does an order. Importing them used to take two files and some careful matching. In this short, one Excel file brings in three purchase requests with their six lines.
+A purchase request has lines, and so does an order. Import them in two files, and a line with a mistake is left out while its request goes in. In this short, one Excel file brings in three purchase requests with their six lines.
 
 ## What you will see
 
@@ -26,9 +26,9 @@ For a plain list without lines, see [Import an Excel list, and undo it if it's w
 
 ## Transcript
 
-One request, several lines. Do you still import them separately?
+One wrong Excel cell. Half the purchase request is missing. Who notices?
 
-This Excel sheet has three purchase requests and six lines. Each request's details are filled in once, on its first row.
+Don't import them separately. Put the requests and their lines in one sheet. Here are three requests, with six lines.
 
 Upload it. A developer has already matched the columns for the request and for its lines.
 
@@ -40,6 +40,6 @@ Fix it right here, check again, and all six rows are ready.
 
 Click Import. Three requests and six lines, in one go.
 
-Open one of them, and its two lines are right there.
+Open Packing supplies again. Both lines are there.
 
 ObjectOS. You set the rules. The system follows them.

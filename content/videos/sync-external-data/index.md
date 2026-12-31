@@ -1,7 +1,7 @@
 ---
-title: "Keep data from another system in sync"
-description: "Three steps and no code. Warehouse stock is copied on a schedule, read only, with every run on record."
-hook: "Still copying the warehouse stock list by hand every day?"
+title: "Stop copying stock levels by hand"
+description: "Once the database is connected: three steps, no code. Warehouse stock is copied on a schedule, read only, with every run on record."
+hook: "The list says three hundred. The warehouse has one hundred. Which is right?"
 status: draft
 category: build
 voice: ai
@@ -27,9 +27,9 @@ If you only want to look at the external table without copying it, choose to vie
 
 ## Transcript
 
-Still copying the warehouse stock list by hand every day?
+The list says three hundred. The warehouse has one hundred. Which is right?
 
-In Studio, add a new table and choose to sync external data.
+Make them match automatically, in three steps. In Studio, add a new table and choose to sync external data.
 
 Step one. Pick the warehouse database, then the stock table.
 
@@ -37,9 +37,9 @@ Step two. Check the columns, and give them names people know.
 
 Step three. Choose how often it runs. Here, every fifteen minutes.
 
-Click Create, and all five items are in.
+Click Create. All five items are in, and cartons show one hundred.
 
-The warehouse ships some cartons. Three hundred and twenty becomes one hundred and eighty. After the next sync, it is one hundred and eighty here too.
+The warehouse ships more cartons. Only forty are left. After the next sync, it says forty here too.
 
 Every run shows how many records it read and how many it changed.
 

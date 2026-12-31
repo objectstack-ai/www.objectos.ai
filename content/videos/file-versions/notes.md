@@ -1,4 +1,4 @@
-# Find any version of a contract
+# Three "final" contracts. Which one gets signed?
 
 Repository only, not shown on the website.
 
@@ -6,8 +6,8 @@ Repository only, not shown on the website.
 
 | Picture | Spoken | Headline | Small text |
 | --- | --- | --- | --- |
-| The contract's attachment, three file names stacked beside it | The contract keeps changing. Which file is the latest? | The contract keeps changing. **Which file is the latest?** |  |
-| Nina uploads a new version, note: Payment due in 30 days | Nina, in sales, gets the contract back from the customer. She uploads it as a new version, with a note on what changed. | Uploaded as a **new version** | Nina Reyes, sales: payment due in 30 days |
+| Picture from the first frame: a folder with Contract_final.pdf, Contract_final_2.pdf and Contract_final_really.pdf, lighting up one by one | Final. Final two. Final, really. Which contract does the customer sign? | Three "final" files. **Which one does the customer sign?** |  |
+| Nina uploads a new version, note: Payment due in 30 days | Keep just one. Nina, in sales, uploads the customer's changes as a new version, with a note on what changed. | Uploaded as a **new version** | Nina Reyes, sales: payment due in 30 days |
 | Attachments panel, one file, Version 3 | It is still one attachment, now marked version three. Open it, and you get the latest. | Still **one file** | It always opens the latest |
 | Version history | Who uploaded each version, when, and what changed. It is all in the history. | Every version **has a history** | Note, person and time |
 | Preview switched to version 2, notice on top | Need the old one? Switch to version two. A notice at the top tells you it is not the latest. | Old versions **say they are old** | You are looking at version 2 |
@@ -21,3 +21,9 @@ Repository only, not shown on the website.
 - Nina Reyes creates a draft contract for Vertex Analytics and attaches versions 1 and 2 before the take. The film uploads version 3. The three PDF files must really differ.
 - Marta Quinn and Nina Reyes each download the file once before the take.
 - Closing small line: Recorded in HotCRM, a CRM built on ObjectOS
+
+## YouTube
+
+- Title: Three "final" contracts. Which one gets signed? | Contract version history
+- Alternative: Restore an old contract version in one click | Contract version control
+- Words on the cover: 3 "final" files. Which one?
