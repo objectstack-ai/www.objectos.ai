@@ -10,10 +10,10 @@ cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 54
 video:
-  url: https://media.objectos.ai/build-datasource/zh-Hans/089fae272a-1080p.mp4
+  url: https://media.objectos.ai/build-datasource/zh-Hans/d084b75a56-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 15845288
+  bytes: 15861056
 ---
 
 供应商资料一直在老 ERP 里，搬一次很麻烦，以后还要两边对。这一课把老数据库直接接进来看。
