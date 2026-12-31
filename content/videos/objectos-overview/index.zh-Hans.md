@@ -5,15 +5,15 @@ hook: 规矩写在制度里，谁来保证照办？
 status: published
 category: overview
 voice: ai
-recordedWith: ObjectOS 19.0.0，部分画面来自 HotCRM 7.1.0
+recordedWith: ObjectOS 19.1.0，部分画面来自 HotCRM 7.2.0
 cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 90
 video:
-  url: https://media.objectos.ai/objectos-overview/zh-Hans/d545729a89-1080p.mp4
+  url: https://media.objectos.ai/objectos-overview/zh-Hans/c4a116d534-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 31157509
+  bytes: 31416476
 date: 2026-12-24
 ---
 
@@ -48,6 +48,6 @@ AI 也守这套规矩。让它跳过审批，直接改成已批准，它改不�
 
 下一张一千二百元的报销，主管批完，就到了财务手里。
 
-销售、合同、项目、客服，都能这样定。
+销售、合同、回款、客服，都能这样定。
 
 ObjectOS，你定规矩，系统照办。

@@ -5,15 +5,15 @@ hook: The rules are in the handbook. Who makes sure they're followed?
 status: published
 category: overview
 voice: ai
-recordedWith: ObjectOS 19.0.0, with four screens from HotCRM 7.1.0
+recordedWith: ObjectOS 19.1.0, with four screens from HotCRM 7.2.0
 cover: ./cover.en.jpg
 channels: []
-duration: 86
+duration: 87
 video:
-  url: https://media.objectos.ai/objectos-overview/en/1f413452aa-1080p.mp4
+  url: https://media.objectos.ai/objectos-overview/en/246b074982-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 31396152
+  bytes: 31827447
 date: 2026-12-24
 ---
 
@@ -48,6 +48,6 @@ When a rule changes, change one number. Two thousand becomes one thousand. Save,
 
 The next expense is one thousand two hundred dollars. The manager approves, and finance gets it.
 
-Sales, contracts, projects, service. They all work the same way.
+Sales, contracts, payments, service. They all work the same way.
 
 ObjectOS. You set the rules. The system follows them.
