@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 42
 video:
-  url: https://media.objectos.ai/critical-case/en/031a25df96-1080p.mp4
+  url: https://media.objectos.ai/critical-case/en/7ef8b48b69-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 13340940
+  bytes: 13486127
 date: 2026-12-24
 ---
 

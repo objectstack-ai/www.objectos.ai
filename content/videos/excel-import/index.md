@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 42
 video:
-  url: https://media.objectos.ai/excel-import/en/1b0aade28b-1080p.mp4
+  url: https://media.objectos.ai/excel-import/en/e4269fb453-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 18787360
+  bytes: 18834871
 date: 2026-12-24
 ---
 
