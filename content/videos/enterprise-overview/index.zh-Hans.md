@@ -10,10 +10,10 @@ cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 76
 video:
-  url: https://media.objectos.ai/enterprise-overview/zh-Hans/db5020ecc1-1080p.mp4
+  url: https://media.objectos.ai/enterprise-overview/zh-Hans/655303049e-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 25312500
+  bytes: 25458397
 date: 2026-12-24
 ---
 
