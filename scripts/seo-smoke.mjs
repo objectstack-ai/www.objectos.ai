@@ -739,6 +739,19 @@ for (const file of htmlFiles) {
   if (/^[^/]+\/blog\/[^/]+\/index\.html$/.test(file) && !file.includes('/topics/')) {
     requireContains(file, html, '"@type":"BlogPosting"', 'missing BlogPosting JSON-LD');
     requireContains(file, html, '"@type":"BreadcrumbList"', 'missing BreadcrumbList JSON-LD');
+    requireContains(file, html, 'href="https://docs.objectos.ai/', 'links no docs page (src/lib/docs-links.ts)');
+    // Cloudflare rewrites whatever looks like an email address in the served
+    // HTML, `cli@19.0.0` included, unless it sits between its opt-out comments
+    // (BlogPost.astro). The rewrite happens at the edge, so the build can only
+    // be checked for what would be rewritten.
+    const exposed = html
+      .slice(html.indexOf('<body'))
+      .replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '')
+      .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
+      .match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+    if (exposed) {
+      issues.push(`${file}: Cloudflare would rewrite "${exposed[0]}" as an email address; put it inside <!--email_off-->`);
+    }
   }
   if (/^[^/]+\/blog\/topics\/.+\/index\.html$/.test(file)) {
     requireContains(file, html, '"@type":"BreadcrumbList"', 'topic hub missing BreadcrumbList JSON-LD');
