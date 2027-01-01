@@ -14,10 +14,10 @@ channels:
 date: 2026-12-24
 duration: 143
 video:
-  url: https://media.objectos.ai/story-product/en/86f4f4615b-1080p.mp4
+  url: https://media.objectos.ai/story-product/en/8bfebf4c04-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 43338575
+  bytes: 43487050
 ---
 
 A company that sells equipment gets an inquiry worth 120,000. This film follows it from the website form until the money is in. The companies, people and data shown are fictional.

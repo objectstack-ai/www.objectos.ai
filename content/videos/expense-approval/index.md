@@ -13,10 +13,10 @@ channels:
     published_at: 2026-12-30
 duration: 49
 video:
-  url: https://media.objectos.ai/expense-approval/en/66cdf19007-1080p.mp4
+  url: https://media.objectos.ai/expense-approval/en/799d74b18c-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 16423346
+  bytes: 16582106
 date: 2026-12-24
 ---
 

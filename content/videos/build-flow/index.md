@@ -14,10 +14,10 @@ channels:
 date: 2026-12-24
 duration: 59
 video:
-  url: https://media.objectos.ai/build-flow/en/84749a28f9-1080p.mp4
+  url: https://media.objectos.ai/build-flow/en/3d1c8606c4-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 16309486
+  bytes: 16456141
 ---
 
 A request nobody knows about is a request that waits. In this lesson you draw your first flow and let the system tell people.

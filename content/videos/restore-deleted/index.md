@@ -13,10 +13,10 @@ channels:
     published_at: 2026-12-30
 duration: 42
 video:
-  url: https://media.objectos.ai/restore-deleted/en/f860c41480-1080p.mp4
+  url: https://media.objectos.ai/restore-deleted/en/b2e5d43e57-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 15182483
+  bytes: 15335851
 date: 2026-12-24
 ---
 

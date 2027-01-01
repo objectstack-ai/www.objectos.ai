@@ -13,10 +13,10 @@ channels:
     published_at: 2026-12-29
 duration: 42
 video:
-  url: https://media.objectos.ai/discount-approval/en/46e260e40f-1080p.mp4
+  url: https://media.objectos.ai/discount-approval/en/09e3e24434-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 15374799
+  bytes: 15533724
 date: 2026-12-24
 ---
 

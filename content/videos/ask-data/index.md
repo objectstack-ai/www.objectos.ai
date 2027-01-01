@@ -13,10 +13,10 @@ channels:
     published_at: 2026-12-29
 duration: 73
 video:
-  url: https://media.objectos.ai/ask-data/en/3eb4c66b7b-1080p.mp4
+  url: https://media.objectos.ai/ask-data/en/5204780ad6-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 26013476
+  bytes: 26157872
 date: 2026-12-24
 ---
 

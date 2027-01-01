@@ -13,10 +13,10 @@ channels:
     published_at: 2026-12-31
 duration: 116
 video:
-  url: https://media.objectos.ai/story-subscription/en/bb388b989d-1080p.mp4
+  url: https://media.objectos.ai/story-subscription/en/5056a17a48-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 38834171
+  bytes: 38967792
 date: 2026-12-24
 ---
 

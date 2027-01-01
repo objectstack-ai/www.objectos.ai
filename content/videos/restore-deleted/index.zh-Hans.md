@@ -10,10 +10,10 @@ cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 46
 video:
-  url: https://media.objectos.ai/restore-deleted/zh-Hans/781de48f7f-1080p.mp4
+  url: https://media.objectos.ai/restore-deleted/zh-Hans/3675121ec7-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 14475491
+  bytes: 14612073
 date: 2026-12-24
 ---
 

@@ -13,10 +13,10 @@ channels:
     published_at: 2026-12-31
 duration: 65
 video:
-  url: https://media.objectos.ai/build-permissions/en/6fffaf4178-1080p.mp4
+  url: https://media.objectos.ai/build-permissions/en/c6d9fc2d23-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 19703466
+  bytes: 19843558
 date: 2026-12-24
 ---
 
