@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 37
 video:
-  url: https://media.objectos.ai/add-field/zh-Hans/333d795e11-1080p.mp4
+  url: https://media.objectos.ai/add-field/zh-Hans/966311ac98-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 14617502
+  bytes: 14753972
 ---
 
 业务上想多记一项内容，常常要排队等开发。这支短片里，管理员自己给商机加了一个「竞品报价」字段。

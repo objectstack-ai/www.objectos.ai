@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 81
 video:
-  url: https://media.objectos.ai/hotcrm-overview/en/e7a5770794-1080p.mp4
+  url: https://media.objectos.ai/hotcrm-overview/en/95f24a48fa-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 30068670
+  bytes: 30201049
 ---
 
 Leads live in a spreadsheet, contracts on a shared drive, and payments in yet another file. This film follows the path from the first lead to the final payment and shows how HotCRM keeps it all in one system. HotCRM is a CRM built on ObjectOS.

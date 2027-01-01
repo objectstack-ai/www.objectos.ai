@@ -10,10 +10,10 @@ cover: ./cover.en.jpg
 channels: []
 duration: 65
 video:
-  url: https://media.objectos.ai/build-permissions/en/6fffaf4178-1080p.mp4
+  url: https://media.objectos.ai/build-permissions/en/c6d9fc2d23-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 19703466
+  bytes: 19843558
 date: 2026-12-24
 ---
 
@@ -28,7 +28,7 @@ The price agreed with a supplier is sensitive. This lesson sets up two kinds of 
 
 ## If you follow along
 
-By default a flow changes records with the rights of the person who set it off. Once requesters can no longer edit Status, the approval flow from lesson 4 has to run as the system. Otherwise its first step is refused as soon as a requester sends a request. Open the flow, go to Source, add the line `"runAs": "system",` under `"type"`, and save. In the film this was done beforehand.
+By default a flow changes records with the rights of the person who set it off. Once requesters can no longer edit Status, the approval flow from lesson 4 has to run as the system. Otherwise its first step is refused as soon as a requester sends a request. Since ObjectOS 19.1 this is a setting: open the flow, and in the Properties panel on the right, with no node selected, set Run as to System and save. In the film this was done beforehand.
 
 ## Transcript
 

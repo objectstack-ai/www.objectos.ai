@@ -385,6 +385,12 @@ const pricingEn: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: 'Visibility by org hierarchy',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Audit log and field history',
                 community: yes(),
@@ -448,12 +454,6 @@ const pricingEn: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'AI governance: call audit, permission checks, field masking',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: 'Visibility by org hierarchy',
                 community: no(),
                 enterprise: yes(),
               },
@@ -706,6 +706,12 @@ const pricingZhHans: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: '按组织架构控制可见范围',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: '审计日志与字段历史',
                 community: yes(),
@@ -769,12 +775,6 @@ const pricingZhHans: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'AI 治理：调用审计、权限校验、敏感字段脱敏',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: '按组织架构控制可见范围',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1031,6 +1031,12 @@ const pricingJa: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: '組織階層に基づく閲覧範囲',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: '監査ログと項目の変更履歴',
                 community: yes(),
@@ -1094,12 +1100,6 @@ const pricingJa: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'AI のガバナンス：呼び出しの監査、権限の確認、項目のマスキング',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: '組織階層に基づく閲覧範囲',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1356,6 +1356,12 @@ const pricingDe: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: 'Sichtbarkeit nach Organisationshierarchie',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Audit-Log und Feldhistorie',
                 community: yes(),
@@ -1419,12 +1425,6 @@ const pricingDe: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'KI-Governance: Audit der Aufrufe, Berechtigungsprüfung, Feldmaskierung',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: 'Sichtbarkeit nach Organisationshierarchie',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1681,6 +1681,12 @@ const pricingEs: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: 'Visibilidad según la jerarquía de la organización',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Registro de auditoría e historial de campos',
                 community: yes(),
@@ -1744,12 +1750,6 @@ const pricingEs: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'Gobernanza de la IA: auditoría de llamadas, control de permisos, enmascarado de campos',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: 'Visibilidad según la jerarquía de la organización',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2006,6 +2006,12 @@ const pricingFr: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: 'Visibilité selon la hiérarchie de l’organisation',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Journal d’audit et historique des champs',
                 community: yes(),
@@ -2069,12 +2075,6 @@ const pricingFr: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'Gouvernance de l’IA : audit des appels, contrôle des droits, masquage de champs',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: 'Visibilité selon la hiérarchie de l’organisation',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2331,6 +2331,12 @@ const pricingKo: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'hierarchy-visibility',
+                feature: '조직 계층에 따른 열람 범위',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: '감사 로그와 필드 변경 이력',
                 community: yes(),
@@ -2394,12 +2400,6 @@ const pricingKo: PricingCopy = {
               {
                 id: 'ai-governance',
                 feature: 'AI 거버넌스: 호출 감사, 권한 확인, 필드 마스킹',
-                community: no(),
-                enterprise: yes(),
-              },
-              {
-                id: 'hierarchy-security',
-                feature: '조직 계층에 따른 열람 범위',
                 community: no(),
                 enterprise: yes(),
               },

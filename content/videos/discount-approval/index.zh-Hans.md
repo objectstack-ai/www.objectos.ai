@@ -11,10 +11,10 @@ channels: []
 date: 2026-12-24
 duration: 46
 video:
-  url: https://media.objectos.ai/discount-approval/zh-Hans/696fcce4c0-1080p.mp4
+  url: https://media.objectos.ai/discount-approval/zh-Hans/8376e844c1-1080p.mp4
   width: 1920
   height: 1080
-  bytes: 15695264
+  bytes: 15788587
 ---
 
 销售给客户报了 65 折，这个价能不能给，不该只靠口头打招呼。这支短片看一张大折扣报价怎么走完审批。
