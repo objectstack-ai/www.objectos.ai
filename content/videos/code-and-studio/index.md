@@ -7,7 +7,10 @@ category: build
 voice: ai
 recordedWith: ObjectStack development build after 19.0.0 (main, 2026-12-29)
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/loHxvIzLL18
+    published_at: 2027-01-01
 duration: 113
 video:
   url: https://media.objectos.ai/code-and-studio/en/dbec5993b6-1080p.mp4

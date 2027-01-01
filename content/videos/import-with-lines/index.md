@@ -7,7 +7,10 @@ category: business
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/m3OCvUuYLhg
+    published_at: 2027-01-01
 duration: 62
 video:
   url: https://media.objectos.ai/import-with-lines/en/c5e9aea0d0-1080p.mp4

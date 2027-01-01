@@ -7,7 +7,10 @@ category: build
 voice: ai
 recordedWith: ObjectOS 19.1.0-next.20261230.1
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/WX85-lzVU8A
+    published_at: 2027-01-01
 duration: 54
 video:
   url: https://media.objectos.ai/build-datasource/en/035dcd6b45-1080p.mp4
