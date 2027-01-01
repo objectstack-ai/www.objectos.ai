@@ -1,6 +1,6 @@
 ---
 title: "Restaurar registros eliminados: ¿quién lo borró y se puede recuperar?"
-description: "Restaurar registros eliminados, medido: un cliente borrado volvió con sus dos contratos, y el registro de auditoría dijo quién lo borró y quién lo restauró."
+description: "Un cliente borrado se llevó dos contratos. Borramos clientes como lo hace una persona y como lo hace un agente de IA, y vimos quién podía recuperarlos."
 author: ObjectStack Team
 date: 2027-01-04
 status: published
@@ -16,295 +16,141 @@ tags:
   - Agentes de IA
 ---
 
-**La respuesta corta.** Sí, si el sistema se construyó para conservar lo que la gente borra. Hicimos dos borrados con scripts: un cliente eliminado por una compañera con sesión iniciada y otro eliminado como lo haría un agente de IA. Ambos fueron a una papelera con sus contratos. La compañera deshizo el suyo y una responsable de registros restauró el segundo. Los dos volvieron con sus contratos, y el propio registro del sistema dijo quién borró y quién restauró. Lo que le toca decidir: quién puede borrar, quién puede deshacer y quién puede borrar para siempre son tres permisos distintos. Repártalos por separado.
+Lunes por la mañana. Finanzas va a facturar a Alder Supply y sus dos contratos no aparecen en el sistema. Cuesta un rato entender por qué. El último día antes de las fiestas, Laura, de ventas, estaba limpiando clientes duplicados y borró una de las fichas de Alder Supply. Creía que borraba un solo cliente. No sabía que los contratos estaban vinculados a él y que desaparecerían también.
 
-*Medido en ObjectStack 19.0.0 el 21 de diciembre de 2026, sobre la app de inicio de código abierto con un tipo de registro de contrato añadido. Los scripts enviaron cada llamada y manejaron el navegador; no intervino ningún modelo de IA. Cada petición y respuesta está en [La prueba](#la-prueba).*
+Surgen tres preguntas. ¿Podemos recuperarlos? ¿Quién los borró? ¿Y quién puede restaurarlos?
 
-## Qué hicimos y qué volvió
+La historia es inventada, pero la hemos reproducido de verdad. El cliente y los dos contratos volvieron, y el sistema supo decir quién los borró y quién los restauró. **Lo que conviene dejar resuelto de antemano es esto: quien puede borrar un registro no siempre puede restaurarlo.** Si su lista de permisos tiene una línea para «puede borrar» y ninguna para «puede restaurar», le falta una línea.
 
-Dimos a la app de inicio dos clientes. Harbour Foods tenía dos contratos y dos contactos; Lakeside Clinic, un contrato y un contacto. Un contrato pertenece a su cliente, así que al borrar el cliente se borra también. Un contacto solo está vinculado a su cliente, así que se queda, con el vínculo vacío.
+## Borró más de lo que marcó
 
-Cuatro usuarios de prueba comparten la app. Todos pueden ver y editar todas las empresas, y cada uno tiene derechos distintos sobre los registros eliminados:
+Usamos una pequeña aplicación de clientes construida sobre ObjectStack, nuestra propia plataforma. Cuando Laura pulsó Eliminar, la aplicación le avisó: «This also deletes their related records in: Contract» (también se borran los contratos relacionados). Ella confirmó. El cliente y los dos contratos desaparecieron, y salió un aviso:
 
-- **Rita** y **Omar** son comerciales. Pueden borrar y pueden restaurar lo que ellos mismos borraron.
-- **Theo** es temporal. Puede borrar, y nada más.
-- **Dana** es la responsable de registros. Ve la papelera, puede restaurar lo que borró cualquiera y puede borrar para siempre.
+![Un aviso en la parte superior de la página: el cliente «Alder Supply» se ha movido a la papelera de reciclaje, con un botón «Undo» al lado.](./moved-to-recycle-bin.png)
 
-Omar creó además una clave de acceso, una contraseña larga para software. Un agente que se conecta con ella actúa como Omar. Nuestro script hizo de agente: «el agente de Omar» significa aquí el script que envía las llamadas de un agente con la clave de Omar, por el punto de conexión MCP integrado en la app. MCP, el Model Context Protocol, es la forma estándar en que un agente de IA llama a las herramientas de un sistema.
+Si se da cuenta en ese momento, basta un clic en **Undo** (deshacer). Cuando el aviso desaparece, Laura ya no tiene dónde mirar. La papelera es para los responsables de datos, las personas a cargo de un conjunto de registros. Tiene que pedírselo a una de ellas, Dana, que ve esto:
 
-| Qué hicimos | Qué respondió el sistema | Qué significa para usted |
+![La papelera tal como la ve la responsable de datos, con tres entradas. Corvane Electronics y 1 registro relacionado, borrado por Omar Haddad. Tillerby Foods, borrado por Tom Reed. Alder Supply y 2 registros relacionados, borrado por Laura Chen. Cada una indica cuándo se borró y que se conserva hasta el 31 de enero de 2027, con un botón «Restore».](./recycle-bin.png)
+
+Quién lo borró, cuándo y hasta cuándo se conserva: está todo ahí, y los contratos aparecen junto a su cliente. Dana pulsa Restore, los tres registros vuelven y finanzas envía la factura. Funciona porque la empresa tiene una Dana.
+
+Por defecto, los registros permanecen 30 días en la papelera. Se puede ampliar el plazo, pero el cambio solo vale para los borrados posteriores, no para lo que ya está dentro.
+
+Restaurar no altera nada más. La persona de contacto de Alder Supply nunca se borró: su campo de cliente quedó vacío y la restauración lo volvió a rellenar. Si entretanto alguien la hubiera pasado a otra empresa, se habría respetado el cambio más reciente.
+
+## Borrar, restaurar y borrar para siempre son tres permisos
+
+Creamos cuatro cuentas de prueba e intentamos cada acción con cada una. Tom, un empleado temporal, también había borrado un cliente suyo, la entrada de Tillerby Foods de arriba. Los cuatro pueden borrar los clientes que tienen asignados. En lo demás se diferencian:
+
+| Quién | Puede restaurar | Puede borrar para siempre |
 |:--|:--|:--|
-| Rita borró Harbour Foods | Desapareció de la app, con los dos contratos. Los dos contactos se quedaron, con el vínculo a la empresa vacío. Una sola entrada de la papelera contenía los **tres registros**. | Un clic puede eliminar más de un registro. La papelera los mantiene juntos. |
-| El agente de Omar pidió borrar Lakeside Clinic | **Rechazado** hasta que la llamada llevó una confirmación; entonces se borró. La entrada nombró a Omar como quien lo borró. | Lo que borra un agente va a la misma papelera, a nombre de la persona para la que trabaja. |
-| El agente de Omar intentó borrar una empresa de Rita | **Rechazado.** | En esta app cada persona borra solo los registros que son suyos, y su agente también. |
-| Rita intentó restaurar lo que borró Omar | **Rechazado**: `You can restore only the records you deleted.` (Solo puede restaurar los registros que usted borró.) | Deshacer el error propio no da derecho a deshacer el de todos. |
-| Theo borró su propia empresa e intentó deshacerlo | Se borró, y deshacerlo fue **rechazado**. | El derecho a borrar no trae el derecho a deshacer. |
-| Rita restauró Harbour Foods | Los tres registros volvieron con su identidad original. Un contacto quedó vinculado de nuevo; el otro, que Rita había pasado a otra empresa mientras tanto, **se quedó donde ella lo puso**. | Una restauración repara los vínculos que rompió y no pisa el trabajo más reciente. |
-| Dana restauró Lakeside Clinic | La empresa y su contrato volvieron, y su contacto quedó vinculado de nuevo. | Alguien con el derecho más amplio puede reparar lo que borró otra persona, o un agente. |
-| Dana borró para siempre una tercera empresa | No se pudo restaurar, tampoco por ella. | Es el único paso sin vuelta atrás, y el registro de auditoría no anotó quién lo dio. Déselo a muy pocas personas. |
+| Laura y Omar, de ventas | Solo lo que **borraron ellos mismos**. En la aplicación, eso significa pulsar Undo antes de que se vaya el aviso | No |
+| Tom, empleado temporal | **Nada, ni siquiera lo que borró él** | No |
+| Dana, responsable de datos | Lo que haya borrado cualquiera | Sí |
 
-## Borrar, deshacer y borrar para siempre son tres derechos
+Tom es el caso que se suele pasar por alto. Puede cometer el error y no tiene forma de arreglarlo. No es un fallo. Nadie le dio el permiso.
 
-Muchas listas de permisos tienen una sola línea para el borrado: esta persona puede borrar, o no puede. Nuestra prueba muestra por qué es demasiado grueso. A la línea que falta la llamamos **el derecho a deshacer**: quién puede recuperar un registro eliminado, concedido aparte y nunca supuesto a partir del derecho a borrar.
-
-En ObjectStack cada uno de los tres se concede por tipo de registro. La [documentación](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105) indica que el derecho a restaurar lo que uno mismo borró no viene con el derecho a borrar, y Theo es la prueba. En la configuración, nuestros comerciales tienen:
-
-```typescript
-customer_desk_company: { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true,
-                         allowRestoreOwnDeleted: true },
-```
-
-Quite la última línea y tiene a Theo. Cámbiela por `manageRecycleBin: true` y tiene a Dana, que además puede vaciar la papelera.
-
-Un punto de partida sensato para la mayoría de las empresas: dé a todo el que pueda borrar el derecho a deshacer lo suyo, nombre a una o dos personas responsables de registros por área y trate «borrar para siempre» como una tarea de administración.
-
-## Cómo se ve en pantalla
-
-También repetimos un borrado en la app web, con la sesión de Rita. La app pidió primero una confirmación y avisó de que los contratos relacionados se borrarían también. Después, un aviso dijo que la empresa se había movido a la papelera (`moved to the recycle bin`) y ofreció un botón **Undo** (deshacer). Un clic la trajo de vuelta.
-
-Ese aviso es el atajo de Rita. La página de la papelera le dijo `You don't manage the recycle bin of any object` (usted no gestiona la papelera de ningún objeto), así que, cuando el aviso desaparece, no tiene una lista de lo que ha borrado y acude a Dana. La página de Dana muestra cada registro eliminado en las áreas que gestiona, con quién lo borró, cuándo y hasta qué fecha se conserva, y un botón para restaurar en cada fila.
+Un reparto sensato: que todo el que pueda borrar pueda deshacer sus propios borrados. Nombre a uno o dos responsables de datos por departamento para que restauren lo de los demás. Y dé «borrar para siempre» a muy pocas personas, porque nadie puede revertirlo.
 
 ## Cuando borra un agente de IA
 
-Nuestro script, conectado con la clave de Omar como lo haría un agente, tuvo los límites de Omar. Pudo borrar los registros de él y no los de Rita. Tres detalles importan si deja que los agentes trabajen con datos reales.
+Borramos el cliente de Omar, Corvane Electronics, como lo haría un agente de IA. Un script hizo de agente y se conectó con la clave personal de Omar, una contraseña larga que lo representa. Tres cosas llamaron la atención:
 
-**Tiene que decir que el borrado está confirmado.** La primera llamada fue rechazada sin borrar nada. El rechazo explica al agente cuándo debe preguntar antes a una persona. Pero la confirmación es una afirmación del agente, no una comprobación de que alguien aceptó. Nuestro script simplemente la envió, y el borrado siguió adelante.
+- **El primer intento se detuvo.** El sistema no borra nada hasta que la petición dice que está confirmada. Pero eso es solo la palabra del agente: nadie preguntó a Omar. Nuestro script añadió la confirmación y el cliente desapareció.
+- **La culpa recae en Omar.** La papelera y el registro de auditoría, donde el sistema anota quién hizo qué y cuándo, nombran a Omar. Ninguno de los dos muestra que la petición vino de un agente. Explicamos por qué, y cómo evitarlo, en [Auditoría de agentes de IA](/es/blog/audit-trail-for-ai-agents-on-behalf-of/). Allí probamos modificaciones. No hemos probado cómo se registran los borrados cuando el agente se conecta de las formas mejores que describe ese artículo.
+- **Un agente no puede deshacerlo.** Ninguna de las herramientas que el sistema da al agente restaura un registro, así que tiene que hacerlo una persona. Omar puede, Dana también, y ambas vías funcionaron. Pero Omar no pulsó Eliminar él mismo, así que nunca vio el botón Undo. En la práctica, se lo pide a Dana.
 
-**Un borrado masivo muestra antes cuántos son.** Al pedirle que borrara todos los contactos con cierto puesto, la herramienta no borró nada, respondió que coincidían tres registros y dio sus identificadores. En la llamada confirmada borró los tres, y cada uno tuvo su propia entrada en la papelera.
+## Cuando la papelera no sirve
 
-**No puede deshacerlo.** Entre las 20 herramientas que ofreció la conexión, ninguna restaura un registro, y la propia descripción de la herramienta de borrado lo dice. Lo tiene que hacer una persona. Es un reparto razonable: el software que cometió el error no puede ocultarlo por su cuenta.
+- **El registro se borró para siempre o venció su plazo.** Cuando Dana eliminó Tillerby Foods de la papelera, ni ella pudo recuperarlo.
+- **Nunca llegó a la papelera.** Algunas tareas de limpieza borran de una vez todo lo que cumple una condición, y esos borrados no pasan por la papelera. Pregunte cómo funcionan las suyas.
+- **Su número ya está ocupado.** Si un cliente nuevo usa ahora el mismo número, el sistema rechaza la restauración hasta que alguien decida quién se lo queda.
+- **Se modificó, no se borró.** Un importe sobrescrito o un campo vaciado no es un borrado. Busque el valor anterior en el registro de auditoría.
 
-Para el caso de un agente con poderes mucho mayores, vea [qué pasa cuando un agente de IA borra una base de datos de producción](/es/blog/when-ai-agent-deletes-production-database/).
+Una papelera tampoco sustituye a las copias de seguridad. Si falla un servidor o una mala importación estropea miles de registros, las seguirá necesitando.
 
-## Cómo saber quién borró un registro
+## Cinco preguntas para su proveedor
 
-La papelera lo responde mientras la entrada sigue ahí. El registro de auditoría, la anotación continua que hace el sistema de quién cambió qué, lo responde también después.
-
-Para el borrado de Harbour Foods de la tabla tiene seis líneas: tres borrados y tres restauraciones, una por registro, cada una con Rita y la hora. Para Lakeside Clinic tiene dos borrados a nombre de Omar y dos restauraciones a nombre de Dana. Cada línea de restauración apunta además a la entrada de la papelera de la que salió.
-
-Tres límites. La línea del borrado nombra a Omar, y nada en ella dice que lo hizo un agente. Leer el registro es un permiso aparte: Rita y Dana fueron rechazadas, y en nuestra prueba lo leímos como administrador. Y el registro no tiene ninguna línea para el borrado definitivo: cuando Dana lo hizo, el registro de auditoría no anotó ni quién ni cuándo. [Hemos comunicado esa carencia](https://github.com/objectstack-ai/objectstack/issues/42681).
-
-Leer es una cuestión distinta de borrar. Para saber quién abrió un registro, vea [la auditoría de consultas de registros](/es/blog/prove-who-opened-a-customer-record-view-auditing/).
-
-## Cuándo se rechaza una restauración
-
-Una restauración también puede rechazarse por un buen motivo. Según la documentación, entonces no escribe nada. Provocamos tres rechazos:
-
-- **El número está ocupado.** Otra empresa había recibido mientras tanto el número de cliente de la empresa eliminada, que debe ser único. Respuesta: `another record now holds a value it must keep unique ('Customer Number')` (otro registro tiene ahora un valor que debe ser único). Alguien tiene que decidir qué registro se queda el número.
-- **El registro principal sigue en la papelera.** Se borró un contrato y luego su empresa. Al restaurar solo el contrato, la respuesta fue `Restore that record first.` (Restaure antes ese registro.)
-- **El registro principal se borró para siempre.** Después de que Dana borrara definitivamente esa empresa, el contrato ya no podía volver.
-
-## Cuánto tiempo tiene
-
-Treinta días, salvo que lo cambie. Cada entrada de nuestra prueba llevaba una fecha límite a 30 días. Luego pusimos el plazo en 90 días y reiniciamos: un borrado nuevo quedó marcado a 90 días, mientras que la entrada anterior conservó sus 30. El plazo se fija en el momento del borrado, así que ampliarlo después no salva lo que ya está en la papelera.
-
-Leímos las fechas; no esperamos a que caducara una entrada.
-
-## Otras formas de recuperar registros eliminados
-
-La papelera no es exclusiva de ObjectStack, y quizá ya tenga una.
-
-- **Microsoft Dataverse, la base de datos que hay detrás de Dynamics 365.** La [documentación](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records) de Microsoft describe cómo conservar los registros eliminados de 1 a 90 días y restaurarlos. (Dynamics 365 [guarda sus datos en Dataverse](https://learn.microsoft.com/en-us/power-apps/maker/data-platform/data-platform-intro).) Un administrador tiene que activar antes la opción, y lo borrado hasta ese momento no se puede restaurar. Si su negocio funciona con Dynamics 365, compruebe hoy esa opción.
-- **Una copia de seguridad de la base de datos.** Las copias hacen falta en cualquier caso. Cubren lo que una papelera no cubre: un servidor perdido o una actualización errónea en muchos registros. Pero una copia devuelve la base de datos entera a un momento anterior, así que para recuperar un solo cliente alguien tiene que extraerlo a mano o perder el trabajo hecho desde entonces.
-- **Una marca de «eliminado» en un sistema hecho a medida.** El registro se queda en su sitio, marcado como eliminado, y cada pantalla y cada informe tiene que acordarse de saltárselo. Es sencillo, y funciona mientras nadie se olvide.
-
-Un sistema hecho a medida solo tiene papelera si alguien la pidió. Cinco preguntas para su proveedor o para su propio equipo:
+Envíelas tal cual, o pruébenlas juntos con un registro de prueba:
 
 1. Si borro un cliente ahora, ¿adónde va y durante cuánto tiempo?
-2. ¿Vuelven con él sus contratos y sus vínculos?
-3. ¿Quién puede deshacer lo que borré, y puedo hacerlo yo?
-4. ¿Puede enseñarme quién lo borró y quién lo restauró?
-5. ¿Lo que borra un agente de IA sigue el mismo camino?
+2. ¿Vuelven sus contratos con él?
+3. ¿Puedo deshacer mi propio borrado? Si no, ¿a quién se lo pido?
+4. ¿Puede mostrarme quién lo borró y quién lo restauró?
+5. ¿Los borrados de un agente de IA siguen los mismos pasos?
 
-## Lo que esto no resuelve
+Otros sistemas pueden tener también una papelera, aunque no siempre está activada. Dataverse, donde guardan sus datos las aplicaciones de ventas y servicio de Microsoft Dynamics 365, puede [conservar los registros eliminados hasta 90 días](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records). Según la documentación de Microsoft, un administrador tiene que activarlo antes, y lo que se borró con anterioridad no se puede recuperar por esta vía.
 
-- **No lo conserva todo.** Según la [documentación](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806), los registros propios de la plataforma, como las cuentas de usuario, no pasan por la papelera, y tampoco un borrado que indica una condición («todo lo que coincida») en lugar de los registros concretos. La herramienta masiva del agente acepta esa condición, pero borra registro a registro, y en nuestra prueba sí llenó la papelera, igual que dos llamadas que borran de una vez una lista de registros: una entrada por registro. Pregunte cómo borran las tareas de limpieza de su app.
-- **No rebobina.** Una restauración devuelve los registros eliminados y vuelve a vincular lo que nadie ha tocado desde entonces. Ben, el contacto que Rita había trasladado, siguió en su nueva empresa.
-- **No deshace ediciones.** Un agente que vacía un campo o cambia un importe no ha borrado nada, así que no hay nada en la papelera.
-- **El borrado definitivo no dejó ninguna línea en el registro de auditoría.** Dana borró una entrada para siempre y más tarde vació la papelera de empresas entera. El registro tiene los borrados originales, pero ninguna línea para estos dos pasos. Hasta que se cierre [esa carencia](https://github.com/objectstack-ai/objectstack/issues/42681), es una razón más para dar este derecho a muy pocas personas.
-- **El borrado definitivo no es una supresión por privacidad.** Después de él, el registro de auditoría seguía guardando una copia del nombre de la empresa y de su número de cliente. La documentación [dice lo mismo](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/packages/plugins/plugin-audit/README.md#L392-L405).
-- **Los registros pendientes de aprobación requieren cuidado.** Un [informe público](https://github.com/objectstack-ai/objectstack/issues/41580) sobre la 19.0.0 describe un registro borrado mientras su aprobación estaba pendiente. Al restaurarlo seguía figurando como «Enviado», aunque su aprobación se había cancelado, de modo que nadie recibiría la petición de decidir. No probamos este caso.
-- **Medimos una sola configuración.** Una organización en un servidor de desarrollo local, tres tipos de registro, un puñado de registros. Omar tiene derecho a deshacer lo que él borra, pero no probamos que restaurara lo borrado con su clave. Tampoco probamos archivos adjuntos, automatizaciones, varias organizaciones en un mismo sistema, un borrado grande ni la edición alojada (en la nube). Dana llegó a la página de la papelera por su dirección: la entrada del menú está en el área Setup (configuración), que su puesto no abría.
+## Si usa nuestra plataforma
 
-**En desarrollo.** Una corrección para el caso de las aprobaciones, que rechaza la restauración, se [integró](https://github.com/objectstack-ai/objectstack/pull/42006) después de la 19.0.0 y no estaba en ninguna versión publicada cuando medimos.
+- **Compruebe su versión.** Desde ObjectStack 19.1.0, publicada el 31 de diciembre de 2026, el registro de auditoría también anota quién borró un registro para siempre. Las versiones anteriores anotan quién borró y quién restauró, pero no ese último paso. Detectamos la carencia al hacer las pruebas para este artículo y [la notificamos](https://github.com/objectstack-ai/objectstack/issues/42681). Si usa una versión anterior, actualícela. Hasta entonces, deje que borren para siempre aún menos personas, porque nada anota quién lo hizo.
+- **Añada la papelera al menú.** Por defecto está en la configuración del sistema, a la que quizá un responsable de datos no tenga acceso. Nosotros la añadimos al menú de la aplicación para que Dana pudiera abrirla directamente. Es una línea de configuración: pida a su equipo de implantación que lo haga antes de la puesta en marcha.
 
-## Apunte su agente aquí
-
-Si un agente construye su app, dígale, para cada tipo de registro, quién puede borrar, quién puede deshacer y quién puede borrar para siempre, y revise las pocas líneas que escriba. [Apunte su agente a ObjectStack](/en/blog/how-to-point-your-agent-at-objectstack/) (en inglés) explica cómo empezar. Por qué un agente debe trabajar con los derechos de una persona se explica en [cómo los agentes de IA se mantienen dentro de los límites de permisos de la empresa](/es/blog/ai-agent-business-data-security-boundaries/). El vocabulario está en el glosario en inglés, en [audit trail](/en/glossary/audit-trail/) y [MCP](/en/glossary/mcp/).
+Pruébelo hoy. Tome un cliente de prueba, añádale un contrato, bórrelo y pida a un compañero que lo recupere. Si nadie sabe a quién acudir, decídalo primero.
 
 {/* the-proof */}
-## La prueba
+## Cómo lo probamos
 
-Todo lo anterior se midió el 2026-12-21 en ObjectStack **19.0.0**. `…` marca un corte, `$B` es `http://localhost:3495` y los nombres entre corchetes angulares representan identificadores de registro. Cada llamada la envió un script con `fetch`; se muestran como método y ruta. Ningún modelo intervino.
+Lo probamos el 1 de enero de 2027 en ObjectStack 19.1.0, con una aplicación pequeña de tres clientes, tres contratos, una persona de contacto y cuatro cuentas de prueba. El borrado de Laura y la vista de la papelera de Dana se hicieron en un navegador. El resto lo hicieron scripts, incluidas las dos restauraciones: Alder Supply volvió desde la cuenta de la propia Laura, y Corvane Electronics, desde la de Dana. Las personas y las empresas son inventadas. No intervino ningún modelo de IA real: un script envió la petición del agente con la clave de Omar, en el formato que usa un agente.
 
-```text
-$ npm view @objectstack/cli dist-tags
-{ next: '19.0.0', latest: '19.0.0' }
-$ npx create-objectstack@19.0.0 customer-desk --template starter --locale en --skip-skills
-$ npx os --version
-@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
-```
+Cinco cosas proceden de una prueba del 21 de diciembre de 2026 en la versión anterior, la 19.0.0, con otra aplicación de ejemplo: pasar el contacto a otra empresa, el número de cliente ya ocupado, un plazo de 90 días, el clic en Undo y una persona de ventas que abre la página de la papelera y no encuentra nada que gestionar. No probamos los borrados por condición. Que no pasan por la papelera lo dice nuestra documentación.
 
-### Preparación
+Tampoco probamos archivos adjuntos, borrados muy grandes, registros pendientes de aprobación, varias organizaciones en un mismo sistema ni la edición en la nube. No esperamos a que venciera el plazo de un registro.
 
-La empresa y el contacto de la app de inicio, un campo de texto único `customer_number` en la empresa y un tipo de registro nuevo. `masterDetail` significa «pertenece a»: el contrato se va con su empresa. El contacto de la app de inicio apunta a su empresa con un simple `lookup`.
+<details>
+<summary>Para perfiles técnicos: permisos, respuestas originales y registro de auditoría</summary>
 
-```typescript
-export const Contract = ObjectSchema.create({
-  name: 'customer_desk_contract',
-  sharingModel: 'controlled_by_parent',
-  …
-  fields: {
-    name: Field.text({ label: 'Contract', required: true, maxLength: 120 }),
-    company: Field.masterDetail('customer_desk_company', { label: 'Company', required: true }),
-    yearly_value: Field.number({ label: 'Yearly Value' }),
-  },
-});
-```
-
-Tres conjuntos de permisos, cada uno asignado por un puesto del mismo nombre. Cada conjunto repite su línea para la empresa, el contacto y el contrato:
+**Los tres permisos**, que se conceden por objeto:
 
 ```typescript
 const work = { allowRead: true, allowCreate: true, allowEdit: true, allowDelete: true };
 
-customer_desk_company: { ...work, allowRestoreOwnDeleted: true },  // Sales Rep: Rita, Omar
-customer_desk_company: work,                                       // Temp: Theo
-customer_desk_company: { ...work, manageRecycleBin: true },        // Records Manager: Dana
+sales_client: { ...work, allowRestoreOwnDeleted: true },  // sales rep
+sales_client: work,                                       // temp
+sales_client: { ...work, manageRecycleBin: true },        // data steward
 ```
 
-### 1. Rita borra Harbour Foods; Ben cambia de empresa
+Un contrato apunta a su cliente con `masterDetail`, así que se borra con él. Un contacto usa un `lookup` simple, así que se queda y el vínculo se vacía. Todos pueden editar cualquier cliente, pero solo borrar los suyos: cuando Laura intentó borrar el cliente de Omar, la respuesta fue `PERMISSION_DENIED`, y lo mismo al usar la clave de Omar con uno de los de ella. La entrada de menú de la papelera es `{ type: 'component', componentRef: 'data:recycle-bin' }`. Los permisos se describen en la [documentación](https://github.com/objectstack-ai/objectstack/blob/47ceb63f29b423be7f708506621b84fc12f61997/content/docs/protocol/objectql/security.mdx#L105-L106). Desde la 19.1.0, asignar un conjunto de permisos directamente a una persona exige una fecha de fin y un motivo. Para un papel duradero como el de responsable de datos, asígnelo mediante un puesto.
+
+**La petición del agente**, una llamada a `delete_record` en `/api/v1/mcp`:
 
 ```text
-# as RITA
-DELETE $B/api/v1/data/customer_desk_company/<harbour>
-200 {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO","success":true,"recycleBinEntryId":"B-593kudD3odk5Le"}
-
-GET …/customer_desk_contract/<support-2027>   404 {… "code":"RECORD_NOT_FOUND" …}
-GET …/customer_desk_contact/<ana>             200 {… "name":"Ana Ruiz","company":null …}
-PATCH …/customer_desk_contact/<ben>  {"company":"7xUkRsQMNpyKEHER"}   200
+without confirm       428 ACTION_CONFIRMATION_REQUIRED  … carries no confirmation — nothing was deleted.
+with "confirm": true  {"object":"sales_client", … "success":true,"recycleBinEntryId":"1sLChhnR…"}
 ```
 
-### 2. El agente de Omar borra Lakeside Clinic por MCP
+**Restauraciones**, `POST /api/v1/data/sales_client/recycle-bin/<entry>/restore`:
 
 ```text
-# delete_record on Rita's company Orchard Hotels, with confirm: true
-"code": "PERMISSION_DENIED", … "status": 403
-
-# delete_record {"objectName":"customer_desk_company","recordId":"B9uYtCkaQmFcsaAQ"}
-"code": "ACTION_CONFIRMATION_REQUIRED",
-"message": "delete_record on 'customer_desk_company' record 'B9uYtCkaQmFcsaAQ' carries no confirmation — nothing was deleted.
-  Deleting is destructive even where the recycle bin keeps the record. When the human's request named exactly this one record,
-  that request is the approval: retry this call with 'confirm': true on the request. When the name matched more than one record,
-  or the request is a bulk delete, ask the human first, then retry.",
-"status": 428, …
-
-# the same call with "confirm": true
-{ "object": "customer_desk_company", "id": "B9uYtCkaQmFcsaAQ", "success": true, "recycleBinEntryId": "mNKKrzEAlJzFEzd6" }
-
-# delete_records {"objectName":"customer_desk_contact","where":{"title":"bulk-mcp"}}, then the same with "confirm": true
-"code": "ACTION_CONFIRMATION_REQUIRED", … "preview": { … "matched": 3, "wouldAttempt": 3, "cap": 200, … }
-{ … "matched": 3, "attempted": 3, "deleted": 3, "recycleBinEntries": [ … 3 entries … ], "refused": 0, … }
+Omar restores what the agent deleted   success, the customer and 1 contract
+Laura restores Omar's deletion         PERMISSION_DENIED  You can restore only the records you deleted. …
+Tom restores his own deletion          PERMISSION_DENIED
+Dana restores Corvane Electronics      success, the customer and 1 contract
+Laura restores Alder Supply            success, the customer and 2 contracts, "relinked":1
+restore after deleting for good        RECORD_NOT_FOUND
 ```
 
-### 3. Quién puede ver la lista y quién puede restaurar
+**El registro de auditoría**, leído por un administrador, horas en UTC:
 
 ```text
-GET …/customer_desk_company/recycle-bin
-RITA, OMAR, THEO  403 "Listing the recycle bin of this object needs the recycle-bin manager permission on it."
-DANA              200
-  {"id":"mNKKrzEAlJzFEzd6", … "recordCount":2,"deletedBy":"<omar>","deletedAt":"2026-12-21T22:56:33.006Z",
-   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:33.006Z","rows":[ …Lakeside Clinic…, …Equipment lease… ]}
-  {"id":"B-593kudD3odk5Le", … "recordCount":3,"deletedBy":"<rita>","deletedAt":"2026-12-21T22:56:32.470Z",
-   "retentionDays":30,"purgeAfter":"2027-01-20T22:56:32.470Z","rows":[ …Harbour Foods…, …Support 2027…, …Installation… ]}
-
-POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore       (Omar's deletion)
-RITA  403 "You can restore only the records you deleted. Restoring a record someone else deleted needs
-           the recycle-bin manager permission on this object."
-THEO  403 "You do not have permission to perform this action. Contact your administrator if you need access."
-THEO, on the entry of his own deletion: the same 403
+06:44:37  delete   Laura  2 contracts, Alder Supply
+06:44:39  delete   Omar   1 contract, Corvane Electronics
+06:44:40  delete   Tom    Tillerby Foods
+06:44:40  restore  Omar   Corvane Electronics, 1 contract   {"event":"recycle_bin.restore","entry_id":"1sLChhnR…"}
+06:44:40  delete   Omar   1 contract, Corvane Electronics
+06:44:52  restore  Dana   Corvane Electronics, 1 contract   {"event":"recycle_bin.restore","entry_id":"yUJBXV69…"}
+06:44:52  restore  Laura  Alder Supply, 2 contracts
+06:44:52  purge    Dana   Tillerby Foods                    {"event":"recycle_bin.purge","entry_id":"oofmoJER…","record_count":1}
 ```
 
-### 4. Las restauraciones
+El registro guarda una línea por cada ficha; aquí están agrupadas, y se omite un cliente de usar y tirar que Dana creó, borró y restauró. La última línea es el borrado definitivo, y en la 19.0.0 esa línea no existe. A Laura se le denegó (403) la lectura del registro de auditoría. Laura y Tom intentaron borrar para siempre y recibieron `PERMISSION_DENIED`. Ninguna de las 20 herramientas que se ofrecen al agente restaura un registro.
 
-```text
-# as RITA
-POST …/customer_desk_company/recycle-bin/B-593kudD3odk5Le/restore
-200 {"success":true,"data":{… "recordId":"yJmoQ7AA7NttVOaO","rows":[
-      {"object":"customer_desk_company","id":"yJmoQ7AA7NttVOaO"},
-      {"object":"customer_desk_contract","id":"KQ2Z60-4CSQZ8rn-"},
-      {"object":"customer_desk_contract","id":"BCc-OMeyp2IFVqbZ"}],"relinked":1}}
-GET <harbour>  "created_at":"2026-12-21T22:56:32.023Z" … "customer_number":"C-1001"   identical to before the delete
-GET <ana>      "company":"yJmoQ7AA7NttVOaO"     linked again
-GET <ben>      "company":"7xUkRsQMNpyKEHER"     left at Orchard Hotels
+**Si el número ya está ocupado**, la respuesta es `RESTORE_UNIQUE_VALUE_TAKEN`. Restaurar un contrato por separado mientras su cliente sigue en la papelera devuelve `RESTORE_PARENT_IN_RECYCLE_BIN`; si el cliente se borró para siempre, `RESTORE_PARENT_PURGED`.
 
-# as DANA
-POST …/customer_desk_company/recycle-bin/mNKKrzEAlJzFEzd6/restore
-200 … rows: the company and its contract, "relinked":1
-```
+**Borrados que no pasan por la papelera.** Los registros propios de la plataforma, como las cuentas de usuario, y los borrados que dan una condición en lugar de nombrar registros [no entran en la papelera](https://github.com/objectstack-ai/objectstack/blob/47ceb63f29b423be7f708506621b84fc12f61997/content/docs/protocol/kernel/http-protocol.mdx#L793-L797).
 
-### 5. Restauraciones rechazadas y borrado definitivo
+**Registros pendientes de aprobación.** La 19.0.0 tenía un [problema notificado públicamente](https://github.com/objectstack-ai/objectstack/issues/41580): si se borraba y restauraba un registro así, su estado seguía siendo «enviado» aunque la aprobación se hubiera cancelado. La [corrección](https://github.com/objectstack-ai/objectstack/pull/42006) está en la 19.1.0, que rechaza esa restauración. No lo probamos por separado.
 
-```text
-409 RESTORE_UNIQUE_VALUE_TAKEN      "This record cannot be restored: another record now holds a value it must keep unique ('Customer Number')."
-409 RESTORE_PARENT_IN_RECYCLE_BIN   "This record cannot be restored yet: the record it belongs to is in the recycle bin. Restore that record first."
-409 RESTORE_PARENT_PURGED           "This record cannot be restored: the record it belongs to was deleted for good."
+La documentación de Microsoft se consultó el 21 de diciembre de 2026.
 
-DELETE …/customer_desk_company/recycle-bin/<pine-dental-entry>
-RITA  403
-DANA  200 {"success":true,"data":{… "purged":true}}
-DANA, restoring it afterwards: 404 RECORD_NOT_FOUND
-```
-
-### 6. El registro de auditoría, leído como administrador
-
-`GET …/sys_audit_log`, reducido a cuatro columnas, con nombres en lugar de identificadores. Rita y Dana recibieron `403`.
-
-```text
-22:56:32.454  delete   Rita  customer_desk_contract  Installation
-22:56:32.466  delete   Rita  customer_desk_contract  Support 2027
-22:56:32.480  delete   Rita  customer_desk_company   Harbour Foods
-22:56:32.997  delete   Omar  customer_desk_contract  Equipment lease
-22:56:33.010  delete   Omar  customer_desk_company   Lakeside Clinic
-…
-22:56:33.375  restore  Rita  customer_desk_company   Harbour Foods    {"event":"recycle_bin.restore","entry_id":"B-593kudD3odk5Le"}
-22:56:33.377  restore  Rita  customer_desk_contract  Support 2027     …
-22:56:33.378  restore  Rita  customer_desk_contract  Installation     …
-22:56:33.593  restore  Dana  customer_desk_company   Lakeside Clinic  {"event":"recycle_bin.restore","entry_id":"mNKKrzEAlJzFEzd6"}
-22:56:33.594  restore  Dana  customer_desk_contract  Equipment lease  …
-```
-
-Tras el borrado definitivo de Dana, el registro tenía 99 líneas; después de que vaciara la papelera de empresas (`DELETE …/customer_desk_company/recycle-bin`, `"removed":3`), tenía 118. Ninguna línea de las dos lecturas anota un borrado definitivo ni el vaciado de una papelera. La línea de borrado de la empresa eliminada para siempre conserva `"customer_number":"C-2002","name":"Pine Dental"` en su `old_value`.
-
-### 7. Conservación
-
-Reiniciamos el servidor con `OS_RECYCLE_BIN_RETENTION_DAYS=90` y Rita volvió a borrar Harbour Foods:
-
-```text
-Harbour Foods   retentionDays 90   deleted 2026-12-21T22:59:32.339Z   purgeAfter 2027-03-21T22:59:32.339Z
-Quay Logistics  retentionDays 30   deleted 2026-12-21T22:56:33.765Z   purgeAfter 2027-01-20T22:56:33.765Z
-```
-
-### 8. La app web, manejada por un navegador con script
-
-```text
-# as RITA
-dialog  Delete Company "Orchard Hotels"?  Are you sure you want to delete this record?
-        This also deletes their related records in: Contract.
-notice  Company "Orchard Hotels" moved to the recycle bin   [Undo]
-click   POST …/customer_desk_company/recycle-bin/_UcbZCrYCNvSpmwk/restore
-then    GET …/customer_desk_company/<orchard>  200
-
-# the recycle bin page
-RITA    No recycle bin to manage. You don't manage the recycle bin of any object. An administrator grants it per object.
-DANA    Record | Object | Deleted by | Deleted | Kept until
-        Mill Bakery | Company | Theo | 12/21/2026, 10:56:33 PM | 1/20/2027 | [Restore]
-        … 9 rows
-```
-
-### Fuentes, en la etiqueta 19.0.0
-
-- [Las llamadas de la papelera, quién puede hacerlas y sus rechazos](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L833).
-- [Los dos permisos de la papelera](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/objectql/security.mdx#L104-L105).
-- [Las herramientas de borrado del agente y su confirmación](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/ai/connect-mcp.mdx#L815-L851).
-- [Por qué un borrado depende del propietario del registro](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/permissions/sharing-rules.mdx#L104-L108).
-- Microsoft, [Restore deleted Microsoft Dataverse table records](https://learn.microsoft.com/en-us/power-platform/admin/restore-deleted-table-records), consultado el 2026-12-21.
+</details>
