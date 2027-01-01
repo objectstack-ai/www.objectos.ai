@@ -27,6 +27,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { splitFrontmatter } from './frontmatter.mjs';
+import { isLive } from '../../src/lib/release.ts';
 
 /** Every `.mdx` under `dir`, recursively. */
 function walkMdx(dir) {
@@ -140,11 +141,12 @@ export function readPostLastmods(root) {
  * same files and with the same id derivation as the `lastmod` map above.
  *
  * The ordering is the blog index's own (`getPostGroups` in src/lib/posts.ts):
- * only `status: published` (the schema default when the key is absent), sorted
+ * only live posts (`status: published`, the schema default when the key is
+ * absent, with a `date` that has come: src/lib/release.ts), sorted
  * by `date` descending, ties broken by slug descending with `localeCompare`.
  * `date`, not `updated`: a revision does not reorder the blog, so it does not
- * change which post is newest. The result depends only on the checked-out
- * tree, never on the clock or on the directory listing order.
+ * change which post is newest. The result depends on the checked-out tree and
+ * the day, never on the directory listing order.
  *
  * @param {string} root Project root (the directory holding `content/`).
  * @param {string} [locale] Locale whose index to read; English by default.
@@ -163,6 +165,7 @@ export function readNewestPost(root, locale = 'en') {
     if ((data.status ?? 'published') !== 'published') continue;
     const date = toDate(data.date, relative, 'date');
     if (!date) throw new Error(`${relative}: frontmatter has no \`date\``);
+    if (!isLive({ status: 'published', date })) continue;
     const newer =
       !newest ||
       date.getTime() > newest.date.getTime() ||

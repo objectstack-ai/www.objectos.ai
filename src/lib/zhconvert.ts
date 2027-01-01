@@ -307,3 +307,28 @@ export const CONVERSION_CASES: readonly (readonly [string, string])[] = [
   ['道里区', '道里區'],
   ['万里长城', '萬里長城'],
 ];
+
+/**
+ * Words the menu and the home page say the way a reader in Taiwan does. OpenCC
+ * picks the technical sense (连接 as a network connection, 发布 as a software
+ * release, 打开 as switching on), which is wrong for an app. Applied to the copy
+ * objects only: the blog keeps the vocabulary of TWP_PHRASE_OVERRIDES.
+ */
+const PLAIN_WORDS: readonly (readonly [RegExp, string])[] = [
+  [/連線/g, '連接'],
+  [/釋出/g, '發布'],
+  [/賬號/g, '帳號'],
+  [/合同/g, '合約'],
+  [/開啟/g, '打開'],
+  [/(?<!可)執行/g, '運行'],
+];
+
+/** Every string inside a copy object, converted. */
+export const s2tDeep = <T>(value: T): T => {
+  if (typeof value === 'string') return PLAIN_WORDS.reduce((text, [from, to]) => text.replace(from, to), s2t(value)) as T;
+  if (Array.isArray(value)) return value.map(s2tDeep) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, s2tDeep(part)])) as T;
+  }
+  return value;
+};

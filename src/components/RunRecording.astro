@@ -1,0 +1,191 @@
+---
+import { Image } from 'astro:assets';
+import poster from '../assets/run-recording-poster.png';
+import video from '../assets/run-recording.mp4';
+import script from '../assets/run-recording.js?url&no-inline';
+import type { Locale } from '../lib/i18n';
+import { s2tDeep } from '../lib/zhconvert';
+
+// One definition boots, an agent creates a record over MCP, a read-only identity
+// is refused: 30 seconds of a real run, on the page for developers.
+// It is the objectstack README's own recording
+// (objectstack-ai/objectstack `docs/screenshots/readme-demo.gif`, git blob
+// 2575202e, 1200x675, 486 KiB), re-encoded rather than shipped as a GIF:
+//   ffmpeg -i readme-demo.gif -an -vf "fps=25,crop=1200:674:0:0,format=yuv420p" \
+//     -c:v libx264 -preset veryslow -tune animation -crf 34 -g 250 \
+//     -profile:v high -movflags +faststart -map_metadata -1 run-recording.mp4
+// H.264 needs an even height, so the GIF's last (background) row is cropped.
+// The MP4 is 250 KiB; VP9 WebM at the same legibility came out larger
+// (264 KiB at crf 46), so there is no WebM source. The poster is the GIF's
+// beat-three frame (the refusal), cropped the same way.
+//
+// Neither image nor video is fetched until it nears the viewport: the poster is a
+// lazy WebP <Image> under the video, and `run-recording.js`
+// gives the video its source and plays it only once it is near the viewport
+// and the reader allows motion. Under `prefers-reduced-motion: reduce` the
+// video is never loaded and the poster is what shows; the toggle still lets
+// the reader start it. The box is the recording's own 1200:674, as width and
+// height attributes and as a CSS aspect ratio, so nothing moves when it loads.
+const WIDTH = 1200;
+const HEIGHT = 674;
+const WIDTHS = [480, 720, 960, 1200];
+const SIZES = '(min-width: 910px) 864px, calc(100vw - 2rem)';
+
+interface Props {
+  locale: Locale;
+}
+
+const zhHans = {
+  alt: '一段 30 秒的真实运行录屏，分三步。一：Team 对象的类型化定义在一个全新数据库上启动，Console 列出已有团队。二：一个 Agent 用管理员的 API Key 通过 MCP 调用 create_record，新的 Data Guild 记录出现在 Console 中，创建人是 Dev Admin。三：同一个调用改用只读的 Auditor Key 发送，被权限错误拒绝，Console 里仍然只有三行。',
+  caption: '30 秒真实录屏：一份定义启动应用，Agent 经 MCP 加一条记录，换成只读账号就被拒绝。',
+  pause: '暂停录屏',
+  play: '播放录屏',
+};
+const en = {
+  alt: "A 30-second recording of a real run, in three beats. One: the Team object's typed definition boots on a fresh database, and the Console lists its teams. Two: an agent sends an MCP create_record call with the admin's API key; the new Data Guild record appears in the Console, created by Dev Admin. Three: the same call, sent with a read-only Auditor key, is refused with a permission error, and the Console still shows three rows.",
+  caption: 'A real run in 30 seconds: one definition boots, an agent adds a record over MCP, and a read-only key is refused.',
+  pause: 'Pause the recording',
+  play: 'Play the recording',
+};
+const ja = {
+  alt: '実際に動かした様子の 30 秒の録画。3 つの場面があります。1：Team オブジェクトの型付き定義が新しいデータベースで起動し、Console にチームの一覧が出ます。2：エージェントが管理者の API キーで MCP の create_record を呼び出し、新しい Data Guild のレコードが作成者 Dev Admin として Console に現れます。3：同じ呼び出しを読み取り専用の Auditor キーで送ると権限エラーで拒否され、Console の行は 3 つのままです。',
+  caption: '30 秒の実録：定義がひとつ起動し、エージェントが MCP でレコードを追加し、読み取り専用のキーは拒否されます。',
+  pause: '録画を一時停止',
+  play: '録画を再生',
+};
+const de = {
+  alt: '30-Sekunden-Aufnahme eines echten Laufs in drei Schritten. Eins: Die typisierte Definition des Objekts Team startet auf einer frischen Datenbank, und die Console listet die Teams. Zwei: Ein Agent ruft über MCP create_record mit dem API-Schlüssel des Administrators auf; der neue Datensatz Data Guild erscheint in der Console, erstellt von Dev Admin. Drei: Derselbe Aufruf mit einem Auditor-Schlüssel, der nur lesen darf, wird mit einem Berechtigungsfehler abgelehnt, und die Console zeigt weiterhin drei Zeilen.',
+  caption: 'Ein echter Lauf in 30 Sekunden: Eine Definition startet, ein Agent legt über MCP einen Datensatz an, und ein Schlüssel mit reinem Leserecht wird abgewiesen.',
+  pause: 'Aufnahme anhalten',
+  play: 'Aufnahme abspielen',
+};
+const es = {
+  alt: 'Grabación de 30 segundos de una ejecución real, en tres partes. Uno: la definición tipada del objeto Team arranca sobre una base de datos nueva y la Console muestra sus equipos. Dos: un agente llama a create_record por MCP con la clave de API del administrador; el nuevo registro Data Guild aparece en la Console, creado por Dev Admin. Tres: la misma llamada, enviada con una clave Auditor de solo lectura, se rechaza con un error de permisos, y la Console sigue mostrando tres filas.',
+  caption: 'Una ejecución real en 30 segundos: una definición arranca, un agente añade un registro por MCP y una clave de solo lectura se rechaza.',
+  pause: 'Pausar la grabación',
+  play: 'Reproducir la grabación',
+};
+const fr = {
+  alt: 'Enregistrement de 30 secondes d’une exécution réelle, en trois temps. Un : la définition typée de l’objet Team démarre sur une base de données neuve, et la Console liste ses équipes. Deux : un agent appelle create_record par MCP avec la clé d’API de l’administrateur ; le nouvel enregistrement Data Guild apparaît dans la Console, créé par Dev Admin. Trois : le même appel, envoyé avec une clé Auditor en lecture seule, est refusé avec une erreur de droits, et la Console affiche toujours trois lignes.',
+  caption: 'Une exécution réelle en 30 secondes : une définition démarre, un agent ajoute un enregistrement par MCP, et une clé en lecture seule est refusée.',
+  pause: 'Mettre l’enregistrement en pause',
+  play: 'Lire l’enregistrement',
+};
+const ko = {
+  alt: '실제 실행을 담은 30초 녹화이며 세 장면입니다. 하나: Team 객체의 타입 정의가 새 데이터베이스에서 시작되고 Console에 팀 목록이 나옵니다. 둘: 에이전트가 관리자의 API 키로 MCP의 create_record를 호출하고, 새 Data Guild 레코드가 Dev Admin이 만든 것으로 Console에 나타납니다. 셋: 같은 호출을 읽기 전용 Auditor 키로 보내면 권한 오류로 거부되고, Console에는 여전히 세 줄만 있습니다.',
+  caption: '30초로 보는 실제 실행: 정의 하나가 시작되고, 에이전트가 MCP로 레코드를 추가하고, 읽기 전용 키는 거부됩니다.',
+  pause: '녹화 일시 정지',
+  play: '녹화 재생',
+};
+const COPY: Record<Locale, typeof en> = { en, 'zh-Hans': zhHans, 'zh-Hant': s2tDeep(zhHans), ja, de, es, fr, ko };
+const { locale } = Astro.props;
+const copy = COPY[locale];
+---
+
+<figure class="recording" data-demo>
+  <div class="demo-frame">
+    <Image
+      src={poster}
+      alt={copy.alt}
+      widths={WIDTHS}
+      sizes={SIZES}
+      format="webp"
+      loading="lazy"
+      decoding="async"
+    />
+    <video
+      width={WIDTH}
+      height={HEIGHT}
+      muted
+      loop
+      playsinline
+      preload="none"
+      disablepictureinpicture
+      data-src={video}
+      aria-hidden="true"
+      tabindex="-1"
+    ></video>
+  </div>
+  <figcaption class="demo-bar">
+    <button type="button" class="demo-toggle" data-pause-label={copy.pause} data-play-label={copy.play} aria-label={copy.play} hidden>
+      <svg class="icon-play" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+        <path d="M8 5.14v13.72a1 1 0 0 0 1.52.86l11.14-6.86a1 1 0 0 0 0-1.72L9.52 4.28A1 1 0 0 0 8 5.14Z" fill="currentColor" />
+      </svg>
+      <svg class="icon-pause" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+        <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" />
+      </svg>
+    </button>
+    <span>{copy.caption}</span>
+  </figcaption>
+</figure>
+
+{/* A file of its own, not a component script: Vite inlines a script that
+    small into the page, and an inline script runs only if the site's
+    Content-Security-Policy lists its hash. `?url&no-inline` keeps it a hashed
+    file under /_astro/, which `script-src 'self'` already allows. */}
+<script is:inline type="module" src={script}></script>
+
+<style>
+  .recording {
+    max-width: var(--measure-wide);
+    margin: 0 auto 5rem;
+  }
+  /* The recording's own 1200:674 box. The poster and the video fill it at
+     the same size, the video on top; until the video has a frame (or ever,
+     under reduced motion) it is transparent and the poster shows through. */
+  .demo-frame {
+    position: relative;
+    aspect-ratio: 1200 / 674;
+    background: var(--deep);
+    border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow-lg);
+  }
+  .demo-frame img,
+  .demo-frame video {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: var(--r-control);
+  }
+  /* The pause/play toggle, then the caption. Both sit under the recording; anything over it would cover the product. */
+  .demo-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.9rem;
+    color: var(--ink-soft);
+    font-size: var(--fs-15);
+  }
+  /* Pause and play, for a loop that would otherwise run for as long as it is
+     on screen. */
+  .demo-toggle {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    cursor: pointer;
+  }
+  .demo-toggle[hidden] {
+    display: none;
+  }
+  .demo-toggle:hover {
+    border-color: var(--brand);
+  }
+  .demo-toggle .icon-pause,
+  .demo-toggle[data-state='playing'] .icon-play {
+    display: none;
+  }
+  .demo-toggle[data-state='playing'] .icon-pause {
+    display: block;
+  }
+</style>

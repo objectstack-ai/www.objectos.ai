@@ -18,8 +18,8 @@ const page = {
     heroTitle: '常被拿来比的五类东西，它一类都不是。',
     lead:
       `2026 年，「本体」这个词指好几种不同的东西，用这个词的产品解决的也是不同的问题。这一页把 ObjectStack 放到读者最可能拿来比较的五类旁边——三类用这个词，两类不用这个词却回答同一个问题——然后说清每一类在哪里更强，以及 ObjectStack 今天在哪些场景不适合。它是什么：${p.t2}`,
-    primary: { label: '把你的 Agent 指向 ObjectStack', href: '/en/agent-developer/' },
-    secondary: { label: '本体是什么', href: '/en/ontology/' },
+    primary: { label: '预约演示', href: '/en/contact/' },
+    secondary: { label: '把你的 Agent 指向 ObjectStack', href: '/en/agent-developer/' },
     metrics: [
       { value: '5 类', label: '常被拿来比较的东西——三类用「本体」这个词，两类不用这个词却回答同一个问题' },
       { value: '4 处', label: '别的类别更强的地方，本页直说：现有数据资产、推理、算法密集的工作、生态成熟度' },

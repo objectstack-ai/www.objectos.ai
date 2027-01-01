@@ -1,0 +1,39 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import FilmList from '../../../../components/FilmList.astro';
+import { LOCALES, segToLocale, type Locale } from '../../../../lib/i18n';
+import { MIN_INDEXABLE_HUB_POSTS } from '../../../../lib/posts';
+import { VIDEO_CATEGORIES } from '../../../../lib/video-categories';
+import { categories, categoryPath, filmsIn, hubRoutes, videosCopy } from '../../../../lib/videos';
+
+export async function getStaticPaths() {
+  const pages = [];
+  for (const { id } of VIDEO_CATEGORIES) {
+    const own = new Map<Locale, number>();
+    for (const locale of LOCALES) {
+      const films = (await filmsIn(locale)).filter((film) => film.category.id === id);
+      if (films.length) own.set(locale, films.filter((film) => film.textLocale === locale).length);
+    }
+    const { locales, noindex, alternates, navAlternates } = hubRoutes(own, (l) => categoryPath(l, id), MIN_INDEXABLE_HUB_POSTS);
+    pages.push(...locales.map((locale) => ({ params: { lang: locale, topic: id }, props: { noindex: noindex(locale), alternates, navAlternates } })));
+  }
+  return pages;
+}
+
+const locale = segToLocale(Astro.params.lang!)!;
+const { topic } = Astro.params;
+const all = await filmsIn(locale);
+const used = categories(locale).filter((category) => all.some((film) => film.category.id === category.id));
+const category = used.find(({ id }) => id === topic)!;
+---
+
+<Base title={`${category.label} · ${videosCopy[locale].title}`} description={category.lead} {locale} {...Astro.props}>
+  <FilmList
+    {locale}
+    heading={category.label}
+    lead={category.lead}
+    films={all.filter((film) => film.category.id === topic)}
+    categories={used}
+    current={topic}
+  />
+</Base>
