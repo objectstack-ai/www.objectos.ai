@@ -4,8 +4,9 @@ import { s2tDeep } from './zhconvert';
 
 /**
  * The home page's words, in the order they appear. The page is for a buyer who
- * has never heard of us: what they get, shown on the running product, and no
- * code. The headline is the line every film ends on; the canonical slogan (T1,
+ * has never heard of us: what they get, shown on the running product. The only
+ * code is in `rules`: a few lines short enough for that buyer to read, which is
+ * what the section says of them. The headline is the line every film ends on; the canonical slogan (T1,
  * `./positioning`) sits above it and leads to /ontology/, which explains it.
  *
  * Claims stay inside what the product does today: the built-in AI saves a
@@ -34,6 +35,21 @@ interface Step {
   shots: Shot[];
 }
 
+/**
+ * What the AI writes, line by line beside the rule it states. The lines are
+ * quoted from the expense app in the pictures above them (`…` marks a cut), so a
+ * changed picture means checking them again.
+ */
+interface Rules {
+  title: string;
+  body: string;
+  /** The heads of the two columns: the rule as people say it, as it is written. */
+  columns: [said: string, written: string];
+  rows: { said: string; written: string }[];
+  size: string;
+  link: string;
+}
+
 interface HomeCopy {
   title: string;
   description: string;
@@ -42,6 +58,8 @@ interface HomeCopy {
   lead: string;
   heroShots: [rule: CaptionedShot, result: CaptionedShot];
   shotsNote: string;
+  /** Left out in a language until its words are written. */
+  rules?: Rules;
   /** In MarketingHome's order: AI builds, one set of rules, each sees their part, ask. */
   steps: [Step, Step, Step, Step];
   filmsTitle: string;
@@ -69,12 +87,25 @@ const zhHans: HomeCopy = {
   title: `ObjectOS · ${positioning['zh-Hans'].t1}`,
   description: `${positioning['zh-Hans'].t2}ObjectOS 有三个版本：${positioning['zh-Hans'].descriptor}。`,
   hero: ['你定规矩，', '系统照办'],
-  lead: '报销谁批，客户归谁看，改动谁点头。规矩说清一次，就成了一套能用的系统，员工照着走，AI 也照着走。',
+  lead: '报销谁批，客户归谁看，改动谁点头。你说清楚，AI 写成你看得懂的规矩。你点头，它就成了能用的系统，员工照着走，AI 也照着走。',
   heroShots: [
     { title: '你定：满 2,000 元，要过财务', line: '在流程图上改一个数就行', alt: '报销审批的流程图：提交报销、主管审批、判断金额、财务审批，条件是金额大于等于 2000' },
     { title: '系统照办：2,600 元，到了财务', line: '主管批完，自动送到方蕾那里', alt: '审批进度：主管审批已通过，正等待财务审批，金额 2,600 元' },
   ],
   shotsNote: '画面录自真实运行的系统，人物和数据是虚构的。',
+  rules: {
+    title: 'AI 写的，是你看得懂的业务规矩',
+    body: '填什么、谁来批、谁能看，AI 都写成一条条规矩。存数据、走审批、查权限，由平台照着办。下面四条，摘自上面这套报销系统。',
+    columns: ['你的规矩', '写下来是这样'],
+    rows: [
+      { said: '每张报销单，金额必填', written: "amount: Field.currency({ label: '金额', required: true, …" },
+      { said: '满 2,000 元，要过财务', written: "label: '大额', condition: 'record.amount >= 2000'" },
+      { said: '报销单默认只有本人看得到', written: "sharingModel: 'private', // 默认只有本人看得到" },
+      { said: '主管和财务，能看所有人的', written: "label: '主管和财务', … viewAllRecords: true … // 所有人的" },
+    ],
+    size: '从表单、审批到报表，整套系统一共两百多行。平时在界面上看和改就行，想查原文，也读得完。',
+    link: '看 AI 怎么搭应用',
+  },
   steps: [
     {
       title: 'AI 搭好，你在界面上审和改，点头才上线',
