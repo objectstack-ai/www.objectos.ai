@@ -2,7 +2,7 @@
 
 For the repository only, not shown on the website. Card: #555.
 
-What to do once a release carries `os push` and `os pull` is in `notes.zh-Hans.md`; it applies to both languages.
+The two commands came with 19.1.0 (2026-12-31). The film was checked against it on 2027-01-02, see `notes.zh-Hans.md`; that applies to both languages.
 
 ## Material
 
