@@ -96,7 +96,7 @@ const en: RoadmapCopy = {
     'The ObjectOS Enterprise roadmap: what ships now, what is in development next, and what is planned later, in the wording approved for publication.',
   eyebrow: 'ObjectOS Enterprise',
   heading: 'Roadmap',
-  lead: 'Now is what ships today. Next is in development and not available yet. Later is planned. An item appears here only once its wording is approved for publication, and nothing under Next or Later is promised until it ships.',
+  lead: 'Now is what ships today. Next is in development: at most a preview of it is available. Later is planned. An item appears here only once its wording is approved for publication, and nothing under Next or Later is promised until it ships.',
   buckets: {
     now: {
       heading: 'Now',
@@ -105,7 +105,7 @@ const en: RoadmapCopy = {
     },
     next: {
       heading: 'Next',
-      note: 'In development. Not available yet, and not promised until it ships.',
+      note: 'In development. At most a preview is available, and nothing is promised until it ships.',
       status: 'In development',
     },
     later: {
@@ -123,7 +123,7 @@ const zhHans: RoadmapCopy = {
   description: 'ObjectOS 企业版（私有部署）路线图：现在已经提供什么、接下来在开发什么、以后计划做什么，只用批准对外发布的说法。',
   eyebrow: 'ObjectOS 企业版',
   heading: '路线图',
-  lead: '「现在」是已经交付的能力；「接下来」正在开发，尚不可用；「以后」是计划中的工作。条目的说法经批准对外发布后才会出现在这里；「接下来」和「以后」中的条目在交付前都不构成承诺。',
+  lead: '「现在」是已经交付的能力；「接下来」正在开发，最多提供预览；「以后」是计划中的工作。条目的说法经批准对外发布后才会出现在这里；「接下来」和「以后」中的条目在交付前都不构成承诺。',
   buckets: {
     now: {
       heading: '现在',
@@ -132,7 +132,7 @@ const zhHans: RoadmapCopy = {
     },
     next: {
       heading: '接下来',
-      note: '开发中，尚不可用，交付前不承诺。',
+      note: '开发中，最多提供预览，交付前不承诺。',
       status: '开发中',
     },
     later: {
@@ -150,7 +150,7 @@ const ja: RoadmapCopy = {
   description: 'ObjectOS Enterprise のロードマップ。いま使えるもの、開発中のもの、今後の計画を、公開が承認された内容だけで示します。',
   eyebrow: 'ObjectOS Enterprise',
   heading: 'ロードマップ',
-  lead: '「現在」はいま提供しているもの、「次」は開発中でまだ使えないもの、「今後」は計画しているものです。項目は、公開が承認されてからここに載ります。「次」と「今後」の内容は、提供を始めるまで約束するものではありません。',
+  lead: '「現在」はいま提供しているもの、「次」は開発中で、使えるとしてもプレビューまでのもの、「今後」は計画しているものです。項目は、公開が承認されてからここに載ります。「次」と「今後」の内容は、提供を始めるまで約束するものではありません。',
   buckets: {
     now: {
       heading: '現在',
@@ -159,7 +159,7 @@ const ja: RoadmapCopy = {
     },
     next: {
       heading: '次',
-      note: '開発中です。まだ使えず、提供を始めるまで約束するものではありません。',
+      note: '開発中です。使えるとしてもプレビューまでで、提供を始めるまで約束するものではありません。',
       status: '開発中',
     },
     later: {
@@ -177,7 +177,7 @@ const de: RoadmapCopy = {
   description: 'Die Roadmap von ObjectOS Enterprise: was heute verfügbar ist, was gerade entwickelt wird und was geplant ist, nur mit zur Veröffentlichung freigegebenen Punkten.',
   eyebrow: 'ObjectOS Enterprise',
   heading: 'Roadmap',
-  lead: '„Jetzt“ ist heute verfügbar. „Als Nächstes“ ist in Entwicklung und noch nicht verfügbar. „Später“ ist geplant. Ein Punkt erscheint hier erst, wenn er zur Veröffentlichung freigegeben ist, und nichts unter „Als Nächstes“ oder „Später“ ist zugesagt, bevor es ausgeliefert wird.',
+  lead: '„Jetzt“ ist heute verfügbar. „Als Nächstes“ ist in Entwicklung und höchstens als Vorschau verfügbar. „Später“ ist geplant. Ein Punkt erscheint hier erst, wenn er zur Veröffentlichung freigegeben ist, und nichts unter „Als Nächstes“ oder „Später“ ist zugesagt, bevor es ausgeliefert wird.',
   buckets: {
     now: {
       heading: 'Jetzt',
@@ -186,7 +186,7 @@ const de: RoadmapCopy = {
     },
     next: {
       heading: 'Als Nächstes',
-      note: 'In Entwicklung. Noch nicht verfügbar und bis zur Auslieferung nicht zugesagt.',
+      note: 'In Entwicklung. Höchstens als Vorschau verfügbar und bis zur Auslieferung nicht zugesagt.',
       status: 'In Entwicklung',
     },
     later: {
@@ -204,7 +204,7 @@ const es: RoadmapCopy = {
   description: 'La hoja de ruta de ObjectOS Enterprise: qué está disponible hoy, qué se está desarrollando y qué está previsto, solo con puntos aprobados para su publicación.',
   eyebrow: 'ObjectOS Enterprise',
   heading: 'Hoja de ruta',
-  lead: '«Ahora» es lo que ya se ofrece. «Siguiente» está en desarrollo y aún no está disponible. «Más adelante» está previsto. Un punto aparece aquí solo cuando se aprueba su publicación, y nada de «Siguiente» o «Más adelante» es un compromiso hasta que se entrega.',
+  lead: '«Ahora» es lo que ya se ofrece. «Siguiente» está en desarrollo y, como mucho, disponible en vista previa. «Más adelante» está previsto. Un punto aparece aquí solo cuando se aprueba su publicación, y nada de «Siguiente» o «Más adelante» es un compromiso hasta que se entrega.',
   buckets: {
     now: {
       heading: 'Ahora',
@@ -213,7 +213,7 @@ const es: RoadmapCopy = {
     },
     next: {
       heading: 'Siguiente',
-      note: 'En desarrollo. Aún no está disponible ni es un compromiso hasta que se entregue.',
+      note: 'En desarrollo. Como mucho hay una vista previa, y no es un compromiso hasta que se entregue.',
       status: 'En desarrollo',
     },
     later: {
@@ -231,7 +231,7 @@ const fr: RoadmapCopy = {
   description: 'La feuille de route d’ObjectOS Enterprise : ce qui est disponible aujourd’hui, ce qui est en développement et ce qui est prévu, avec les seuls points approuvés pour publication.',
   eyebrow: 'ObjectOS Enterprise',
   heading: 'Feuille de route',
-  lead: '« Maintenant » est disponible aujourd’hui. « Ensuite » est en développement et pas encore disponible. « Plus tard » est prévu. Un point n’apparaît ici qu’une fois sa publication approuvée, et rien sous « Ensuite » ou « Plus tard » n’est promis avant sa livraison.',
+  lead: '« Maintenant » est disponible aujourd’hui. « Ensuite » est en développement et disponible tout au plus en préversion. « Plus tard » est prévu. Un point n’apparaît ici qu’une fois sa publication approuvée, et rien sous « Ensuite » ou « Plus tard » n’est promis avant sa livraison.',
   buckets: {
     now: {
       heading: 'Maintenant',
@@ -240,7 +240,7 @@ const fr: RoadmapCopy = {
     },
     next: {
       heading: 'Ensuite',
-      note: 'En développement. Pas encore disponible, ni promis avant sa livraison.',
+      note: 'En développement. Disponible tout au plus en préversion, et non promis avant sa livraison.',
       status: 'En développement',
     },
     later: {
@@ -258,7 +258,7 @@ const ko: RoadmapCopy = {
   description: 'ObjectOS Enterprise 로드맵: 지금 제공하는 것, 개발 중인 것, 앞으로 계획하는 것을 공개가 승인된 내용으로만 보여 줍니다.',
   eyebrow: 'ObjectOS Enterprise',
   heading: '로드맵',
-  lead: '‘지금’은 오늘 제공하는 것입니다. ‘다음’은 개발 중이며 아직 쓸 수 없습니다. ‘나중’은 계획 중입니다. 항목은 공개가 승인된 뒤에만 여기에 오르며, ‘다음’과 ‘나중’의 내용은 출시 전까지 약속이 아닙니다.',
+  lead: '‘지금’은 오늘 제공하는 것입니다. ‘다음’은 개발 중이며 쓸 수 있더라도 미리보기까지입니다. ‘나중’은 계획 중입니다. 항목은 공개가 승인된 뒤에만 여기에 오르며, ‘다음’과 ‘나중’의 내용은 출시 전까지 약속이 아닙니다.',
   buckets: {
     now: {
       heading: '지금',
@@ -267,7 +267,7 @@ const ko: RoadmapCopy = {
     },
     next: {
       heading: '다음',
-      note: '개발 중입니다. 아직 쓸 수 없으며 출시 전까지 약속이 아닙니다.',
+      note: '개발 중입니다. 쓸 수 있더라도 미리보기까지이며 출시 전까지 약속이 아닙니다.',
       status: '개발 중',
     },
     later: {
@@ -356,12 +356,19 @@ const TRANSLATED_ITEMS: Record<string, Record<TranslatedLocale, string>> = {
     fr: 'Une seule édition Enterprise : déploiement privé, prix par utilisateur d’IA, 25 utilisateurs minimum, prix sur demande',
     ko: 'Enterprise 단일 에디션: 자체 환경 배포, AI 사용자 단위 요금, 최소 25명, 가격은 문의',
   },
-  'Multi-replica high availability: in development, not promised until it ships': {
-    ja: '複数台構成による高可用性：開発中。提供を始めるまで約束するものではありません',
-    de: 'Hochverfügbarkeit über mehrere Replikate: in Entwicklung, bis zur Auslieferung nicht zugesagt',
-    es: 'Alta disponibilidad con varias réplicas: en desarrollo, sin compromiso hasta que se entregue',
-    fr: 'Haute disponibilité sur plusieurs réplicas : en développement, non promise avant sa livraison',
-    ko: '여러 복제본을 통한 고가용성: 개발 중이며 출시 전까지 약속이 아님',
+  'Secrets sealed under your own KMS key (AWS KMS, Azure Key Vault, HashiCorp Vault); business fields are not encrypted by it': {
+    ja: '秘密情報をお客様の KMS の鍵で暗号化（AWS KMS、Azure Key Vault、HashiCorp Vault）。業務項目は暗号化の対象外',
+    de: 'Geheimnisse mit Ihrem eigenen KMS-Schlüssel verschlüsselt (AWS KMS, Azure Key Vault, HashiCorp Vault); Geschäftsfelder sind davon nicht erfasst',
+    es: 'Secretos cifrados con tu propia clave de KMS (AWS KMS, Azure Key Vault, HashiCorp Vault); los campos de negocio no se cifran con ella',
+    fr: 'Secrets chiffrés avec votre propre clé KMS (AWS KMS, Azure Key Vault, HashiCorp Vault) ; les champs métier ne sont pas concernés',
+    ko: '비밀 정보를 고객의 KMS 키로 암호화(AWS KMS, Azure Key Vault, HashiCorp Vault), 업무 필드는 암호화 대상이 아님',
+  },
+  'Multi-replica deployment: preview since 4.4.0, high availability not yet promised': {
+    ja: '複数台構成での導入：4.4.0 からプレビュー。高可用性はまだ約束するものではありません',
+    de: 'Betrieb mit mehreren Replikaten: Vorschau seit 4.4.0, Hochverfügbarkeit noch nicht zugesagt',
+    es: 'Despliegue con varias réplicas: vista previa desde la 4.4.0, sin compromiso todavía de alta disponibilidad',
+    fr: 'Déploiement sur plusieurs réplicas : préversion depuis la 4.4.0, haute disponibilité pas encore promise',
+    ko: '여러 복제본 배포: 4.4.0부터 미리보기, 고가용성은 아직 약속하지 않음',
   },
 };
 
