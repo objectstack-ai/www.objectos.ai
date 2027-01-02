@@ -1,0 +1,312 @@
+---
+title: "Text-to-SQL 정확도: AI 숫자는 왜 틀리고 어떻게 고치나"
+description: "Text-to-SQL은 유효한 SQL로도 틀릴 수 있다. 직접 쓴 쿼리 여섯 개 중 다섯은 합계가 틀렸고, 하나는 맞는 합계를 엉뚱한 사람에게 주었다."
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - AI 에이전트
+  - 시맨틱 레이어
+  - 권한
+  - 데이터 정확성
+---
+
+**짧은 답.** Text-to-SQL의 정확도는 쿼리는 유효한데 업무 규칙이 빠졌을 때 무너진다. 삭제되거나 무효가 된 청구서는 세지 않아야 하고, 달러와 유로는 더할 수 없으며, 모두가 모든 행을 봐도 되는 것은 아니다. 우리는 매출에 관한 한 가지 질문에 유효한 쿼리 여섯 개를 직접 썼다. 다섯 개는 합계가 틀렸고, 여섯 번째는 맞는 합계를 엉뚱한 사람에게 주었으며, 오류는 하나도 나지 않았다. 해결책은 이렇다. 핵심 숫자는 사람이 한 번 정의하고, AI는 질문한 사람의 권한으로 그 정의를 호출하게 하며, 자유로운 SQL은 데이터를 아는 사람의 탐색용으로 남겨 둔다.
+
+*측정 환경: ObjectStack 19.0.0(2026년 12월 21일 기준 최신 버전), 이 글을 위해 만든 작은 청구 앱. 쿼리는 모두 우리가 썼고 호출은 모두 스크립트로 보냈으며, 언어 모델은 전혀 쓰지 않았다. 원시 출력은 모두 [증거](#증거)에 있다.*
+
+## Text-to-SQL이란 무엇이고 ‘정확도’는 무엇을 재는가
+
+**Text-to-SQL**은 AI 모델이 일상어 질문을 SQL(데이터베이스에 질의하는 언어)로 바꾸어 실행하는 것을 말한다. “지난 분기 매출이 얼마였지?”가 쿼리가 되고, 쿼리가 숫자를 돌려준다.
+
+흔히 쓰는 채점 방식은 **실행 정확도**(execution accuracy)다. AI의 쿼리를 실행해, 그 결과가 옳다고 알려진 쿼리의 결과와 같은지 본다. 공개 벤치마크인 [BIRD](https://bird-bench.github.io/)가 이 방식으로 시스템의 순위를 매긴다.
+
+모델을 비교하기에는 공정한 방법이다. 하지만 여러분의 회사에 대해서는 알려 주는 것이 적다. 모든 질문의 정답을 누군가 이미 안다고 가정하기 때문이다. 기업 데이터베이스 과제로 만들어 2024년 11월에 발표한 벤치마크 [Spider 2.0의 논문](https://arxiv.org/abs/2411.07763)에 따르면, 저자들이 시험한 시스템은 과제의 21.3%를 풀었다. 이전의 두 벤치마크에서는 91.2%와 73.0%였다. BIRD 스스로도 외부 지식, 곧 데이터베이스에 없는 사실을 어려움의 하나로 꼽는다.
+
+그러니 고르는 사람이 던질 질문은 “모델이 얼마나 정확한가”만이 아니다. **AI가 읽는 것 가운데 어디에, 무엇을 매출로 치는지가 적혀 있는가?** 솔직한 답이 ‘어디에도 없다’인 경우가 많다.
+
+## 테스트: 질문 하나, 청구서 여덟 장
+
+질문은 어느 회사나 하는 것이다. **2026년 7월부터 9월까지 우리 매출은 얼마였나?**
+
+앱에는 청구서가 여덟 장 있다. 우리가 지어낸 것으로, 옛 청구 시스템에서 옮겨 온 것처럼 꾸몄다. 모두 평범하며, 바로 그 점이 중요하다.
+
+- **다섯 장은 센다.** 세 장은 달러, 두 장은 유로다.
+- **한 장은 무효다.** 발행한 뒤 취소했다.
+- **한 장에는 삭제 날짜가 있다.** 옛 시스템이 행을 없애지 않고 삭제됨으로만 표시한 상태와 같다. 이를 **소프트 삭제**(soft delete)라고 한다. 이 날짜는 우리가 직접 넣었다. ObjectStack에서 삭제하면 행이 테이블에서 빠져 휴지통으로 옮겨지기 때문이다.
+- **한 장은 5월 것**으로, 기간 밖이다.
+
+청구서마다 매출이라 부를 만한 금액이 둘 있다. 세금을 뺀 순액과 세금을 포함한 총액이다. 우리는 매출을 순액으로 정했다. 여러분의 재무팀은 다르게 정할 수도 있다. 중요한 것은 누군가 정한다는 점이다.
+
+묻는 사람은 둘이다. **Fay**는 재무 책임자로 모든 청구서를 볼 수 있다. **Mia**는 고객 담당자로 자기 고객의 청구서만 볼 수 있다.
+
+그런 다음 SQL을 직접 썼다. 각 문장은 열 이름만 보고 **모델이 쓸 법하다고 우리가 판단한 것**이다. 모델이 쓴 것은 하나도 없다. 따라서 이 테스트는 이런 쿼리가 어떻게 틀리는지를 보여 줄 뿐, 얼마나 자주 틀리는지를 보여 주지는 않는다.
+
+## 유효한 쿼리 여섯 개: 틀린 합계 다섯, 잘못된 독자 하나
+
+쿼리 여섯 개는 모두 우리가 직접 썼고 모델이 만든 것은 없다. 첫 번째는 날짜만 적용하고 다른 규칙은 넣지 않았다. 다음 네 개는 저마다 한 가지만 틀리고 나머지는 맞다. 여섯 번째는 바로 그 올바른 쿼리로, 모든 행에 닿는 데이터베이스 연결을 통해 Mia를 위해 실행했다. 공유 로그인과 같은 상태다. 여섯 개 모두 오류 없이 실행되었다.
+
+| 우리가 한 일 | 시스템의 답 | 여러분에게 뜻하는 것 |
+|:--|:--|:--|
+| **올바른 답.** 모든 규칙을 적용해 Fay를 위해 질문 | 100,000달러와 50,000유로, 청구서 5장 | 통화가 둘이니 숫자도 둘이다. |
+| **1. 우리가 떠올린 짧은 초안.** 기간 안의 청구서 총액을 더했다 | 206,300, 청구서 7장 | 통화 없는 깔끔한 숫자 하나에 2~5번 실수가 모두 들어 있다. |
+| **2. 소프트 삭제된 청구서를 셌다** | 118,000달러(올바른 값은 100,000달러) | 행이 아직 테이블에 있으니 쿼리가 센다. 삭제 날짜는 데이터에 딸려 온 것이다. 앱 자체에서 삭제하면 행이 빠진다. |
+| **3. 무효 청구서를 셌다** | 115,000달러(올바른 값은 100,000달러) | 세지 않는다고 누군가 정하기 전까지 ‘무효’는 열 안의 단어일 뿐이다. |
+| **4. 통화를 서로 더했다** | 150,000 | 달러도 유로도 아니다. 데이터베이스는 숫자만 더했다. |
+| **5. ‘매출’의 열을 잘못 골랐다** | 110,000달러와 60,000유로 | 두 금액 모두 매출처럼 보인다. 이쪽은 세금을 포함한다. |
+| **6. Mia를 위해 물었는데 전사 기준으로 답했다** | 100,000달러와 50,000유로. Mia 자신의 숫자는 65,000달러와 20,000유로 | 규칙은 빠짐없이 들어 있지만, 그녀는 봐서는 안 될 회사 전체 합계를 본다. 우리 연결에는 사람별 제한이 없었다. 행 수준 보안을 설정한 데이터베이스라면 제한했을 것이다. |
+| **7. 정의된 지표를 Fay의 키로 호출했다** | 100,000달러와 50,000유로 | 올바른 답과 같다. |
+| **8. 정의된 지표를 Mia의 키로 호출했다** | 65,000달러와 20,000유로 | 자기 청구서만 나온다. 우리가 더한 필터는 없다. |
+| **9. 지표에 통화를 합친 총계 하나를 요구했다** | 거부, 아무것도 계산하지 않음 | 달러와 유로를 더하느니 안 된다고 한다. |
+| **10. 지표 없이 앱의 범용 집계 도구를 Fay의 키로 호출했다** | 133,000달러와 50,000유로 | 무효와 삭제된 청구서를 셌다. 2번과 3번 실수가 되풀이된다. 정의가 없으면 이 도구도 SQL보다 나을 것이 없다. |
+
+2, 3, 5번 행을 보자. 달러 숫자가 10~18% 높다. 이상하다고 느끼기에는 작고, 이사회에 내놓기에는 크다. 경고가 붙은 행은 하나도 없었다.
+
+## 적히지 않은 WHERE 절
+
+SQL에서 어떤 행을 셀지 말하는 부분을 **WHERE 절**이라고 한다. 재무팀 사람은 누구나 머릿속에 하나씩 갖고 있다. *무효가 아닌 것, 삭제되지 않은 것, 세금을 뺀 금액, 통화는 하나씩, 볼 권한이 있는 것만.* 모두가 알기 때문에 아무도 적어 두지 않았다.
+
+AI는 모른다. 우리는 이것을 **적히지 않은 WHERE 절**이라고 부른다. 어떤 행과 어떤 금액을 셀지 정하는 업무 규칙인데, AI가 읽을 수 있는 것 어디에도 없는 규칙이다.
+
+더 나은 모델은 도움이 된다. 이 점은 공정하게 말해야 한다. ‘삭제일’이라는 이름의 열은 강한 힌트이고, 좋은 모델이라면 알아챌 수 있다. 하지만 힌트는 규칙이 아니다. 무효 청구서가 매출이 아니라는 말도, ‘매출’이 순액 열이라는 말도 테이블에는 없다. 오늘 모델이 맞게 추측하더라도, 내일도 똑같이 추측하게 만드는 것은 테이블 안에 없다.
+
+우리만의 생각이 아니다. Text-to-SQL 제품을 파는 Snowflake는 [Cortex Analyst 문서](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst)에서, 범용 AI 도구는 데이터베이스 스키마(테이블과 열의 목록)만 받으면 자주 어려움을 겪는다고 말한다. `schemas lack critical knowledge like business process definitions and metrics handling`(스키마에는 업무 프로세스 정의나 지표 처리 방식 같은 핵심 지식이 없다)는 이유에서다. Snowflake의 해법도 글로 적은 정의의 층이며, 이를 시맨틱 뷰라고 부른다.
+
+## 같은 질문을 통제된 경로로
+
+그다음 SQL 없이 다시 물었다. 우리는 이것을 통제된 경로라고 부른다. AI는 시스템이 제공하는 도구만 호출할 수 있고, 시스템은 호출마다 자체 규칙을 적용한다. 앱은 어시스턴트를 시스템에 연결하는 개방형 표준인 MCP를 통해 정해진 도구 모음을 AI 어시스턴트에 제공한다. 여기서 중요한 것은 둘이다. 하나는 **정의된 지표**, 곧 사람이 한 번 이름 붙이고 설명하고 승인한 숫자로 답하는 도구이고, 다른 하나는 범용 집계 도구다. 모든 호출은 질문한 사람의 자격으로 실행된다. 아래에서 “Fay가 물었다”는 말은, Fay의 계정에서 만든 액세스 키로 우리 스크립트가 호출했다는 뜻이다.
+
+우리 지표의 이름은 Net Revenue(순매출)다. 무효와 삭제된 청구서를 빼고, 순액을 쓰며, 사람들이 이 지표를 부르는 말로 ‘revenue(매출)’를 등록해 두었다.
+
+- **Fay가 매출을 물어** 100,000달러와 50,000유로를 얻었다. 모든 규칙을 넣어 직접 쓴 쿼리도 같은 숫자를 낸다.
+- **Mia가 같은 것을 물어** 자기 청구서 세 장에서 65,000달러와 20,000유로를 얻었다. 그녀를 위해 필터를 더할 필요는 없었다.
+- **통화를 합친 총계 하나를 요구하자** 시스템은 거부하고 이유를 밝혔다. 그 합계는 `would combine amounts in different currencies into one number`(서로 다른 통화의 금액을 숫자 하나로 합치게 된다)는 것이다.
+
+달러 숫자가 맞는 것은 지표 덕분이다. 지표가 없으면 같은 앱의 범용 집계 도구는 세지 말아야 할 청구서를 셌다. Fay에게는 무효와 삭제된 두 장(133,000달러), Mia에게는 삭제된 한 장(65,000달러여야 할 것이 83,000달러)이다. 다음 절에서 보여 준다.
+
+## 시스템이 막는 실수와 사람이 필요한 실수
+
+공급업체와 회의할 때 가져갈 부분이 여기다. 여섯 가지 실수는 두 종류로 나뉜다.
+
+**시스템이 스스로 막을 수 있는 것.** 앱이 필드와 권한을 선언해 두었다면 그렇다.
+
+- **질문한 사람이 볼 수 없는 행.** Mia를 위해 보낸 도구 호출은 모두 그녀의 청구서만 다루었다.
+- **통화끼리 더하기.** 두 도구 모두 이유를 밝히며 거부했다.
+
+**사람이 적어 두어야 하는 것.**
+
+- 삭제된 청구서와 무효 청구서는 세지 않는다.
+- 매출은 순액이지 총액이 아니다.
+
+지표를 건너뛰어 이를 확인했다. 범용 집계 도구에 다른 규칙 없이 통화별 순액 합계를 요청했다. Fay에게 준 답은 **133,000달러**였고, 무효와 삭제된 청구서가 모두 들어 있었다. SQL이 저지른 것과 같은 실수다. 정의가 없는 통제 도구는 접근 권한과 통화에서는 더 안전하지만, 매출에 대해서는 더 알지 못한다.
+
+말도 중요하다. ‘revenue’ 대신 ‘sales(판매액)’로 물어보았다. ‘sales’를 이 지표의 이름으로 등록한 사람이 없으니 시스템은 아무것도 찾지 못했다. 어시스턴트가 읽게 될 응답에는 범용 도구를 쓰고 `say in the answer that no governed metric was used`(통제된 지표를 쓰지 않았다고 답에 밝히라)고 적혀 있다. 이 표시는 쓸모가 있다. ‘sales’를 정의하러 갈 때라는 신호이기도 하다.
+
+## Text-to-SQL 정확도를 높이는 방법
+
+효과가 큰 순서대로 적는다.
+
+1. **사람들이 근거로 삼아 움직이는 숫자 열 개를 적는다.** 매출, 미결 주문, 연체 금액. 정확도는 여기서 먼저 중요하다.
+2. **각 숫자에 책임자와 글로 적은 정의를 하나씩 둔다.** 어떤 행을 세는지, 어느 열인지, 어떤 통화인지, 어떤 날짜인지. 두 부서의 말이 다르다면 AI 숫자가 틀리는 유력한 원인 하나를 찾은 것이다.
+3. **AI가 정의를 읽게 하지 말고 호출하게 한다.** 모델의 지시문(프롬프트)에 붙여 넣은 규칙은 모델이 적용할 때만 효력이 있다. 지표 안의 규칙은 지표를 쓸 때마다 적용된다.
+4. **모든 질문을 질문한 사람의 권한으로 실행한다.** 모든 것이 보이는 공유 데이터베이스 로그인은 쓰지 않는다.
+5. **말이 안 되는 합계는 실패하게 한다.** 거부당하면 질문을 한 번 더 하면 된다. 틀린 합계는 의사결정 하나를 그르칠 수 있다.
+6. **승인된 테스트 문항을 유지한다.** 재무팀이 답을 확인한 실제 질문을 모아, 모델이나 프롬프트나 데이터가 바뀔 때마다 다시 돌린다. 그것이 여러분 자신의 실행 정확도이며, 여러분의 회사에 관한 유일한 정확도다.
+
+정의된 지표를 더 넓게 보려면 [시맨틱 레이어란 무엇인가](/ko/glossary/semantic-layer/)와 [온톨로지, 지식 그래프와의 차이](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)를 보라. AI 숫자 하나를 쓰기 전에 확인하는 방법은 [AI가 말한 단계별 파이프라인 숫자를 믿어도 되는가](/ko/blog/can-you-trust-the-ai-pipeline-number/)에 있다.
+
+## Text-to-SQL이 알맞은 때
+
+Text-to-SQL에는 분명한 강점이 있고, 정해진 지표 목록이 그것을 대신하지는 못한다.
+
+- **아무도 예상하지 못한 질문에 답한다.** 지표는 누군가 정의한 것만 다룬다. 금요일 오후에 나온 새 질문은 자유로운 SQL의 몫이다.
+- **빨리 시작할 수 있다.** 데이터베이스 연결과 모델이면 충분하다.
+- **테이블을 아는 분석가에게는 답이 아니라 초안이다.** ‘무효 제외’가 빠진 것을 한눈에 알아보고 고치며, 타이핑을 아낀다.
+- **데이터베이스도 규칙을 담을 수 있다.** 뷰(테이블처럼 쓰는 저장된 쿼리)로 무효와 삭제된 행을 뺄 수 있고, [행 수준 보안](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)(로그인마다 볼 수 있는 행을 제한하는 데이터베이스 기능)으로 접근을 다룰 수 있다. 그 위에 Text-to-SQL을 얹는 것은 탄탄한 설계다. 그래도 규칙은 누군가 적어야 한다. 어느 도구에 담든 그것이 진짜 일이다. 이 구성은 테스트하지 않았다.
+
+기준은 이렇다. **숫자를 읽는 사람이 쿼리도 읽을 수 있다면 Text-to-SQL로 충분하다. 그렇지 않다면 정의된 숫자를 주어야 한다.**
+
+## 이것이 해결하지 못하는 것
+
+- **모델 대신 지표를 골라 주지 않는다.** 호출은 우리가 직접 했다. 실제 어시스턴트는 지표를 건너뛰고 범용 도구를 써서 133,000달러를 얻을 수도 있다.
+- **정의가 맞는지 확인해 주지 않는다.** 재무팀이 ‘순액’이라고 쓰고 ‘총액’을 뜻했다면 모든 답이 한결같이 틀린다.
+- **지표의 출처 표시가 부족하다.** 범용 집계 도구는 답마다 끝에 한 줄을 붙여, 레코드 몇 건을 다루었는지와 질문한 사람에게 보이는 레코드만 셌음을 알린다. 지표의 한 줄에는 지표 이름과 그룹 기준만 있다. Fay와 Mia의 숫자는 다른데 그 줄은 똑같았다. 우리가 거른 기간도 적혀 있지 않다. 이 문제는 [보고해 두었다](https://github.com/objectstack-ai/objectstack/issues/42678).
+- **통화를 환산하지 않는다.** 어떤 환율을 쓸지 누군가 정하기 전까지는 통화마다 숫자가 하나씩 나온다.
+- **작은 테스트다.** 테이블 하나, 청구서 여덟 장, 두 사람, 질문 하나다. 여러 테이블을 합치는 쿼리는 테스트하지 않았는데, 거기에는 중복 집계라는 또 다른 알려진 위험이 있다. 시간대, 회계연도, 뒤늦은 정정도 테스트하지 않았다.
+- **소프트 삭제가 어디에나 있는 것은 아니다.** 우리 것은 옛 시스템을 대신해 직접 넣은 날짜였다. 앱 자체에서 청구서를 삭제하자 행이 테이블을 떠나 휴지통으로 갔고, 평범한 SQL도 맞게 셌다. 여러분의 시스템이 어느 방식인지 확인하라.
+
+## 에이전트를 정의로 향하게 하라
+
+모델을 비교하기 전에, 사내에서 의견이 갈리는 숫자 하나를 골라 그 규칙을 적어 보라. ObjectStack에서 시험해 보려면 [에이전트가 ObjectStack을 보게 하고](/en/blog/how-to-point-your-agent-at-objectstack/) 그 지표를 정의하게 하면 된다. 여러분은 짧은 파일 하나만 검토한다. 각자의 어시스턴트는 본인의 키로 연결하고, 이미 답을 아는 질문으로 시험하라.
+
+ObjectOS Community는 무료 자체 호스팅 버전으로 ObjectStack 저장소에서 받을 수 있다. ObjectOS Cloud는 호스팅 버전, ObjectOS Enterprise는 자체 관리형 라이선스 버전이다.
+
+{/* the-proof */}
+## 증거
+
+**버전.** 2026-12-21 실행.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**앱.** starter 템플릿으로 생성한 뒤 객체 하나, 지표 하나, 권한 집합 둘, 직위 둘을 추가했다.
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+객체는 다음과 같다(중요한 부분만 남겼다). 비공개이므로 권한 집합이 달리 정하지 않는 한 각자 자기가 소유한 청구서만 본다. 각 금액의 통화는 [레코드에서](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx) 가져온다.
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+지표도 같은 방식으로 줄였다. `filter` 줄이 적히지 않았던 WHERE 절을 적은 것이다.
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+Fay의 권한 집합은 이 객체에 `{ allowRead: true, viewAllRecords: true }`를, Mia의 권한 집합은 `{ allowRead: true }`를 준다. `pnpm run validate`는 통과했다.
+
+**서버와 사람.** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`. 관리자가 Mia와 Fay를 만들고 각자에게 직위를 주었으며, 청구서 다섯 장의 소유자를 Mia로 지정했다. 두 사람은 각자 첫 비밀번호를 바꾸고 자기 API 키를 만들었다. 핸드셰이크 응답은 `"serverInfo":{"name":"objectstack","version":"19.0.0"}`이었다.
+
+**청구서.** 이 글을 위해 쓴 시드 데이터다. 실제 청구 시스템은 관련이 없으며, INV-1007의 삭제 날짜도 시드 데이터의 일부다.
+
+| 번호 | 소유자 | 날짜 | 상태 | 통화 | 순액 | 세금 | 총액 | 옛 시스템 삭제일 |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40,000 | 4,000 | 44,000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25,000 | 2,500 | 27,500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35,000 | 3,500 | 38,500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30,000 | 6,000 | 36,000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20,000 | 4,000 | 24,000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15,000 | 1,500 | 16,500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18,000 | 1,800 | 19,800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12,000 | 1,200 | 13,200 | |
+
+**SQL.** 우리가 써서, 서버가 사용 중이던 파일 `billing.sqlite`에 `better-sqlite3`로 읽기 전용으로 실행했다. SQLite에는 사용자별 로그인이 없어 모든 쿼리가 모든 행에 닿는다. `PERIOD`는 `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'`을 뜻하며, 결과는 단순한 행으로 보인다.
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**통제된 경로.** 각자의 키로 보낸 MCP `tools/call`이며 결과는 줄였다. 두 도구의 인자에서 `Q3`은 `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}`을 뜻한다.
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+범용 집계 도구. 지표도 없고 기간 외의 규칙도 없다.
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**앱에서 한 삭제.** 그 뒤 아홉 번째 청구서 INV-1009(9월, 9,000달러)를 추가하고 앱의 API로 삭제했다. INV-1009가 있을 때 모든 규칙을 적용한 쿼리는 109,000달러를 냈고, 삭제한 뒤에는 다시 100,000이 되었다. 삭제 응답은 `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"`였고, 이후 위의 SQL 문은 모두 전과 같은 결과를 돌려주었다. 휴지통은 [프로토콜 문서](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806)에 설명되어 있다.
+
+**이 테스트가 보여 주지 않는 것.** 이 쿼리들은 모델이 쓴 것이 아니므로 여기에는 정확도 점수가 없고, 그런 점수를 읽어 내서도 안 된다. 모델은 이를테면 삭제 날짜를 알아채 우리의 여섯 개보다 잘할 수도 있고, 엉뚱한 테이블을 조인해 더 못할 수도 있다.

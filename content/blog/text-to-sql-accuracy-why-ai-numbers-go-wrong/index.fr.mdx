@@ -1,0 +1,312 @@
+---
+title: "Précision du text-to-SQL : pourquoi l’IA se trompe"
+description: "Le text-to-SQL peut échouer avec un SQL valide. Six requêtes écrites à la main : cinq totaux faux, et un total juste remis à la mauvaise personne."
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - Agents IA
+  - Couche sémantique
+  - Permissions
+  - Exactitude des données
+---
+
+**La réponse courte.** Le text-to-SQL perd en précision quand la requête est valide mais qu’il manque une règle métier : les factures supprimées ou annulées ne comptent pas, les dollars et les euros ne s’additionnent pas, et tout le monde n’a pas le droit de voir toutes les lignes. Nous avons écrit à la main six requêtes valides pour une même question sur le chiffre d’affaires : cinq ont donné des totaux faux, la sixième a donné les bons totaux à la mauvaise personne, et aucune n’a signalé d’erreur. Le remède : faire définir une fois chaque chiffre clé par des humains, laisser l’IA appeler cette définition avec les droits de la personne qui demande, et réserver le SQL libre à l’exploration par ceux qui connaissent les données.
+
+*Mesuré sur ObjectStack 19.0.0, la dernière version au 21 décembre 2026, avec une petite application de facturation construite pour cet article. Nous avons écrit chaque requête et lancé chaque appel par un script ; aucun modèle de langage n’a été utilisé. Toutes les sorties brutes figurent dans [La preuve](#la-preuve).*
+
+## Ce qu’est le text-to-SQL, et ce que mesure la « précision »
+
+Le **text-to-SQL** désigne un modèle d’IA qui transforme une question en langage courant en SQL, le langage d’interrogation des bases de données, puis l’exécute. « Quel a été notre chiffre d’affaires au dernier trimestre ? » devient une requête, et la requête renvoie un chiffre.
+
+Une façon courante de le noter est la **précision d’exécution** (execution accuracy) : on exécute la requête de l’IA et on vérifie que le résultat correspond à celui d’une requête réputée juste. Le [benchmark public BIRD](https://bird-bench.github.io/) classe les systèmes ainsi.
+
+C’est une manière équitable de comparer des modèles. Elle en dit moins sur votre entreprise, car elle suppose que quelqu’un connaît déjà la bonne réponse à chaque question. L’[article qui présente Spider 2.0](https://arxiv.org/abs/2411.07763), un benchmark construit à partir de tâches sur des bases d’entreprise et publié en novembre 2024, rapporte que le système testé par ses auteurs a résolu 21,3 % des tâches, contre 91,2 % et 73,0 % sur deux benchmarks plus anciens. BIRD cite lui-même la connaissance externe, c’est-à-dire des faits absents de la base, parmi ses difficultés.
+
+La question de l’acheteur n’est donc pas seulement « quelle est la précision du modèle ? ». C’est aussi : **dans tout ce que lit l’IA, où est-il écrit ce qui compte comme chiffre d’affaires ?** Souvent, la réponse honnête est : nulle part.
+
+## Le test : une question, huit factures
+
+La question est de celles que toute entreprise pose : **quel a été notre chiffre d’affaires de juillet à septembre 2026 ?**
+
+L’application contient huit factures que nous avons inventées, présentées comme si elles avaient été reprises d’un ancien système de facturation. Elles sont banales, et c’est bien le but :
+
+- **Cinq comptent.** Trois en dollars, deux en euros.
+- **Une est annulée.** Elle a été émise, puis annulée.
+- **Une porte une date de suppression**, comme une ligne qu’un ancien système marque comme supprimée sans la retirer. C’est ce qu’on appelle une **suppression logique** (soft delete). Nous avons posé cette date nous-mêmes, car une suppression faite dans ObjectStack sort la ligne de la table et l’envoie dans une corbeille.
+- **Une date de mai**, hors de la période.
+
+Chaque facture comporte aussi deux montants qui pourraient s’appeler chiffre d’affaires : le montant net et le total taxes comprises. Nous avons décidé que chiffre d’affaires signifie net. Votre équipe financière peut en décider autrement ; l’essentiel est que quelqu’un tranche.
+
+Deux personnes posent la question. **Fay** dirige la finance et peut voir toutes les factures. **Mia** est responsable de comptes et ne peut voir que celles de ses propres clients.
+
+Nous avons ensuite écrit le SQL à la main. Chaque instruction est, **à notre jugement, une de celles qu’un modèle pourrait raisonnablement écrire** à partir des noms de colonnes. Aucune n’a été écrite par un modèle : ce test montre donc comment ces requêtes se trompent, pas à quelle fréquence.
+
+## Six requêtes valides : cinq totaux faux, une mauvaise destinataire
+
+Nous avons écrit les six requêtes à la main ; aucun modèle ne les a produites. La première applique les dates et aucune autre règle. Les quatre suivantes sont justes en tout sauf sur un point. La sixième est la requête correcte elle-même, posée au nom de Mia par une connexion à la base qui atteint toutes les lignes, comme le fait un identifiant partagé. Les six se sont exécutées sans erreur.
+
+| Ce que nous avons fait | Ce que le système a répondu | Ce que cela signifie pour vous |
+|:--|:--|:--|
+| **La bonne réponse.** Toutes les règles appliquées, pour Fay | 100 000 $ et 50 000 €, sur 5 factures | Deux chiffres, parce qu’il y a deux devises. |
+| **1. Un premier jet, tel que nous l’imaginons.** Addition des totaux des factures de la période | 206 300, sur 7 factures | Un chiffre bien net, sans devise, qui contient à la fois les erreurs 2 à 5. |
+| **2. Facture en suppression logique comptée** | 118 000 $ au lieu de 100 000 $ | La ligne est toujours dans la table, donc la requête la compte. La date de suppression est venue avec les données ; une suppression faite dans l’application retire la ligne. |
+| **3. Facture annulée comptée** | 115 000 $ au lieu de 100 000 $ | « Annulée » n’est qu’un mot dans une colonne tant que personne ne dit qu’elle ne compte pas. |
+| **4. Devises additionnées** | 150 000 | Ni dollars ni euros. La base a additionné les nombres bruts. |
+| **5. Mauvaise colonne pour « chiffre d’affaires »** | 110 000 $ et 60 000 € | Les deux montants ressemblent à du chiffre d’affaires. Celui-ci inclut les taxes. |
+| **6. Demandé pour Mia, répondu pour tout le monde** | 100 000 $ et 50 000 € ; les chiffres de Mia sont 65 000 $ et 20 000 € | Les règles y sont toutes, et elle voit quand même des totaux de l’entreprise qu’elle n’a pas à voir. Notre connexion n’avait aucune limite par personne ; une base dotée d’une sécurité au niveau des lignes l’aurait limitée. |
+| **7. La métrique définie, appelée avec la clé de Fay** | 100 000 $ et 50 000 € | Identique à la bonne réponse. |
+| **8. La métrique définie, appelée avec la clé de Mia** | 65 000 $ et 20 000 € | Ses propres factures seulement, sans filtre ajouté par nous. |
+| **9. La métrique, demandée en un seul total toutes devises** | Refus, rien n’a été calculé | Elle dit non plutôt que d’additionner dollars et euros. |
+| **10. L’outil de comptage général de l’application, sans métrique, avec la clé de Fay** | 133 000 $ et 50 000 € | Les factures annulée et supprimée sont comptées : encore les erreurs 2 et 3. Sans définition, l’outil n’en sait pas plus que le SQL. |
+
+Regardez les lignes 2, 3 et 5. Les montants en dollars sont trop élevés de 10 à 18 % : trop peu pour paraître absurdes, trop pour être présentés à un conseil d’administration. Aucune ligne n’était accompagnée d’un avertissement.
+
+## La clause WHERE non écrite
+
+En SQL, la partie d’une requête qui dit quelles lignes comptent s’appelle la **clause WHERE**. Dans votre équipe financière, chacun en a une en tête : *ni annulée, ni supprimée, hors taxes, une devise à la fois, seulement ce que l’on a le droit de voir.* Personne ne l’a écrite, parce que tout le monde la connaît.
+
+L’IA, non. Nous appelons cela la **clause WHERE non écrite** : les règles métier qui décident quelles lignes et quels montants comptent, et qui manquent dans tout ce que l’IA peut lire.
+
+Un meilleur modèle aide, et il est juste de dire comment. Une colonne nommée « supprimée le » est un indice fort, et un bon modèle peut fort bien le saisir. Mais un indice n’est pas une règle. Rien dans la table ne dit qu’une facture annulée n’est pas du chiffre d’affaires, ni que « chiffre d’affaires » désigne la colonne du net. Et si le modèle devine juste aujourd’hui, rien dans la table ne le fait deviner de même demain.
+
+Nous ne sommes pas les seuls à le dire. Snowflake, qui vend un produit de text-to-SQL, écrit dans sa [documentation de Cortex Analyst](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst) que les outils d’IA génériques peinent souvent quand on ne leur donne que le schéma de la base, la liste des tables et des colonnes, car `schemas lack critical knowledge like business process definitions and metrics handling` (il manque aux schémas des connaissances essentielles, comme la définition des processus métier et le traitement des métriques). Sa réponse est elle aussi une couche de définitions écrites, qu’il appelle vues sémantiques.
+
+## La même question par la voie gouvernée
+
+Nous avons ensuite reposé la question sans SQL. Nous appelons cela la voie gouvernée : l’IA ne peut appeler que les outils proposés par le système, et le système applique ses propres règles à chaque appel. L’application propose aux assistants IA un ensemble fixe d’outils via MCP, un standard ouvert pour relier un assistant à un système. Deux comptent ici : l’un répond à partir d’une **métrique définie**, un chiffre que des humains ont nommé, décrit et approuvé une fois ; l’autre est un outil de comptage général. Chaque appel s’exécute au nom de la personne qui demande. Ci-dessous, « Fay a demandé » signifie que notre script a fait l’appel avec une clé d’accès créée sur le compte de Fay.
+
+Notre métrique s’appelle Net Revenue (chiffre d’affaires net). Elle écarte les factures annulées et supprimées, utilise le montant net et déclare « revenue » (chiffre d’affaires) parmi les mots par lesquels on la désigne.
+
+- **Fay a demandé le chiffre d’affaires** et obtenu 100 000 $ et 50 000 €. Une requête écrite à la main avec toutes les règles donne les mêmes chiffres.
+- **Mia a demandé la même chose** et obtenu 65 000 $ et 20 000 €, sur ses trois factures à elle. Personne n’a eu à ajouter un filtre pour elle.
+- **À la demande d’un seul total toutes devises**, le système a refusé et dit pourquoi : la somme `would combine amounts in different currencies into one number` (réunirait des montants de devises différentes en un seul chiffre).
+
+Les bons montants en dollars dépendent de la métrique. Sans elle, l’outil de comptage général de la même application a compté des factures qui ne devaient pas l’être : l’annulée et la supprimée pour Fay (133 000 $), la supprimée pour Mia (83 000 $ alors que son chiffre est 65 000 $). La section suivante le montre.
+
+## Quelles erreurs le système arrête-t-il, et lesquelles demandent un humain ?
+
+C’est la partie à emporter en rendez-vous avec un éditeur. Les six erreurs sont de deux sortes.
+
+**Celles-ci, le système peut les arrêter seul**, une fois que l’application déclare ses champs et ses permissions :
+
+- **Les lignes que la personne n’a pas le droit de voir.** Chaque appel d’outil fait pour Mia n’a porté que sur ses factures.
+- **Les devises additionnées.** Les deux outils ont refusé, en donnant la raison.
+
+**Celles-ci, quelqu’un doit les écrire :**
+
+- Les factures supprimées et annulées ne comptent pas.
+- Le chiffre d’affaires est le montant net, pas le total.
+
+Nous l’avons vérifié en contournant la métrique. Nous avons demandé à l’outil général la somme des montants nets par devise, sans autre règle. Pour Fay, il a répondu **133 000 $**, facture annulée et facture supprimée comprises. C’est la même erreur que celle du SQL. Un outil gouverné sans définition est plus sûr sur l’accès et la devise, mais n’en sait pas plus sur le chiffre d’affaires.
+
+Le mot compte aussi. Nous avons demandé « sales » (ventes) au lieu de « revenue ». Personne n’avait déclaré « sales » comme nom de la métrique : le système n’a donc rien trouvé. Sa réponse, qu’un assistant lirait, dit d’utiliser les outils généraux et de `say in the answer that no governed metric was used` (dire dans la réponse qu’aucune métrique gouvernée n’a été utilisée). Cette mention est utile. C’est aussi le signal qu’il faut aller définir « sales ».
+
+## Comment améliorer la précision du text-to-SQL
+
+Dans l’ordre de ce que cela vous apporte :
+
+1. **Listez les dix chiffres sur lesquels on agit.** Chiffre d’affaires, commandes en cours, montants en retard. C’est là que la précision compte d’abord.
+2. **Donnez à chacun un responsable et une définition écrite.** Quelles lignes comptent, quelle colonne, quelle devise, quelle date. Si deux services ne sont pas d’accord, vous avez trouvé une cause probable des chiffres faux de votre IA.
+3. **Faites appeler la définition par l’IA, plutôt que de la lui faire lire.** Une règle collée dans les instructions du modèle (le prompt) ne vaut que si le modèle l’applique. Une règle inscrite dans la métrique s’applique chaque fois que la métrique est utilisée.
+4. **Exécutez chaque question avec les droits de la personne qui la pose.** Pas avec un identifiant de base partagé qui voit tout.
+5. **Faites échouer les sommes qui n’ont pas de sens.** Un refus coûte une question de plus. Un total faux peut coûter une décision.
+6. **Gardez un jeu de tests validé.** Prenez de vraies questions dont la finance a confirmé les réponses, et relancez-les dès que le modèle, le prompt ou les données changent. C’est votre propre précision d’exécution, et la seule qui parle de votre entreprise.
+
+Pour une vue d’ensemble des métriques définies, voyez [ce qu’est une couche sémantique](/fr/glossary/semantic-layer/) et [en quoi elle diffère d’une ontologie et d’un graphe de connaissances](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/). Pour savoir comment vérifier un chiffre de l’IA avant de l’utiliser, voyez [peut-on se fier au chiffre de pipeline par étape donné par l’IA](/fr/blog/can-you-trust-the-ai-pipeline-number/).
+
+## Quand le text-to-SQL est le bon outil
+
+Le text-to-SQL a de vraies forces, et une liste fixe de métriques ne les remplace pas.
+
+- **Il répond à des questions que personne n’avait prévues.** Les métriques couvrent ce que quelqu’un a défini. La question nouvelle du vendredi après-midi, c’est l’affaire du SQL libre.
+- **Il se met en place vite.** Une connexion à la base et un modèle suffisent.
+- **Pour un analyste qui connaît les tables, c’est un brouillon, pas une réponse.** Il voit d’un coup d’œil qu’il manque « non annulée », corrige et s’épargne la frappe.
+- **Une base de données peut aussi porter les règles.** Une vue, requête enregistrée qui se comporte comme une table, peut écarter les lignes annulées et supprimées, et la [sécurité au niveau des lignes](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), une fonction qui limite les lignes visibles par chaque identifiant, peut couvrir l’accès. Le text-to-SQL posé là-dessus est une conception solide. Il faut toujours que quelqu’un écrive les règles ; c’est là le travail, quel que soit l’outil qui les porte. Nous n’avons pas testé cette configuration.
+
+La règle pratique : **si la personne qui lit le chiffre sait aussi lire la requête, le text-to-SQL convient. Sinon, donnez-lui un chiffre défini.**
+
+## Ce que cela ne résout pas
+
+- **Cela ne choisit pas la métrique à la place du modèle.** Nous avons fait les appels nous-mêmes. Un véritable assistant pourrait ignorer la métrique, utiliser l’outil général et obtenir les 133 000 $.
+- **Cela ne vérifie pas votre définition.** Si la finance écrit « net » en pensant « total », toutes les réponses seront fausses avec constance.
+- **La mention de source de la métrique est trop maigre.** L’outil de comptage général termine chaque réponse par une ligne qui dit combien d’enregistrements ont été pris en compte et que seuls ceux visibles par la personne ont été comptés. La ligne de la métrique ne nomme que la métrique et le regroupement : celles de Fay et de Mia étaient identiques, alors que leurs chiffres diffèrent. Elle n’indique pas non plus la période filtrée. Nous l’avons [signalé](https://github.com/objectstack-ai/objectstack/issues/42678).
+- **Cela ne convertit pas les devises.** Vous obtenez un chiffre par devise tant que personne n’a décidé du taux de change.
+- **C’est un petit test.** Une table, huit factures, deux personnes, une question. Nous n’avons pas testé les requêtes qui combinent plusieurs tables, où le double comptage est un autre risque connu, ni les fuseaux horaires, les exercices décalés ou les corrections tardives.
+- **La suppression logique n’est pas universelle.** La nôtre était une date posée par nous, à la place de celle d’un ancien système. Quand nous avons supprimé une facture dans l’application elle-même, la ligne a quitté la table pour une corbeille, et un SQL ordinaire a compté juste. Vérifiez quel type vos systèmes utilisent.
+
+## Dirigez votre agent vers la définition
+
+Avant de comparer des modèles, prenez un chiffre qui fait débat et écrivez sa règle. Pour essayer sur ObjectStack, [dirigez votre agent vers la plateforme](/en/blog/how-to-point-your-agent-at-objectstack/) et demandez-lui de définir cette métrique ; il vous reste un court fichier à relire. Connectez l’assistant de chaque personne avec sa propre clé, et testez-le avec une question dont vous connaissez déjà la réponse.
+
+ObjectOS Community est gratuit et auto-hébergé, depuis le dépôt ObjectStack. ObjectOS Cloud est l’édition hébergée, et ObjectOS Enterprise l’édition autogérée sous licence.
+
+{/* the-proof */}
+## La preuve
+
+**Version.** Exécuté le 2026-12-21.
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**L’application.** Générée à partir du modèle starter, puis complétée d’un objet, d’une métrique, de deux ensembles de permissions et de deux postes :
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+L’objet, réduit à l’essentiel. Il est privé : chacun ne voit que les factures dont il est propriétaire, sauf si un ensemble de permissions en dispose autrement, et chaque montant prend sa devise [dans l’enregistrement](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx) :
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+La métrique, réduite de même. La ligne `filter` est la clause WHERE non écrite, désormais écrite :
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+L’ensemble de permissions de Fay accorde `{ allowRead: true, viewAllRecords: true }` sur l’objet, celui de Mia `{ allowRead: true }`. `pnpm run validate` est passé.
+
+**Le serveur et les personnes.** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`. L’administrateur a créé Mia et Fay, donné à chacune son poste et rendu Mia propriétaire de cinq factures. Chacune a changé le premier mot de passe et créé sa propre clé d’API. L’échange initial a répondu `"serverInfo":{"name":"objectstack","version":"19.0.0"}`.
+
+**Les factures.** Données d’exemple écrites pour cet article. Aucun système de facturation réel n’est intervenu ; la date de suppression d’INV-1007 fait partie de ces données.
+
+| Numéro | Propriétaire | Date | Statut | Devise | Net | Taxe | Total | Supprimée dans l’ancien système |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40 000 | 4 000 | 44 000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25 000 | 2 500 | 27 500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35 000 | 3 500 | 38 500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30 000 | 6 000 | 36 000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20 000 | 4 000 | 24 000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15 000 | 1 500 | 16 500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18 000 | 1 800 | 19 800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12 000 | 1 200 | 13 200 | |
+
+**Le SQL.** Écrit par nous et exécuté en lecture seule avec `better-sqlite3` sur `billing.sqlite`, le fichier qu’utilisait le serveur. SQLite n’a pas d’identifiants par utilisateur : chaque requête atteint donc toutes les lignes. `PERIOD` remplace `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'`, et les résultats sont présentés en lignes simples.
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**La voie gouvernée.** `tools/call` MCP avec la clé de chaque personne, résultats abrégés. Dans les arguments des deux outils, `Q3` remplace `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}`.
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+L’outil de comptage général, sans métrique et sans autre règle que la période :
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**Une suppression faite dans l’application.** Nous avons ensuite ajouté une neuvième facture, INV-1009, de 9 000 $ en septembre, puis l’avons supprimée par l’API de l’application. Avec INV-1009, la requête appliquant toutes les règles donnait 109 000 $ ; après la suppression, de nouveau 100 000. La suppression a répondu `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"`, et chaque instruction SQL ci-dessus a ensuite renvoyé les mêmes résultats qu’avant. La [documentation du protocole](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806) décrit la corbeille.
+
+**Ce que ce test ne montre pas.** Aucun modèle n’a écrit ces requêtes : il n’y a donc ici aucun score de précision, et il ne faut pas en déduire un. Un modèle pourrait faire mieux que nos six requêtes, par exemple en remarquant la date de suppression, ou pire, en joignant les mauvaises tables.

@@ -1,0 +1,312 @@
+---
+title: "Text-to-SQL の精度：AI の数字はなぜ間違うのか"
+description: "Text-to-SQL は正しく動く SQL でも間違える。手書きした 6 本のクエリのうち 5 本は合計を誤り、1 本は正しい合計を見せてはいけない人に渡した。"
+author: ObjectStack Team
+date: 2027-01-06
+status: published
+topic: ai-agents
+audience: business
+solutions: []
+industries: []
+cover: ./cover.svg
+tags:
+  - Text-to-SQL
+  - AI エージェント
+  - セマンティックレイヤー
+  - 権限
+  - データの正確性
+---
+
+**短い答え。** Text-to-SQL の精度が崩れるのは、クエリは有効なのに業務ルールが一つ抜けているときだ。削除済みや無効の請求書は数えない。ドルとユーロは足せない。全員がすべての行を見てよいわけでもない。私たちは売上についての一つの質問に、有効なクエリを 6 本手書きした。5 本は合計を誤り、6 本目は正しい合計を違う人に渡し、エラーは一つも出なかった。直し方はこうだ。重要な数字は人が一度だけ定義し、AI には質問した人自身の権限でその定義を呼び出させる。自由な SQL は、データを知る人の探索用に残す。
+
+*測定環境：ObjectStack 19.0.0（2026 年 12 月 21 日時点の最新版）と、この記事のために作った小さな請求アプリ。クエリはすべて私たちが書き、呼び出しはすべてスクリプトから送った。言語モデルは使っていない。生の出力はすべて[証拠](#証拠)にある。*
+
+## Text-to-SQL とは何か、「精度」は何を測るのか
+
+**Text-to-SQL** とは、AI モデルが普段の言葉の質問を SQL（データベースに問い合わせるための言語）に変換し、実行することを指す。「前四半期の売上は？」がクエリになり、クエリが数字を返す。
+
+よく使われる採点方法が**実行精度**（execution accuracy）である。AI のクエリを実行し、その結果が、正しいと分かっているクエリの結果と一致するかを調べる。公開ベンチマークの [BIRD](https://bird-bench.github.io/) は、この方法でシステムを順位付けしている。
+
+モデルを比べる方法としては公平だ。ただ、あなたの会社について分かることは少ない。どの質問にも正解を知る人がいる、という前提だからである。企業データベースの課題から作られ、2024 年 11 月に発表されたベンチマーク [Spider 2.0 の論文](https://arxiv.org/abs/2411.07763)によると、著者らが試したシステムが解けた課題は 21.3% だった。以前の二つのベンチマークでは 91.2% と 73.0% である。BIRD 自身も、外部知識、つまりデータベースにない事実を難しさの一つに挙げている。
+
+だから、選ぶ側が問うべきことは「モデルの精度はどれくらいか」だけではない。**AI が読むもののどこに、何を売上と数えるかが書いてあるのか。** 正直な答えが「どこにもない」であることは多い。
+
+## テスト：一つの質問、8 枚の請求書
+
+質問は、どの会社でも出るものだ。**2026 年 7 月から 9 月の売上はいくらだったか。**
+
+アプリには 8 枚の請求書がある。私たちが作った架空のもので、古い請求システムから移してきたという設定にした。どれもありふれている。そこが肝心だ。
+
+- **5 枚は数える。** 3 枚がドル、2 枚がユーロ。
+- **1 枚は無効。** 発行されたあと、取り消された。
+- **1 枚には削除日が入っている。** 古いシステムが、行を消さずに削除済みの印だけを付けた状態にあたる。これを**論理削除**（soft delete）と呼ぶ。この日付は私たちが入れた。ObjectStack で削除すると、行はテーブルから出てごみ箱に移るからだ。
+- **1 枚は 5 月のもの**で、期間外である。
+
+どの請求書にも、売上と呼べそうな金額が二つある。税抜きの正味額と、税込みの合計額だ。私たちは、売上とは正味額のことだと決めた。あなたの会社の経理は別の決め方をするかもしれない。大切なのは、誰かが決めることである。
+
+質問するのは二人。**Fay** は経理の責任者で、すべての請求書を見てよい。**Mia** は顧客担当で、自分の顧客の請求書だけを見てよい。
+
+そのうえで SQL を手書きした。どの文も、列名を頼りに**モデルが書いてもおかしくないと私たちが判断したもの**だ。モデルが書いたものは一つもない。だからこのテストが示すのは、こうしたクエリがどう間違うかであって、どれくらいの頻度で間違うかではない。
+
+## 有効なクエリ 6 本：合計の誤りが 5 本、渡す相手の誤りが 1 本
+
+6 本のクエリはすべて私たちの手書きで、モデルが生成したものはない。1 本目は日付だけを条件にし、ほかのルールは入れていない。続く 4 本は、それぞれ一か所だけを間違え、残りは正しい。6 本目は正しいクエリそのもので、すべての行に届くデータベース接続を通して Mia のために実行した。共有ログインと同じ状態である。6 本ともエラーなく動いた。
+
+| 私たちがしたこと | システムの答え | あなたにとっての意味 |
+|:--|:--|:--|
+| **正しい答え。** すべてのルールを適用し、Fay のために質問 | 100,000 ドルと 50,000 ユーロ（請求書 5 枚） | 通貨が二つあるので、数字も二つになる。 |
+| **1. 私たちが想定した短い初稿。** 期間内の請求書の合計額を足した | 206,300（請求書 7 枚） | 通貨のない、きれいな一つの数字。2 から 5 の誤りがすべて入っている。 |
+| **2. 論理削除の請求書を数えた** | 118,000 ドル（正しくは 100,000 ドル） | 行がテーブルに残っているので、クエリは数えてしまう。削除日はデータに付いてきたものだ。アプリ自体で削除すれば、行は取り除かれる。 |
+| **3. 無効の請求書を数えた** | 115,000 ドル（正しくは 100,000 ドル） | 「無効」は、数えないと誰かが決めるまで、列の中のただの言葉だ。 |
+| **4. 通貨を足し合わせた** | 150,000 | ドルでもユーロでもない。データベースは数字だけを足した。 |
+| **5. 「売上」の列を間違えた** | 110,000 ドルと 60,000 ユーロ | どちらの金額も売上に見える。こちらは税込みである。 |
+| **6. Mia のための質問に、全社分で答えた** | 100,000 ドルと 50,000 ユーロ。Mia 自身の数字は 65,000 ドルと 20,000 ユーロ | ルールはすべて入っている。それでも彼女は、見てはいけない全社の合計を見てしまう。私たちの接続には人ごとの制限がなかった。行レベルセキュリティを設定したデータベースなら制限できた。 |
+| **7. 定義済みの指標を Fay のキーで呼び出した** | 100,000 ドルと 50,000 ユーロ | 正しい答えと同じ。 |
+| **8. 定義済みの指標を Mia のキーで呼び出した** | 65,000 ドルと 20,000 ユーロ | 彼女自身の請求書だけ。私たちはフィルターを足していない。 |
+| **9. 指標に、通貨をまたぐ一つの合計を求めた** | 拒否。何も計算されなかった | ドルとユーロを足すくらいなら断る。 |
+| **10. 指標を使わず、アプリの汎用集計ツールを Fay のキーで呼び出した** | 133,000 ドルと 50,000 ユーロ | 無効と削除済みの請求書が数えられた。2 と 3 の誤りが再び起きている。定義がなければ、このツールも SQL と同じく業務を知らない。 |
+
+2、3、5 の行を見てほしい。ドルの数字は 10% から 18% 高すぎる。おかしいと気づくほど大きくはなく、取締役会に出すには大きすぎる。警告の付いた行は一つもなかった。
+
+## 書かれていない WHERE 句
+
+SQL では、どの行を数えるかを示す部分を **WHERE 句**と呼ぶ。経理の人は皆、頭の中に一つ持っている。*無効でない、削除されていない、税抜き、通貨は一つずつ、自分が見てよいものだけ。* 誰も書き残していない。皆が知っているからだ。
+
+AI は知らない。私たちはこれを**書かれていない WHERE 句**と呼ぶ。どの行、どの金額を数えるかを決める業務ルールでありながら、AI が読めるもののどこにもないルールのことだ。
+
+モデルが良くなれば助けになる。その点は公平に言っておきたい。「削除日」という名前の列は強いヒントで、良いモデルなら気づくかもしれない。しかしヒントはルールではない。無効の請求書は売上ではないとも、「売上」は正味額の列だとも、テーブルには書かれていない。今日モデルが正しく推測しても、明日も同じように推測させるものはテーブルの中にない。
+
+これは私たちだけの見方ではない。Text-to-SQL 製品を販売する Snowflake は、[Cortex Analyst のドキュメント](https://docs.snowflake.com/en/user-guide/snowflake-cortex/cortex-analyst)で、汎用の AI ツールはデータベースのスキーマ（テーブルと列の一覧）だけを渡されると苦戦しがちだと述べている。理由は `schemas lack critical knowledge like business process definitions and metrics handling`（スキーマには、業務プロセスの定義や指標の扱いといった重要な知識が欠けている）からだという。Snowflake の答えも書かれた定義の層であり、セマンティックビューと呼んでいる。
+
+## 同じ質問を、統制された経路で
+
+次に、SQL を使わずに同じことを聞いた。私たちはこれを統制された経路と呼ぶ。AI はシステムが用意したツールしか呼び出せず、システムは呼び出しのたびに自分のルールを適用する。アプリは、アシスタントをシステムにつなぐオープン標準である MCP を通じて、決まった一式のツールを AI アシスタントに提供する。ここで関係するのは二つ。一つは**定義済みの指標**、つまり人が一度だけ名前を付け、説明し、承認した数字から答えるツール。もう一つは汎用の集計ツールである。どの呼び出しも、質問した人として実行される。以下で「Fay が質問した」とは、Fay のアカウントで作ったアクセスキーを使って、私たちのスクリプトが呼び出したという意味だ。
+
+私たちの指標の名前は Net Revenue（正味売上）である。無効と削除済みの請求書を除き、正味額を使い、人がこの指標を呼ぶ言葉として「revenue（売上）」を登録している。
+
+- **Fay が売上を質問**し、100,000 ドルと 50,000 ユーロを得た。すべてのルールを入れた手書きのクエリも同じ数字になる。
+- **Mia が同じことを質問**し、自分の 3 枚の請求書から 65,000 ドルと 20,000 ユーロを得た。彼女のためにフィルターを足す必要は誰にもなかった。
+- **通貨をまたぐ一つの合計を求める**と、システムは断り、理由を示した。その合計は `would combine amounts in different currencies into one number`（異なる通貨の金額を一つの数字にまとめてしまう）からである。
+
+ドルの数字が正しくなるのは、指標があるからだ。指標がなければ、同じアプリの汎用集計ツールは、数えるべきでない請求書を数えた。Fay の場合は無効と削除済みの 2 枚（133,000 ドル）、Mia の場合は削除済みの 1 枚である（正しくは 65,000 ドルのところ 83,000 ドル）。次の節で示す。
+
+## システムが止める誤りと、人が必要な誤り
+
+ベンダーとの打ち合わせに持っていくなら、この節だ。6 つの誤りは二種類に分かれる。
+
+**システムが自力で止められるもの。** アプリがフィールドと権限を宣言していることが前提になる。
+
+- **質問した人が見てはいけない行。** Mia のために行ったツール呼び出しは、すべて彼女の請求書だけを対象にした。
+- **通貨の足し合わせ。** どちらのツールも、理由を示して断った。
+
+**人が書き残さなければならないもの。**
+
+- 削除済みと無効の請求書は数えない。
+- 売上は正味額であり、合計額ではない。
+
+指標を使わずに、これを確かめた。汎用の集計ツールに、ほかのルールなしで通貨別の正味額の合計を求めた。Fay への答えは **133,000 ドル**で、無効と削除済みの請求書がどちらも含まれていた。SQL と同じ誤りである。定義のない統制ツールは、権限と通貨については安全だが、売上については何も詳しくない。
+
+言葉も重要だ。「revenue」の代わりに「sales（販売額）」と聞いてみた。「sales」をこの指標の呼び名として登録した人はいないので、システムは何も見つけなかった。アシスタントが読むことになる返答には、汎用ツールを使い、`say in the answer that no governed metric was used`（統制された指標を使っていないと答えの中で述べる）ようにとある。この注記は役に立つ。「sales」を定義しに行く合図でもある。
+
+## Text-to-SQL の精度を上げる方法
+
+効果の大きい順に並べる。
+
+1. **人が判断に使う数字を 10 個書き出す。** 売上、未完了の注文、延滞額。精度はまずここで問われる。
+2. **それぞれに責任者と、書かれた定義を一つ与える。** どの行を数えるか、どの列か、どの通貨か、どの日付か。二つの部署で食い違うなら、AI の数字が間違う原因の一つがそこにある可能性が高い。
+3. **AI には定義を読ませるのではなく、呼び出させる。** モデルへの指示（プロンプト）に貼り付けたルールは、モデルが適用したときしか効かない。指標の中のルールは、指標を使うたびに適用される。
+4. **どの質問も、質問した人自身の権限で実行する。** すべてが見える共有のデータベースログインは使わない。
+5. **意味のない合計は失敗させる。** 断られても、質問が一つ増えるだけだ。間違った合計は、一つの意思決定を誤らせかねない。
+6. **承認済みのテスト問題を持つ。** 経理が答えを確認した実際の質問を集め、モデル、プロンプト、データが変わるたびに実行し直す。それがあなた自身の実行精度であり、あなたの会社について語る唯一の精度である。
+
+定義済みの指標の全体像は、[セマンティックレイヤーとは何か](/ja/glossary/semantic-layer/)と、[オントロジーやナレッジグラフとの違い](/en/blog/ontology-vs-semantic-layer-vs-knowledge-graph/)を参照してほしい。AI の数字を使う前に確かめる方法は、[ステージ別パイプラインの数字を信じてよいか](/ja/blog/can-you-trust-the-ai-pipeline-number/)にまとめた。
+
+## Text-to-SQL が適している場面
+
+Text-to-SQL には確かな強みがあり、決まった指標の一覧では置き換えられない。
+
+- **誰も予定していなかった質問に答えられる。** 指標が扱うのは、誰かが定義したことだけだ。金曜の午後に出てきた新しい質問は、自由な SQL の出番である。
+- **すぐに始められる。** データベース接続とモデルがあれば足りる。
+- **テーブルを知る分析者にとっては、答えではなく下書きである。** 「無効を除く」が抜けていることに一目で気づき、直し、入力の手間を省ける。
+- **データベースにもルールを持たせられる。** ビュー（テーブルのように使える、保存されたクエリ）で無効と削除済みの行を除き、[行レベルセキュリティ](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)（ログインごとに見える行を制限するデータベース機能）でアクセスを制御できる。その上に Text-to-SQL を置くのは堅実な設計だ。それでもルールは誰かが書かなければならない。どの道具に置くとしても、それが本当の仕事である。この構成は試していない。
+
+目安はこうだ。**数字を読む人がクエリも読めるなら、Text-to-SQL でよい。読めないなら、定義済みの数字を渡す。**
+
+## これで解決しないこと
+
+- **モデルの代わりに指標を選んではくれない。** 呼び出しは私たちが行った。実際のアシスタントは、指標を飛ばして汎用ツールを使い、133,000 ドルを得るかもしれない。
+- **定義が正しいかは確かめてくれない。** 経理が「正味」と書いて「合計」のつもりなら、すべての答えが一貫して間違う。
+- **指標の出典表示が足りない。** 汎用の集計ツールは、対象にしたレコードの件数と、質問した人に見えるレコードだけを数えたことを、答えの末尾の一行で示す。指標の一行が示すのは指標名とグループ分けだけだ。Fay と Mia で数字は違うのに、この行は同じだった。絞り込んだ期間も示されない。この点は[報告済み](https://github.com/objectstack-ai/objectstack/issues/42678)である。
+- **通貨は換算しない。** どの為替レートを使うかを誰かが決めるまで、数字は通貨ごとに一つずつになる。
+- **小さなテストである。** テーブル一つ、請求書 8 枚、二人、質問一つ。複数のテーブルを組み合わせるクエリは試していない。そこには二重計上という別の既知のリスクがある。タイムゾーン、会計年度、後日の訂正も試していない。
+- **論理削除はどこにでもあるわけではない。** 今回のものは、古いシステムの代わりに私たちが入れた日付だ。アプリ自体で請求書を削除すると、行はテーブルから出てごみ箱に移り、普通の SQL でも正しく数えられた。自社のシステムがどちらの方式かを確かめてほしい。
+
+## エージェントを定義に向ける
+
+モデルを比べる前に、社内で意見が割れる数字を一つ選び、そのルールを書き出そう。ObjectStack で試すなら、[エージェントを ObjectStack に向け](/en/blog/how-to-point-your-agent-at-objectstack/)、その指標を定義させる。あなたがレビューするのは短いファイル一つだ。各自のアシスタントは本人のキーで接続し、すでに答えを知っている質問で試してほしい。
+
+ObjectOS Community は無料のセルフホスト版で、ObjectStack リポジトリから入手できる。ObjectOS Cloud はホスト版、ObjectOS Enterprise はセルフマネージドのライセンス版である。
+
+{/* the-proof */}
+## 証拠
+
+**バージョン。** 2026-12-21 に実行。
+
+```text
+$ npm view @objectstack/cli dist-tags
+{ next: '19.0.0', latest: '19.0.0' }
+
+$ npx os --version
+@objectstack/cli/19.0.0 linux-x64 node-v22.23.5
+```
+
+**アプリ。** starter テンプレートから生成し、オブジェクト一つ、指標一つ、権限セット二つ、ポジション二つを追加した。
+
+```bash
+npm create -y objectstack@19.0.0 -- billing --template starter --locale en --skip-skills
+```
+
+オブジェクトは次のとおり（要点だけに省略）。非公開なので、権限セットで別に定めない限り、各自が見られるのは自分が所有する請求書だけだ。各金額の通貨は[レコードから](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/data-modeling/currency.mdx)取る。
+
+```ts
+// src/objects/invoice.object.ts
+const perRecord = { currencyMode: 'record', currencyField: 'currency_code' } as const;
+
+export const Invoice = ObjectSchema.create({
+  name: 'billing_invoice',
+  sharingModel: 'private',
+  fields: {
+    …
+    status: Field.select({ label: 'Status', …  /* issued, paid, void */ }),
+    currency_code: Field.text({ label: 'Currency', required: true, valueDomain: 'iso_4217_currency' }),
+    net_amount: Field.currency({ label: 'Net Amount', required: true, currencyConfig: perRecord }),
+    tax_amount: Field.currency({ label: 'Tax', required: true, currencyConfig: perRecord }),
+    total_amount: Field.currency({ label: 'Total', required: true, currencyConfig: perRecord }),
+    deleted_at: Field.date({ label: 'Deleted in Old System' }),
+  },
+});
+```
+
+指標も同じように省略した。`filter` の行が、書かれていなかった WHERE 句を書き出したものだ。
+
+```ts
+// src/datasets/invoice-revenue.dataset.ts
+export const InvoiceRevenueDataset = defineDataset({
+  name: 'billing_invoice_revenue',
+  object: 'billing_invoice',
+  filter: { status: { $ne: 'void' }, deleted_at: { $null: true } },
+  dimensions: [ { name: 'currency', field: 'currency_code', … }, … ],
+  measures: [
+    { name: 'net_revenue', label: 'Net Revenue', aggregate: 'sum', field: 'net_amount',
+      description: 'The sum of invoice amounts before tax. Void invoices, and invoices deleted in the old billing system, are left out.',
+      synonyms: ['revenue', 'turnover'] },
+    …
+  ],
+});
+```
+
+Fay の権限セットはこのオブジェクトに `{ allowRead: true, viewAllRecords: true }` を、Mia の権限セットは `{ allowRead: true }` を与える。`pnpm run validate` は通過した。
+
+**サーバーと人。** `npx objectstack dev --no-watch -p 3496 -d file:./billing.sqlite --fresh`。管理者が Mia と Fay を作り、それぞれにポジションを与え、5 枚の請求書の所有者を Mia にした。二人とも最初のパスワードを変更し、自分の API キーを作った。ハンドシェイクの応答は `"serverInfo":{"name":"objectstack","version":"19.0.0"}` だった。
+
+**請求書。** この記事のために書いたシードデータである。実在の請求システムは関わっていない。INV-1007 の削除日もシードデータの一部だ。
+
+| 番号 | 所有者 | 日付 | 状態 | 通貨 | 正味額 | 税額 | 合計額 | 旧システムでの削除日 |
+|:--|:--|:--|:--|:--|--:|--:|--:|:--|
+| INV-1001 | Mia | 2026-07-14 | paid | USD | 40,000 | 4,000 | 44,000 | |
+| INV-1002 | Mia | 2026-08-05 | issued | USD | 25,000 | 2,500 | 27,500 | |
+| INV-1003 | admin | 2026-08-21 | paid | USD | 35,000 | 3,500 | 38,500 | |
+| INV-1004 | admin | 2026-09-02 | paid | EUR | 30,000 | 6,000 | 36,000 | |
+| INV-1005 | Mia | 2026-09-18 | issued | EUR | 20,000 | 4,000 | 24,000 | |
+| INV-1006 | admin | 2026-08-12 | void | USD | 15,000 | 1,500 | 16,500 | |
+| INV-1007 | Mia | 2026-08-05 | issued | USD | 18,000 | 1,800 | 19,800 | 2026-08-06 |
+| INV-1008 | Mia | 2026-05-20 | paid | USD | 12,000 | 1,200 | 13,200 | |
+
+**SQL。** 私たちが書き、サーバーが使用中のファイル `billing.sqlite` に対して、`better-sqlite3` から読み取り専用で実行した。SQLite にはユーザーごとのログインがないので、どのクエリもすべての行に届く。`PERIOD` は `invoice_date BETWEEN '2026-07-01' AND '2026-09-30'` を表す。結果は単純な行で示す。
+
+```text
+# every rule applied
+sql> SELECT currency_code, SUM(net_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice
+     WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 100000  3
+
+# 1. a short first draft
+sql> SELECT SUM(total_amount) AS revenue, COUNT(*) AS invoices FROM billing_invoice WHERE PERIOD
+  206300  7
+
+# 2. soft-deleted invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND status <> 'void' GROUP BY currency_code
+  EUR  50000  2
+  USD 118000  4
+
+# 3. void invoice counted
+sql> SELECT currency_code, SUM(net_amount) … WHERE PERIOD AND deleted_at IS NULL GROUP BY currency_code
+  EUR  50000  2
+  USD 115000  4
+
+# 4. currencies added together
+sql> SELECT SUM(net_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL
+  150000  5
+
+# 5. wrong column
+sql> SELECT currency_code, SUM(total_amount) … WHERE PERIOD AND status <> 'void' AND deleted_at IS NULL GROUP BY currency_code
+  EUR  60000  2
+  USD 110000  3
+
+# 6. asked for Mia: the same statement and result as "every rule applied". With her owner id added by us:
+sql> … AND deleted_at IS NULL AND owner_id = 'Up4YWP1eWUg3YfbVzwwr6xqmooRiIXDO' GROUP BY currency_code
+  EUR  20000  1
+  USD  65000  2
+```
+
+**統制された経路。** 各自のキーを使った MCP の `tools/call`。結果は省略してある。どちらのツールの引数でも、`Q3` は `{"invoice_date":{"$gte":"2026-07-01","$lte":"2026-09-30"}}` を表す。
+
+```text
+# as FAY and as MIA, the same answer
+list_datasets {"terms":["revenue"]}
+  "nextStep": { "decision": "one_measure", "terms": [ "revenue" ],
+    "note": "\"revenue\" equals one measure: Net Revenue (dataset: Invoice Revenue), … Answer with query_dataset
+             using that measure, and cite the answer's sourceLine as its source." }
+
+list_datasets {"terms":["sales"]}
+  "nextStep": { "decision": "no_measure", "terms": [ "sales" ],
+    "note": "\"sales\" equals no measure and has no possible reading. Answer with the object query tools
+             (query_records, aggregate_records) and say in the answer that no governed metric was used." }
+
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue","invoice_count"],
+               "dimensions":["currency"],"runtimeFilter":Q3}}
+  FAY  "rows": [ { "currency": "EUR", "net_revenue": 50000, "invoice_count": 2 },
+                 { "currency": "USD", "net_revenue": 100000, "invoice_count": 3 } ]
+  MIA  "rows": [ { "currency": "EUR", "net_revenue": 20000, "invoice_count": 1 },
+                 { "currency": "USD", "net_revenue": 65000, "invoice_count": 2 } ]
+  both "sourceLine": "Metrics: Net Revenue, Invoices (dataset: Invoice Revenue); grouped by: Currency"
+
+# the metric, without the currency grouping
+query_dataset {"datasetName":"billing_invoice_revenue","selection":{"measures":["net_revenue"],"runtimeFilter":Q3}}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "Measure 'net_revenue' on cube 'billing_invoice_revenue' takes the sum
+    of field 'net_amount', a record-currency amount … so the query was NOT run. Without the grouping the sum would combine
+    amounts in different currencies into one number. …", "status": 400 } }
+```
+
+汎用の集計ツール。指標を使わず、期間以外のルールもない。
+
+```text
+aggregate_records {"objectName":"billing_invoice","where":Q3,"groupBy":["currency_code"],
+                   "aggregations":[{"function":"sum","field":"net_amount","alias":"revenue"},{"function":"count","alias":"invoices"}]}
+  FAY  EUR 50000 (2) · USD 133000 (5)
+       "line": "Source: Invoices (billing_invoice); … 7 records; only records visible to you."
+  MIA  EUR 20000 (1) · USD 83000 (3)
+       "line": "Source: Invoices (billing_invoice); … 4 records; only records visible to you."
+
+# summing the totals without the currency grouping
+aggregate_records {"objectName":"billing_invoice","where":Q3,"aggregations":[{"function":"sum","field":"total_amount","alias":"revenue"}]}
+  isError: true
+  { "error": { "code": "INVALID_FIELD", "message": "… The query was NOT run. Add 'currency_code' to groupBy for one sum per
+    currency, … Amounts in different currencies do not add: USD 100 and EUR 100 summed to 200 under one label.", "status": 400 } }
+```
+
+**アプリでの削除。** その後、9 枚目の請求書 INV-1009（9 月、9,000 ドル）を追加し、アプリの API で削除した。INV-1009 があるとき、すべてのルールを適用したクエリは 109,000 ドルを返し、削除後は 100,000 に戻った。削除の応答は `"success":true,"recycleBinEntryId":"etGcefJIkbGtlbrF"` で、その後、上の SQL 文はすべて以前と同じ結果を返した。ごみ箱については[プロトコルのドキュメント](https://github.com/objectstack-ai/objectstack/blob/da0493279e71916fb1506074897406f95cd3b65c/content/docs/protocol/kernel/http-protocol.mdx#L800-L806)に説明がある。
+
+**このテストが示さないこと。** これらのクエリを書いたのはモデルではない。だからここに精度のスコアはなく、読み取るべきでもない。モデルは、たとえば削除日に気づいて私たちの 6 本より良い結果を出すかもしれないし、違うテーブルを結合してもっと悪くなるかもしれない。
