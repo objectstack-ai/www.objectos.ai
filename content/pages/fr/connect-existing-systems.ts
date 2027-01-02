@@ -182,10 +182,10 @@ export const OrdersPullJob = defineJob({
       {
         id: 'in-development',
         status: 'in-development',
-        eyebrow: 'En développement',
+        eyebrow: 'En développement et prévu',
         title: 'Absent de la version actuelle',
         copy:
-          'En cours de développement sur le même noyau. Les descriptions viennent du document de conception public ADR-0153 et, pour les deux éléments Enterprise, de la répartition par édition d’objectstack#31763.',
+          'En cours de développement sur le même noyau, sauf les deux éléments Enterprise, qui sont prévus. Les descriptions viennent du document de conception public ADR-0153 et, pour les deux éléments Enterprise, de la répartition par édition d’objectstack#31763.',
         items: [
           {
             title: 'Suppressions à la source, signalées',
@@ -220,12 +220,12 @@ export const OrdersPullJob = defineJob({
           {
             title: 'Traçabilité par enregistrement',
             body: 'D’où vient chaque enregistrement et ce qu’il a alimenté, un par un.',
-            meta: 'En développement · Enterprise',
+            meta: 'Prévu · Enterprise',
           },
           {
             title: 'Contrôle d’accès par étiquettes',
             body: 'L’accès est décidé par les étiquettes des données, avec restriction de finalité sur leur usage.',
-            meta: 'En développement · Enterprise',
+            meta: 'Prévu · Enterprise',
           },
         ],
       },

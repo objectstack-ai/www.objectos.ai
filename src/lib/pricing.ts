@@ -480,7 +480,7 @@ const pricingEn: PricingCopy = {
               },
               {
                 id: 'ai-usage-inventory',
-                feature: 'AI inventory: see every AI in use, turn one off',
+                feature: 'AI inventory: see which AIs are in use, turn one off',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1190,7 +1190,7 @@ const pricingJa: PricingCopy = {
               },
               {
                 id: 'ai-usage-inventory',
-                feature: 'AI の一覧：使われている AI をすべて確認し、個別に停止',
+                feature: 'AI の一覧：どの AI が使われているかを確認し、個別に停止',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1547,7 +1547,7 @@ const pricingDe: PricingCopy = {
               },
               {
                 id: 'ai-usage-inventory',
-                feature: 'KI-Verzeichnis: jede genutzte KI sehen, einzelne abschalten',
+                feature: 'KI-Verzeichnis: sehen, welche KI genutzt wird, einzelne abschalten',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1904,7 +1904,7 @@ const pricingEs: PricingCopy = {
               },
               {
                 id: 'ai-usage-inventory',
-                feature: 'Inventario de IA: ver cada IA en uso y desactivar cualquiera',
+                feature: 'Inventario de IA: ver qué IA están en uso y desactivar cualquiera',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2261,7 +2261,7 @@ const pricingFr: PricingCopy = {
               },
               {
                 id: 'ai-usage-inventory',
-                feature: 'Inventaire des IA : voir chaque IA utilisée, en désactiver une',
+                feature: 'Inventaire des IA : voir quelles IA sont utilisées, en désactiver une',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2618,7 +2618,7 @@ const pricingKo: PricingCopy = {
               },
               {
                 id: 'ai-usage-inventory',
-                feature: 'AI 목록: 사용 중인 모든 AI를 확인하고 개별로 끄기',
+                feature: 'AI 목록: 어떤 AI가 쓰이는지 확인하고 개별로 끄기',
                 community: no(),
                 enterprise: yes(),
               },

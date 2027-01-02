@@ -182,10 +182,10 @@ export const OrdersPullJob = defineJob({
       {
         id: 'in-development',
         status: 'in-development',
-        eyebrow: 'In Entwicklung',
+        eyebrow: 'In Entwicklung und geplant',
         title: 'Nicht im aktuellen Release',
         copy:
-          'Auf demselben Übernahmekern in Arbeit. Grundlage der Beschreibungen ist das öffentliche Entwurfsdokument ADR-0153, für die beiden Enterprise-Punkte die Editionsaufteilung in objectstack#31763.',
+          'Auf demselben Übernahmekern in Arbeit; die beiden Enterprise-Punkte sind geplant. Grundlage der Beschreibungen ist das öffentliche Entwurfsdokument ADR-0153, für die beiden Enterprise-Punkte die Editionsaufteilung in objectstack#31763.',
         items: [
           {
             title: 'Löschungen in der Quelle markieren',
@@ -220,12 +220,12 @@ export const OrdersPullJob = defineJob({
           {
             title: 'Herkunft auf Datensatzebene',
             body: 'Woher jeder Datensatz kam und wohin er weiterfloss, Datensatz für Datensatz.',
-            meta: 'In Entwicklung · Enterprise',
+            meta: 'Geplant · Enterprise',
           },
           {
             title: 'Zugriffskontrolle nach Labels',
             body: 'Zugriff nach den Labels an den Daten, mit Zweckbindung für die Nutzung.',
-            meta: 'In Entwicklung · Enterprise',
+            meta: 'Geplant · Enterprise',
           },
         ],
       },
