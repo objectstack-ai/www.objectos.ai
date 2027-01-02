@@ -4,9 +4,11 @@ import { s2tDeep } from './zhconvert';
 
 /**
  * The home page's words, in the order they appear. The page is for a buyer who
- * has never heard of us: what they get, shown on the running product, and no
- * code. The headline is the line every film ends on; the canonical slogan (T1,
- * `./positioning`) sits above it and leads to /ontology/, which explains it.
+ * has never heard of us: what they get, shown on the running product. The only
+ * code is in `rules`: a few lines short enough for that buyer to read, which is
+ * what the section says of them. The headline is the line every film ends on;
+ * the canonical slogan (T1, `./positioning`) sits above it and leads to
+ * /ontology/, which explains it.
  *
  * Claims stay inside what the product does today: the built-in AI saves a
  * record change only after the person confirms, and it comes with ObjectOS
@@ -34,6 +36,21 @@ interface Step {
   shots: Shot[];
 }
 
+/**
+ * What the AI writes, line by line beside the rule it states. The lines are
+ * quoted from the expense app in the pictures above them (`…` marks a cut), so a
+ * changed picture means checking them again.
+ */
+interface Rules {
+  title: string;
+  body: string;
+  /** The heads of the two columns: the rule as people say it, as it is written. */
+  columns: [said: string, written: string];
+  rows: { said: string; written: string }[];
+  size: string;
+  link: string;
+}
+
 interface HomeCopy {
   title: string;
   description: string;
@@ -42,6 +59,7 @@ interface HomeCopy {
   lead: string;
   heroShots: [rule: CaptionedShot, result: CaptionedShot];
   shotsNote: string;
+  rules: Rules;
   /** In MarketingHome's order: AI builds, one set of rules, each sees their part, ask. */
   steps: [Step, Step, Step, Step];
   filmsTitle: string;
@@ -69,12 +87,25 @@ const zhHans: HomeCopy = {
   title: `ObjectOS · ${positioning['zh-Hans'].t1}`,
   description: `${positioning['zh-Hans'].t2}ObjectOS 有三个版本：${positioning['zh-Hans'].descriptor}。`,
   hero: ['你定规矩，', '系统照办'],
-  lead: '报销谁批，客户归谁看，改动谁点头。规矩说清一次，就成了一套能用的系统，员工照着走，AI 也照着走。',
+  lead: '报销谁批，客户归谁看，改动谁点头。你说清楚，AI 写成你看得懂的规矩。你点头，它就成了能用的系统，员工照着走，AI 也照着走。',
   heroShots: [
     { title: '你定：满 2,000 元，要过财务', line: '在流程图上改一个数就行', alt: '报销审批的流程图：提交报销、主管审批、判断金额、财务审批，条件是金额大于等于 2000' },
     { title: '系统照办：2,600 元，到了财务', line: '主管批完，自动送到方蕾那里', alt: '审批进度：主管审批已通过，正等待财务审批，金额 2,600 元' },
   ],
   shotsNote: '画面录自真实运行的系统，人物和数据是虚构的。',
+  rules: {
+    title: 'AI 写的，是你看得懂的业务规矩',
+    body: '填什么、谁来批、谁能看，AI 都写成一条条规矩。存数据、走审批、查权限，由平台照着办。下面四条，摘自上面这套报销系统。',
+    columns: ['你的规矩', '写下来是这样'],
+    rows: [
+      { said: '每张报销单，金额必填', written: "amount: Field.currency({ label: '金额', required: true, …" },
+      { said: '满 2,000 元，要过财务', written: "label: '大额', condition: 'record.amount >= 2000'" },
+      { said: '报销单默认只有本人看得到', written: "sharingModel: 'private', // 默认只有本人看得到" },
+      { said: '主管和财务，能看所有人的', written: "label: '主管和财务', … viewAllRecords: true … // 所有人的" },
+    ],
+    size: '从表单、审批到报表，整套系统一共两百多行。平时在界面上看和改就行，想查原文，也读得完。',
+    link: '看 AI 怎么搭应用',
+  },
   steps: [
     {
       title: 'AI 搭好，你在界面上审和改，点头才上线',
@@ -130,12 +161,25 @@ const en: HomeCopy = {
   title: `ObjectOS · ${positioning.en.t1}`,
   description: `${positioning.en.t2} ObjectOS comes in three editions, ${positioning.en.descriptor}.`,
   hero: ['You set the rules.', 'The system follows them.'],
-  lead: 'Who approves an expense, who sees a customer, who signs off a change. Say it once and it becomes a working system that people and AI both follow.',
+  lead: 'Who approves an expense, who sees a customer, who signs off a change. Say it, and AI writes it down as rules you can understand. Approve them, and they become a working system that people and AI both follow.',
   heroShots: [
     { title: 'You set it: from $2,000, finance approves too', line: 'Change one number in the flow', alt: 'The expense approval flow: submitted, manager approval, large amount check, finance approval, with the condition amount >= 2000' },
     { title: 'It follows: $2,600 is now with finance', line: 'Sent to Farah as soon as the manager approved', alt: 'Approval progress: manager approved, waiting on finance, amount $2,600' },
   ],
   shotsNote: 'Recorded in a real running system. People and data are fictional.',
+  rules: {
+    title: 'AI writes business rules you can understand',
+    body: 'What to fill in, who approves, who can see it: AI writes each one down as a rule. The platform stores the data, runs the approvals and checks the permissions by those rules. These four come from the expense app above.',
+    columns: ['Your rule', 'How it is written'],
+    rows: [
+      { said: 'Every expense needs an amount', written: "amount: Field.currency({ label: 'Amount', required: true, …" },
+      { said: 'From $2,000, finance approves too', written: "label: 'Large', condition: 'record.amount >= 2000'" },
+      { said: 'By default, you see only your own expenses', written: "sharingModel: 'private', // by default, only its owner sees it" },
+      { said: 'Managers and finance see everyone’s', written: "label: 'Manager and finance', … viewAllRecords: true … // everyone's" },
+    ],
+    size: 'Forms, approvals and reports included, the whole app is a little over two hundred lines. Day to day you read and change it on screen. The original is there when you want it, and short enough to read through.',
+    link: 'See how AI builds apps',
+  },
   steps: [
     {
       title: 'AI builds it. You review and edit on screen, then publish.',
@@ -191,12 +235,25 @@ const ja: HomeCopy = {
   title: `ObjectOS · ${positioning.ja.t1}`,
   description: `${positioning.ja.t2}ObjectOS には ${positioning.ja.descriptor} の 3 つのエディションがあります。`,
   hero: ['ルールはあなたが決める。', 'システムがその通りに動く。'],
-  lead: '経費は誰が承認するか、顧客は誰が見られるか、変更は誰が認めるか。一度決めれば、そのまま使えるシステムになります。社員も AI も、同じルールで動きます。',
+  lead: '経費は誰が承認するか、顧客は誰が見られるか、変更は誰が認めるか。伝えれば、読んでわかるルールとして AI が書き起こします。あなたが認めれば、そのまま使えるシステムになり、社員も AI も同じルールで動きます。',
   heroShots: [
     { title: '決める：2,000 ドル以上は経理も承認', line: 'フロー図の数字を一つ変えるだけ', alt: '経費承認のフロー図（画面は英語）：申請、上長の承認、金額の判定、経理の承認' },
     { title: 'その通りに動く：2,600 ドルの申請は経理へ', line: '上長が承認すると、担当の Farah に自動で届きます', alt: '承認の進み具合（画面は英語）：上長は承認済み、経理の承認待ち、金額 2,600 ドル' },
   ],
   shotsNote: '実際に動いているシステムの画面です。人物とデータは架空のものです。',
+  rules: {
+    title: 'AI が書くのは、読んでわかる業務ルール',
+    body: '何を入力するか、誰が承認するか、誰が見られるか。AI はその一つひとつをルールとして書きます。データの保存、承認の進行、権限の確認は、プラットフォームがルール通りに行います。次の 4 つは、上の経費システムからの抜粋です（原文は英語）。',
+    columns: ['あなたのルール', '書くとこうなります'],
+    rows: [
+      { said: '経費の申請には、金額が必須', written: "amount: Field.currency({ label: 'Amount', required: true, …" },
+      { said: '2,000 ドル以上は、経理も承認', written: "label: 'Large', condition: 'record.amount >= 2000'" },
+      { said: '申請は、初期設定では本人だけが見られる', written: "sharingModel: 'private', // by default, only its owner sees it" },
+      { said: '上長と経理は、全員の申請を見られる', written: "label: 'Manager and finance', … viewAllRecords: true … // everyone's" },
+    ],
+    size: 'フォームから承認、レポートまで、システム全体で 200 行あまりです。普段は画面で見て直すだけ。原文を確かめたいときも、最後まで読み切れる長さです。',
+    link: 'AI でアプリを作る流れを見る',
+  },
   steps: [
     {
       title: 'AI が作る。画面で確認して直し、公開する。',
@@ -252,12 +309,25 @@ const de: HomeCopy = {
   title: `ObjectOS · ${positioning.de.t1}`,
   description: `${positioning.de.t2} ObjectOS gibt es in drei Editionen, ${positioning.de.descriptor}.`,
   hero: ['Sie legen die Regeln fest.', 'Das System hält sich daran.'],
-  lead: 'Wer Spesen freigibt, wer einen Kunden sieht, wer eine Änderung abnimmt. Einmal festgelegt, wird daraus ein laufendes System, an das sich Menschen und KI halten.',
+  lead: 'Wer Spesen freigibt, wer einen Kunden sieht, wer eine Änderung abnimmt. Sie sagen es, und die KI schreibt es als Regeln auf, die Sie verstehen. Stimmen Sie zu, wird daraus ein laufendes System, an das sich Menschen und KI halten.',
   heroShots: [
     { title: 'Ihre Regel: ab 2.000 $ gibt auch Finanzen frei', line: 'Eine Zahl im Ablauf ändern', alt: 'Der Ablauf der Spesenfreigabe (Oberfläche auf Englisch): eingereicht, Freigabe durch die Leitung, Prüfung des Betrags, Freigabe durch Finanzen' },
     { title: 'Das System folgt: 2.600 $ liegen jetzt bei Finanzen', line: 'Nach der Freigabe der Leitung direkt an Farah', alt: 'Stand der Freigabe (Oberfläche auf Englisch): Leitung hat freigegeben, wartet auf Finanzen, Betrag 2.600 $' },
   ],
   shotsNote: 'Aufgenommen in einem laufenden System. Personen und Daten sind erfunden.',
+  rules: {
+    title: 'KI schreibt Geschäftsregeln, die Sie verstehen',
+    body: 'Was auszufüllen ist, wer freigibt, wer etwas sehen darf: Die KI schreibt jeden Punkt als Regel auf. Die Plattform speichert die Daten, steuert die Freigaben und prüft die Rechte nach diesen Regeln. Diese vier stammen aus der Spesen-App oben (Original auf Englisch).',
+    columns: ['Ihre Regel', 'So ist sie aufgeschrieben'],
+    rows: [
+      { said: 'Jeder Spesenbeleg braucht einen Betrag', written: "amount: Field.currency({ label: 'Amount', required: true, …" },
+      { said: 'Ab 2.000 $ gibt auch Finanzen frei', written: "label: 'Large', condition: 'record.amount >= 2000'" },
+      { said: 'Standardmäßig sieht jeder nur die eigenen Spesen', written: "sharingModel: 'private', // by default, only its owner sees it" },
+      { said: 'Leitung und Finanzen sehen die Spesen aller', written: "label: 'Manager and finance', … viewAllRecords: true … // everyone's" },
+    ],
+    size: 'Mit Formularen, Freigaben und Berichten hat die ganze App gut zweihundert Zeilen. Im Alltag lesen und ändern Sie alles am Bildschirm. Wollen Sie das Original sehen, ist es kurz genug, um es ganz zu lesen.',
+    link: 'So baut KI Apps',
+  },
   steps: [
     {
       title: 'KI baut es. Sie prüfen und ändern am Bildschirm und geben es frei.',
@@ -313,12 +383,25 @@ const es: HomeCopy = {
   title: `ObjectOS · ${positioning.es.t1}`,
   description: `${positioning.es.t2} ObjectOS se ofrece en tres ediciones, ${positioning.es.descriptor}.`,
   hero: ['Tú pones las reglas.', 'El sistema las cumple.'],
-  lead: 'Quién aprueba un gasto, quién ve a un cliente, quién da el visto bueno a un cambio. Lo dices una vez y se convierte en un sistema que funciona y que siguen tanto las personas como la IA.',
+  lead: 'Quién aprueba un gasto, quién ve a un cliente, quién autoriza un cambio. Tú lo dices y la IA lo escribe como reglas que entiendes. Cuando las apruebas, se convierten en un sistema que funciona y que siguen tanto las personas como la IA.',
   heroShots: [
     { title: 'Tú decides: desde 2.000 $, también aprueba Finanzas', line: 'Cambia un número en el flujo', alt: 'El flujo de aprobación de gastos (interfaz en inglés): enviado, aprobación del responsable, comprobación del importe, aprobación de Finanzas' },
     { title: 'El sistema cumple: 2.600 $ ya están en Finanzas', line: 'Le llega a Farah en cuanto aprueba el responsable', alt: 'Progreso de la aprobación (interfaz en inglés): aprobado por el responsable, a la espera de Finanzas, importe 2.600 $' },
   ],
   shotsNote: 'Grabado en un sistema real en funcionamiento. Las personas y los datos son ficticios.',
+  rules: {
+    title: 'La IA escribe reglas de negocio que entiendes',
+    body: 'Qué hay que rellenar, quién aprueba, quién puede verlo: la IA escribe cada cosa como una regla. La plataforma guarda los datos, tramita las aprobaciones y comprueba los permisos según esas reglas. Estas cuatro salen de la app de gastos de arriba (original en inglés).',
+    columns: ['Tu regla', 'Cómo queda escrita'],
+    rows: [
+      { said: 'Todo gasto debe llevar su importe', written: "amount: Field.currency({ label: 'Amount', required: true, …" },
+      { said: 'Desde 2.000 $, también aprueba Finanzas', written: "label: 'Large', condition: 'record.amount >= 2000'" },
+      { said: 'Por defecto, cada uno ve solo sus gastos', written: "sharingModel: 'private', // by default, only its owner sees it" },
+      { said: 'Responsables y Finanzas ven los de todos', written: "label: 'Manager and finance', … viewAllRecords: true … // everyone's" },
+    ],
+    size: 'Con formularios, aprobaciones e informes, la app completa ocupa poco más de doscientas líneas. En el día a día la ves y la cambias en pantalla. Si quieres consultar el original, es lo bastante corto para leerlo entero.',
+    link: 'Ver cómo la IA crea apps',
+  },
   steps: [
     {
       title: 'La IA lo crea. Tú lo revisas, lo ajustas en pantalla y lo publicas.',
@@ -374,12 +457,25 @@ const fr: HomeCopy = {
   title: `ObjectOS · ${positioning.fr.t1}`,
   description: `${positioning.fr.t2} ObjectOS existe en trois éditions, ${positioning.fr.descriptor}.`,
   hero: ['Vous fixez les règles.', 'Le système les applique.'],
-  lead: 'Qui valide une dépense, qui voit un client, qui approuve une modification. Dites-le une fois, et cela devient un système qui fonctionne, que suivent vos équipes comme l’IA.',
+  lead: 'Qui valide une dépense, qui voit un client, qui approuve une modification. Dites-le, et l’IA l’écrit sous forme de règles que vous comprenez. Donnez votre accord, et elles deviennent un système qui fonctionne, que suivent vos équipes comme l’IA.',
   heroShots: [
     { title: 'Vous décidez : dès 2 000 $, la finance valide aussi', line: 'Un seul chiffre à changer dans le flux', alt: 'Le flux de validation des dépenses (interface en anglais) : envoi, validation du responsable, contrôle du montant, validation de la finance' },
     { title: 'Le système applique : 2 600 $, c’est à la finance', line: 'Transmis à Farah dès l’accord du responsable', alt: 'Avancement de la validation (interface en anglais) : validé par le responsable, en attente de la finance, montant 2 600 $' },
   ],
   shotsNote: 'Filmé dans un système réel en fonctionnement. Les personnes et les données sont fictives.',
+  rules: {
+    title: 'L’IA écrit des règles métier que vous comprenez',
+    body: 'Ce qu’il faut remplir, qui valide, qui peut voir quoi : l’IA écrit chaque point sous forme de règle. La plateforme enregistre les données, fait avancer les validations et contrôle les droits selon ces règles. Ces quatre règles viennent de l’appli de dépenses ci-dessus (original en anglais).',
+    columns: ['Votre règle', 'Comment elle est écrite'],
+    rows: [
+      { said: 'Toute dépense doit avoir un montant', written: "amount: Field.currency({ label: 'Amount', required: true, …" },
+      { said: 'Dès 2 000 $, la finance valide aussi', written: "label: 'Large', condition: 'record.amount >= 2000'" },
+      { said: 'Par défaut, chacun ne voit que ses dépenses', written: "sharingModel: 'private', // by default, only its owner sees it" },
+      { said: 'Responsables et finance voient celles de tous', written: "label: 'Manager and finance', … viewAllRecords: true … // everyone's" },
+    ],
+    size: 'Formulaires, validations et rapports compris, toute l’appli tient en un peu plus de deux cents lignes. Au quotidien, vous la consultez et la modifiez à l’écran. Si vous voulez voir l’original, il est assez court pour être lu en entier.',
+    link: 'Voir comment l’IA crée des applis',
+  },
   steps: [
     {
       title: 'L’IA le crée. Vous relisez, ajustez à l’écran, puis publiez.',
@@ -435,12 +531,25 @@ const ko: HomeCopy = {
   title: `ObjectOS · ${positioning.ko.t1}`,
   description: `${positioning.ko.t2} ObjectOS는 ${positioning.ko.descriptor}의 세 가지 에디션으로 제공됩니다.`,
   hero: ['규칙은 당신이 정하고,', '시스템은 그대로 따릅니다'],
-  lead: '경비는 누가 승인하는지, 고객은 누가 볼 수 있는지, 변경은 누가 확인하는지. 한 번만 정하면 바로 쓸 수 있는 시스템이 되고, 직원도 AI도 그대로 따릅니다.',
+  lead: '경비는 누가 승인하는지, 고객은 누가 볼 수 있는지, 변경은 누가 확인하는지. 말해 주면, 읽으면 이해되는 규칙으로 AI가 적어 줍니다. 확인하고 승인하면 바로 쓸 수 있는 시스템이 되고, 직원도 AI도 그대로 따릅니다.',
   heroShots: [
     { title: '정하기: 2,000달러부터는 재무도 승인', line: '흐름도에서 숫자 하나만 바꾸면 됩니다', alt: '경비 승인 흐름도(화면은 영어): 제출, 관리자 승인, 금액 확인, 재무 승인' },
     { title: '그대로 실행: 2,600달러는 재무로', line: '관리자가 승인하면 바로 Farah에게 전달됩니다', alt: '승인 진행 상황(화면은 영어): 관리자 승인 완료, 재무 승인 대기, 금액 2,600달러' },
   ],
   shotsNote: '실제로 운영되는 시스템을 녹화한 화면입니다. 인물과 데이터는 가상입니다.',
+  rules: {
+    title: 'AI가 쓰는 것은 읽으면 이해되는 업무 규칙입니다',
+    body: '무엇을 입력하는지, 누가 승인하는지, 누가 볼 수 있는지를 AI가 하나하나 규칙으로 적습니다. 데이터 저장, 승인 진행, 권한 확인은 플랫폼이 그 규칙대로 처리합니다. 아래 네 가지는 위의 경비 시스템에서 가져왔습니다(원문은 영어).',
+    columns: ['당신의 규칙', '실제로 적힌 모습'],
+    rows: [
+      { said: '경비 신청에는 금액이 필수', written: "amount: Field.currency({ label: 'Amount', required: true, …" },
+      { said: '2,000달러부터는 재무도 승인', written: "label: 'Large', condition: 'record.amount >= 2000'" },
+      { said: '기본적으로 본인 경비만 열람', written: "sharingModel: 'private', // by default, only its owner sees it" },
+      { said: '관리자와 재무는 모두의 경비를 열람', written: "label: 'Manager and finance', … viewAllRecords: true … // everyone's" },
+    ],
+    size: '양식부터 승인, 보고서까지 시스템 전체가 200여 줄입니다. 평소에는 화면에서 보고 고치면 됩니다. 원문을 확인하고 싶을 때도 끝까지 읽을 수 있는 분량입니다.',
+    link: 'AI가 앱을 만드는 과정 보기',
+  },
   steps: [
     {
       title: 'AI가 만들고, 화면에서 검토하고 고친 뒤 게시합니다',
