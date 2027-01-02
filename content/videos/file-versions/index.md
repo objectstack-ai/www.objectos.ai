@@ -7,7 +7,10 @@ category: business
 voice: ai
 recordedWith: HotCRM 7.2.0, ObjectStack 19.1.0-next.20261230.1
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/ZeIa5ps2Zog
+    published_at: 2027-01-01
 duration: 62
 video:
   url: https://media.objectos.ai/file-versions/en/abb63d38b8-1080p.mp4

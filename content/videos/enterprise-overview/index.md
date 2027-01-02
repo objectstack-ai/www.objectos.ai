@@ -7,7 +7,10 @@ category: enterprise
 voice: ai
 recordedWith: ObjectOS Enterprise (image built locally, test license)
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/tnr8T1MrfxE
+    published_at: 2026-12-29
 duration: 69
 video:
   url: https://media.objectos.ai/enterprise-overview/en/ad10934f6e-1080p.mp4

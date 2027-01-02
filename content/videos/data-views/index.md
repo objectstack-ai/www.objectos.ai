@@ -7,7 +7,10 @@ category: business
 voice: ai
 recordedWith: HotCRM 7.1.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/xp_99d0Cgzg
+    published_at: 2026-12-30
 duration: 44
 video:
   url: https://media.objectos.ai/data-views/en/c2cbf77c84-1080p.mp4

@@ -7,7 +7,10 @@ category: build
 voice: ai
 recordedWith: ObjectStack 19.0.0, Claude Code 2.1.358
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/xffKABCaTdQ
+    published_at: 2027-01-01
 duration: 111
 video:
   url: https://media.objectos.ai/claude-code-tutorial/en/ae84ee5963-1080p.mp4

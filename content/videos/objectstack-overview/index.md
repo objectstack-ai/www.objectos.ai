@@ -7,7 +7,10 @@ category: build
 voice: ai
 recordedWith: ObjectStack 19.0.0
 cover: ./cover.en.jpg
-channels: []
+channels:
+  - platform: YouTube
+    url: https://youtu.be/_ur5pO6x9cQ
+    published_at: 2026-12-31
 duration: 106
 video:
   url: https://media.objectos.ai/objectstack-overview/en/afc2acca00-1080p.mp4
