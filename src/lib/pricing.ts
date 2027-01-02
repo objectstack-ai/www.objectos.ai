@@ -55,11 +55,11 @@ export interface ComparisonRow {
   enterprise: ComparisonCell;
 }
 
-/** A roadmap row: an Enterprise feature that has not shipped, no date. */
+/** A roadmap row: an Enterprise feature that has not shipped, or only as a preview, no date. */
 export interface RoadmapRow {
   id: string;
   feature: string;
-  status: 'soon' | 'dev' | 'planned';
+  status: 'soon' | 'dev' | 'planned' | 'preview';
 }
 
 /** A run of rows under an optional sub-heading row. */
@@ -94,10 +94,11 @@ export interface ComparisonGroup {
  * 2027-01-02). `roadmap` holds what no Enterprise release carries
  * as a supported feature: "Coming soon", built and waiting for its release (no
  * row today: the six that were shipped by Enterprise 18.6.0 and moved up, #474),
- * "In development", and "Planned", not started (two of the rows are the ones
- * the connect-existing-systems page lists); all are published with no date
- * (maintainer, 2026-11-17), and none says external MCP calls are in the AI
- * audit today. The two "Connect existing systems" rows link to that page.
+ * "In development", "Planned", not started, and "Preview", usable but not in
+ * the contract (multiple replicas, with no high-availability promise); all are
+ * published with no date (maintainer, 2026-11-17). External AI calls over MCP
+ * are in the AI audit since Enterprise 18.6.0 (/docs/configure/ai-governance),
+ * so the `ai-governance` row says so (maintainer, 2027-01-02). The two "Connect existing systems" rows link to that page.
  */
 export interface PricingComparison {
   title: string;
@@ -110,11 +111,12 @@ export interface PricingComparison {
   soonLabel: string;
   devLabel: string;
   plannedLabel: string;
+  previewLabel: string;
   groups: ComparisonGroup[];
   /**
    * The second, smaller table under the main one, with an Enterprise column
-   * only: what has not shipped, each "Coming soon", "In development" or
-   * "Planned".
+   * only: what has not shipped, each "Coming soon", "In development",
+   * "Planned" or "Preview".
    */
   roadmap: { title: string; rows: RoadmapRow[] };
   footer: string;
@@ -316,6 +318,7 @@ const pricingEn: PricingCopy = {
         soonLabel: 'Coming soon',
         devLabel: 'In development',
         plannedLabel: 'Planned',
+        previewLabel: 'Preview',
         groups: [
           {
             rows: [
@@ -459,7 +462,7 @@ const pricingEn: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'AI governance: call audit, permission checks, field masking',
+                feature: 'AI governance: call audit (external AI over MCP included), permission checks, field masking',
                 community: no(),
                 enterprise: yes(),
               },
@@ -527,7 +530,7 @@ const pricingEn: PricingCopy = {
             { id: 'record-lineage', feature: 'Record-level lineage', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI workforce console', status: 'dev' },
             { id: 'external-ai-approval', feature: "A person approves an external AI's irreversible actions", status: 'dev' },
-            { id: 'multiple-replicas', feature: 'Multiple replicas', status: 'dev' },
+            { id: 'multiple-replicas', feature: 'Multiple replicas', status: 'preview' },
           ],
         },
         footer: 'The full matrix is in the docs:',
@@ -668,6 +671,7 @@ const pricingZhHans: PricingCopy = {
         soonLabel: '即将发布',
         devLabel: '开发中',
         plannedLabel: '计划中',
+        previewLabel: '预览',
         groups: [
           {
             rows: [
@@ -811,7 +815,7 @@ const pricingZhHans: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'AI 治理：调用审计、权限校验、敏感字段脱敏',
+                feature: 'AI 治理：调用审计（含经 MCP 接入的外部 AI）、权限校验、敏感字段脱敏',
                 community: no(),
                 enterprise: yes(),
               },
@@ -879,7 +883,7 @@ const pricingZhHans: PricingCopy = {
             { id: 'record-lineage', feature: '记录级血缘', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI 员工控制台', status: 'dev' },
             { id: 'external-ai-approval', feature: '外部 AI 不可逆操作须真人批准', status: 'dev' },
-            { id: 'multiple-replicas', feature: '多副本', status: 'dev' },
+            { id: 'multiple-replicas', feature: '多副本', status: 'preview' },
           ],
         },
         footer: '完整对照表见文档：',
@@ -1024,6 +1028,7 @@ const pricingJa: PricingCopy = {
         soonLabel: '近日公開',
         devLabel: '開発中',
         plannedLabel: '計画中',
+        previewLabel: 'プレビュー',
         groups: [
           {
             rows: [
@@ -1167,7 +1172,7 @@ const pricingJa: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'AI のガバナンス：呼び出しの監査、権限の確認、項目のマスキング',
+                feature: 'AI のガバナンス：呼び出しの監査（MCP で接続する外部の AI も対象）、権限の確認、項目のマスキング',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1235,7 +1240,7 @@ const pricingJa: PricingCopy = {
             { id: 'record-lineage', feature: 'レコード単位の来歴', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI 従業員の管理画面', status: 'dev' },
             { id: 'external-ai-approval', feature: '外部の AI による取り消せない操作を人が承認', status: 'dev' },
-            { id: 'multiple-replicas', feature: '複数台での冗長化', status: 'dev' },
+            { id: 'multiple-replicas', feature: '複数台での冗長化', status: 'preview' },
           ],
         },
         footer: 'すべての項目はドキュメントにあります（英語）：',
@@ -1380,6 +1385,7 @@ const pricingDe: PricingCopy = {
         soonLabel: 'Demnächst',
         devLabel: 'In Entwicklung',
         plannedLabel: 'Geplant',
+        previewLabel: 'Vorschau',
         groups: [
           {
             rows: [
@@ -1523,7 +1529,7 @@ const pricingDe: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'KI-Governance: Audit der Aufrufe, Berechtigungsprüfung, Feldmaskierung',
+                feature: 'KI-Governance: Audit der Aufrufe (auch externer KI über MCP), Berechtigungsprüfung, Feldmaskierung',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1591,7 +1597,7 @@ const pricingDe: PricingCopy = {
             { id: 'record-lineage', feature: 'Herkunft auf Datensatzebene', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'Konsole für KI-Mitarbeiter', status: 'dev' },
             { id: 'external-ai-approval', feature: 'Ein Mensch gibt unumkehrbare Aktionen externer KI frei', status: 'dev' },
-            { id: 'multiple-replicas', feature: 'Mehrere Replikate', status: 'dev' },
+            { id: 'multiple-replicas', feature: 'Mehrere Replikate', status: 'preview' },
           ],
         },
         footer: 'Die vollständige Übersicht steht in der Dokumentation (Englisch):',
@@ -1736,6 +1742,7 @@ const pricingEs: PricingCopy = {
         soonLabel: 'Próximamente',
         devLabel: 'En desarrollo',
         plannedLabel: 'Previsto',
+        previewLabel: 'Vista previa',
         groups: [
           {
             rows: [
@@ -1879,7 +1886,7 @@ const pricingEs: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'Gobernanza de la IA: auditoría de llamadas, control de permisos, enmascarado de campos',
+                feature: 'Gobernanza de la IA: auditoría de llamadas (también de IA externas por MCP), control de permisos, enmascarado de campos',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1947,7 +1954,7 @@ const pricingEs: PricingCopy = {
             { id: 'record-lineage', feature: 'Linaje por registro', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'Consola de empleados de IA', status: 'dev' },
             { id: 'external-ai-approval', feature: 'Una persona aprueba las acciones irreversibles de una IA externa', status: 'dev' },
-            { id: 'multiple-replicas', feature: 'Varias réplicas', status: 'dev' },
+            { id: 'multiple-replicas', feature: 'Varias réplicas', status: 'preview' },
           ],
         },
         footer: 'La tabla completa está en la documentación (en inglés):',
@@ -2092,6 +2099,7 @@ const pricingFr: PricingCopy = {
         soonLabel: 'Bientôt',
         devLabel: 'En développement',
         plannedLabel: 'Prévu',
+        previewLabel: 'Préversion',
         groups: [
           {
             rows: [
@@ -2235,7 +2243,7 @@ const pricingFr: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'Gouvernance de l’IA : audit des appels, contrôle des droits, masquage de champs',
+                feature: 'Gouvernance de l’IA : audit des appels (y compris des IA externes via MCP), contrôle des droits, masquage de champs',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2303,7 +2311,7 @@ const pricingFr: PricingCopy = {
             { id: 'record-lineage', feature: 'Traçabilité par enregistrement', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'Console des employés d’IA', status: 'dev' },
             { id: 'external-ai-approval', feature: 'Une personne valide les actions irréversibles d’une IA externe', status: 'dev' },
-            { id: 'multiple-replicas', feature: 'Plusieurs réplicas', status: 'dev' },
+            { id: 'multiple-replicas', feature: 'Plusieurs réplicas', status: 'preview' },
           ],
         },
         footer: 'Le tableau complet est dans la documentation (en anglais) :',
@@ -2448,6 +2456,7 @@ const pricingKo: PricingCopy = {
         soonLabel: '출시 예정',
         devLabel: '개발 중',
         plannedLabel: '계획 중',
+        previewLabel: '미리보기',
         groups: [
           {
             rows: [
@@ -2591,7 +2600,7 @@ const pricingKo: PricingCopy = {
               },
               {
                 id: 'ai-governance',
-                feature: 'AI 거버넌스: 호출 감사, 권한 확인, 필드 마스킹',
+                feature: 'AI 거버넌스: 호출 감사(MCP로 연결된 외부 AI 포함), 권한 확인, 필드 마스킹',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2659,7 +2668,7 @@ const pricingKo: PricingCopy = {
             { id: 'record-lineage', feature: '레코드 단위 계보', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI 직원 관리 콘솔', status: 'dev' },
             { id: 'external-ai-approval', feature: '외부 AI의 되돌릴 수 없는 액션을 사람이 승인', status: 'dev' },
-            { id: 'multiple-replicas', feature: '여러 복제본', status: 'dev' },
+            { id: 'multiple-replicas', feature: '여러 복제본', status: 'preview' },
           ],
         },
         footer: '전체 표는 문서에 있습니다(영어):',
@@ -2717,6 +2726,7 @@ const comparisonToHant = (c: PricingComparison): PricingComparison => ({
   soonLabel: s2t(c.soonLabel),
   devLabel: s2t(c.devLabel),
   plannedLabel: s2t(c.plannedLabel),
+  previewLabel: s2t(c.previewLabel),
   groups: c.groups.map(groupToHant),
   roadmap: {
     title: s2t(c.roadmap.title),
