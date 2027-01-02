@@ -98,7 +98,10 @@ export interface ComparisonGroup {
  * the contract (multiple replicas, with no high-availability promise); all are
  * published with no date (maintainer, 2026-11-17). External AI calls over MCP
  * are in the AI audit since Enterprise 18.6.0 (/docs/configure/ai-governance),
- * so the `ai-governance` row says so (maintainer, 2027-01-02). The two "Connect existing systems" rows link to that page.
+ * so the `ai-governance` row says so (maintainer, 2027-01-02). An external AI
+ * runs an action marked `ai: { requiresConfirmation: true }` only once a person
+ * confirms it, in both editions since 18.6.0 (/docs/configure/mcp): the
+ * `external-ai-approval` row, which covers marked actions only. The two "Connect existing systems" rows link to that page.
  */
 export interface PricingComparison {
   title: string;
@@ -388,6 +391,12 @@ const pricingEn: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: "A person confirms an external AI's actions marked “needs confirmation”",
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: 'Record- and field-level security',
                 community: yes(),
@@ -528,8 +537,6 @@ const pricingEn: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: 'Data markings and purpose limits', status: 'planned' },
             { id: 'record-lineage', feature: 'Record-level lineage', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'AI workforce console', status: 'dev' },
-            { id: 'external-ai-approval', feature: "A person approves an external AI's irreversible actions", status: 'dev' },
             { id: 'multiple-replicas', feature: 'Multiple replicas', status: 'preview' },
           ],
         },
@@ -741,6 +748,12 @@ const pricingZhHans: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: '外部 AI 执行标了“需确认”的动作，须真人批准',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: '记录级、字段级安全',
                 community: yes(),
@@ -881,8 +894,6 @@ const pricingZhHans: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: '数据密级标签与用途限制', status: 'planned' },
             { id: 'record-lineage', feature: '记录级血缘', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'AI 员工控制台', status: 'dev' },
-            { id: 'external-ai-approval', feature: '外部 AI 不可逆操作须真人批准', status: 'dev' },
             { id: 'multiple-replicas', feature: '多副本', status: 'preview' },
           ],
         },
@@ -1098,6 +1109,12 @@ const pricingJa: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: '外部の AI が「要確認」のアクションを実行するには、人の承認が必要',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: 'レコード単位、項目単位の権限',
                 community: yes(),
@@ -1238,8 +1255,6 @@ const pricingJa: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: 'データの区分表示と利用目的の制限', status: 'planned' },
             { id: 'record-lineage', feature: 'レコード単位の来歴', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'AI 従業員の管理画面', status: 'dev' },
-            { id: 'external-ai-approval', feature: '外部の AI による取り消せない操作を人が承認', status: 'dev' },
             { id: 'multiple-replicas', feature: '複数台での冗長化', status: 'preview' },
           ],
         },
@@ -1455,6 +1470,12 @@ const pricingDe: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: 'Aktionen externer KI mit dem Merkmal „Bestätigung nötig“ gibt ein Mensch frei',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: 'Sicherheit auf Datensatz- und Feldebene',
                 community: yes(),
@@ -1595,8 +1616,6 @@ const pricingDe: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: 'Datenkennzeichnung und Zweckbindung', status: 'planned' },
             { id: 'record-lineage', feature: 'Herkunft auf Datensatzebene', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'Konsole für KI-Mitarbeiter', status: 'dev' },
-            { id: 'external-ai-approval', feature: 'Ein Mensch gibt unumkehrbare Aktionen externer KI frei', status: 'dev' },
             { id: 'multiple-replicas', feature: 'Mehrere Replikate', status: 'preview' },
           ],
         },
@@ -1812,6 +1831,12 @@ const pricingEs: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: 'Una persona aprueba las acciones de una IA externa marcadas «requiere confirmación»',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: 'Seguridad por registro y por campo',
                 community: yes(),
@@ -1952,8 +1977,6 @@ const pricingEs: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: 'Marcado de datos y límites de finalidad', status: 'planned' },
             { id: 'record-lineage', feature: 'Linaje por registro', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'Consola de empleados de IA', status: 'dev' },
-            { id: 'external-ai-approval', feature: 'Una persona aprueba las acciones irreversibles de una IA externa', status: 'dev' },
             { id: 'multiple-replicas', feature: 'Varias réplicas', status: 'preview' },
           ],
         },
@@ -2169,6 +2192,12 @@ const pricingFr: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: 'Une personne valide les actions d’une IA externe marquées « à confirmer »',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: 'Sécurité par enregistrement et par champ',
                 community: yes(),
@@ -2309,8 +2338,6 @@ const pricingFr: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: 'Marquage des données et limites de finalité', status: 'planned' },
             { id: 'record-lineage', feature: 'Traçabilité par enregistrement', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'Console des employés d’IA', status: 'dev' },
-            { id: 'external-ai-approval', feature: 'Une personne valide les actions irréversibles d’une IA externe', status: 'dev' },
             { id: 'multiple-replicas', feature: 'Plusieurs réplicas', status: 'preview' },
           ],
         },
@@ -2526,6 +2553,12 @@ const pricingKo: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'external-ai-approval',
+                feature: '외부 AI가 ‘확인 필요’로 표시된 액션을 실행하려면 사람의 승인이 필요',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'record-security',
                 feature: '레코드·필드 단위 보안',
                 community: yes(),
@@ -2666,8 +2699,6 @@ const pricingKo: PricingCopy = {
           rows: [
             { id: 'data-markings', feature: '데이터 라벨과 사용 목적 제한', status: 'planned' },
             { id: 'record-lineage', feature: '레코드 단위 계보', status: 'planned' },
-            { id: 'ai-workforce-console', feature: 'AI 직원 관리 콘솔', status: 'dev' },
-            { id: 'external-ai-approval', feature: '외부 AI의 되돌릴 수 없는 액션을 사람이 승인', status: 'dev' },
             { id: 'multiple-replicas', feature: '여러 복제본', status: 'preview' },
           ],
         },
