@@ -5,7 +5,7 @@ hook: Edited on screen. What about the source code?
 status: published
 category: build
 voice: ai
-recordedWith: ObjectStack development build after 19.0.0 (main, 2026-12-29)
+recordedWith: ObjectStack development build before 19.1.0 (2026-12-29), checked against 19.1.0
 cover: ./cover.en.jpg
 channels:
   - platform: YouTube
@@ -32,7 +32,7 @@ AI wrote the app, and its files are in your repository. Then a colleague adds a 
 
 ## The two commands
 
-`os push` and `os pull` are new since 19.0.0 and come with the next release. The `next` version on npm has them today: create a project with `npm create objectstack@next`.
+`os push` and `os pull` are available since ObjectStack 19.1.0. Create a project with `npm create objectstack@latest`.
 
 The app in the film is in `packages/com.acme.repair/`, and its manifest says `syncable: true`. Send it to a server:
 
@@ -50,9 +50,12 @@ Create the key on the server, in the Account app, under Developer, API Keys. It 
 
 ## Good to know
 
-- Objects, list views, datasets, reports, dashboards, the menu and translations can go both ways. Flows, pages and permission sets belong in another package: both commands stop while the same package holds one.
+- Objects, list views, datasets, reports, dashboards, pages, flows, the menu, permission sets, positions and translations can go both ways, and so can the short scripts of hooks and actions.
+- Jobs, connectors and the like belong in another package, and a flow may not have a script step that calls your own code. Both commands stop while the package holds one of these, and say where it is.
 - When both sides changed the same place, the file keeps both versions. Most of the time you want to put the two changes together, not to keep one side. Then delete the marks and push again.
 - Pushing to another server moves the app. The business data stays where it is.
+
+For the full rules, such as where each file goes and how conflicts are settled, see [Syncable packages](https://objectstack.ai/docs/deployment/syncable-packages) in the product docs.
 
 If you built an app on screen and want developers to take it further, see [Built with clicks, ready for developers](/en/videos/build-as-code/).
 

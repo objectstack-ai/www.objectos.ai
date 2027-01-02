@@ -5,7 +5,7 @@ hook: 界面上改了，源码怎么办？
 status: published
 category: build
 voice: ai
-recordedWith: ObjectStack 19.0.0 之后的开发版（main，2026-12-29）
+recordedWith: ObjectStack 19.1.0 发布前的开发版（2026-12-29），已用 19.1.0 核对
 cover: ./cover.zh-Hans.jpg
 channels: []
 duration: 120
@@ -29,7 +29,7 @@ date: 2026-12-29
 
 ## 两条命令
 
-`os push` 和 `os pull` 是 19.0.0 之后新加的，会随下一个正式版发布。npm 上的 next 版现在就能用，新建项目时运行 `npm create objectstack@next`。
+`os push` 和 `os pull` 从 ObjectStack 19.1.0 起可用。新建项目时运行 `npm create objectstack@latest`。
 
 片中的应用放在 `packages/com.acme.repair/`，它的清单里写了 `syncable: true`。发到服务器：
 
@@ -47,9 +47,12 @@ os pull com.acme.repair --url http://localhost:3000 --token osk_…
 
 ## 要知道的几件事
 
-- 能来回同步的是对象、列表视图、数据集、报表、仪表盘、菜单和翻译。流程、页面和权限集要放到另一个包里，同一个包里有这些内容时，两条命令都会停下来。
+- 能来回同步的是对象、列表视图、数据集、报表、仪表盘、页面、流程、菜单、权限集、岗位和翻译，还有钩子和操作里的短脚本。
+- 定时任务、连接器这类内容要放到另一个包里，流程里也不能有调用自己代码的脚本步骤。包里有这些时，两条命令都会停下来，说明是哪一处。
 - 改到同一处时，两个版本都会留在文件里。多数时候要把两边的改动合在一起，而不是只留一边。改好以后删掉标记，再推一次。
 - 换一台服务器再推，搬过去的是应用，业务数据不跟着走。
+
+完整的规则，包括文件怎么放、冲突怎么处理，见产品文档[可同步的包](https://objectstack.ai/docs/deployment/syncable-packages)（英文）。
 
 已经在界面上搭好了应用，想交给开发接着做，可以看[点鼠标搭的，开发也接得住](/zh-Hans/videos/build-as-code/)。
 
