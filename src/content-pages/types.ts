@@ -183,9 +183,18 @@ export interface CapabilityStep extends CapabilityPoint {
 /**
  * How it works, drawn in HTML so that it reads on a phone and translates:
  * - `gate`: several ways in, one check, several outcomes;
- * - `path`: what happens in order, left to right.
+ * - `path`: what happens in order, left to right;
+ * - `table`: who offers what, and from which plan. Every row but ours links the
+ *   page its cells were read from, and `foot` carries the day they were checked.
  */
+export interface CapabilityTableRow {
+  name: string;
+  href?: string;
+  ours?: boolean;
+  cells: { text: string; free?: boolean }[];
+}
 export type CapabilityDiagram =
+  | { kind: 'table'; title: string; columns: string[]; rows: CapabilityTableRow[]; foot: string }
   | { kind: 'gate'; title: string; from: CapabilityPoint[]; gate: CapabilityPoint; to: CapabilityPoint[]; foot?: string }
   | { kind: 'path'; title: string; stops: CapabilityPoint[]; foot?: string };
 
@@ -206,8 +215,9 @@ export interface CapabilityPage {
   lead: string;
   /** The question both people in the hero asked, over their two pictures. */
   question?: string;
+  /** Empty on a page that opens with its table. */
   hero: CapabilityShot[];
-  concerns: { title: string; items: CapabilityPoint[] };
+  concerns?: { title: string; items: CapabilityPoint[] };
   diagram: CapabilityDiagram;
   steps: CapabilityStep[];
   /** A film of content/videos/; left out while that film is not live. */

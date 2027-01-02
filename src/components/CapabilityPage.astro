@@ -44,6 +44,8 @@ const localizeHref = (href: string): string => {
   throw new Error(`${locale}/${page.slug}: no page for ${href}`);
 };
 
+const columns = page.diagram.kind === 'table' ? page.diagram.columns : [];
+
 const films = await filmsIn(language);
 const film = page.film && films.find(({ slug }) => slug === page.film!.slug);
 const moreFilms = film ? introduced(films, PAGE_FILMS[page.slug] ?? []) : [];
@@ -59,43 +61,51 @@ const moreFilms = film ? introduced(films, PAGE_FILMS[page.slug] ?? []) : [];
     </div>
   </section>
 
-  <div class="stage">
-    {page.question && <p class="question">{page.question}</p>}
-    <div class:list={['frames', { duo: page.hero.length > 1 }]}>
-      {
-        page.hero.map((shot, index) => (
-          <figure class:list={['shot', shot.phone]}>
-            {shot.caption && (
-              <figcaption>
-                {shot.captionTitle && <strong>{shot.captionTitle}</strong>}
-                {shot.caption}
-              </figcaption>
-            )}
-            <Image
-              src={imageOf(shot)}
-              alt={shot.alt}
-              widths={[480, 800, 1200, 1600]}
-              sizes={page.hero.length > 1 ? '(max-width: 860px) 92vw, 560px' : '(max-width: 1200px) 94vw, 1152px'}
-              loading="eager"
-              fetchpriority={index === 0 ? 'high' : undefined}
-            />
-          </figure>
-        ))
-      }
-    </div>
-  </div>
+  {
+    page.hero.length > 0 && (
+      <div class="stage">
+        {page.question && <p class="question">{page.question}</p>}
+        <div class:list={['frames', { duo: page.hero.length > 1 }]}>
+          {
+            page.hero.map((shot, index) => (
+              <figure class:list={['shot', shot.phone]}>
+                {shot.caption && (
+                  <figcaption>
+                    {shot.captionTitle && <strong>{shot.captionTitle}</strong>}
+                    {shot.caption}
+                  </figcaption>
+                )}
+                <Image
+                  src={imageOf(shot)}
+                  alt={shot.alt}
+                  widths={[480, 800, 1200, 1600]}
+                  sizes={page.hero.length > 1 ? '(max-width: 860px) 92vw, 560px' : '(max-width: 1200px) 94vw, 1152px'}
+                  loading="eager"
+                  fetchpriority={index === 0 ? 'high' : undefined}
+                />
+              </figure>
+            ))
+          }
+        </div>
+      </div>
+    )
+  }
 
-  <section class="concerns" aria-labelledby="concerns-title">
-    <h2 id="concerns-title" set:html={ph(page.concerns.title)} />
-    <ul>
-      {page.concerns.items.map((item) => (
-        <li>
-          <h3 set:html={ph(item.title)} />
-          <p>{item.body}</p>
-        </li>
-      ))}
-    </ul>
-  </section>
+  {
+    page.concerns && (
+      <section class="concerns" aria-labelledby="concerns-title">
+        <h2 id="concerns-title" set:html={ph(page.concerns.title)} />
+        <ul>
+          {page.concerns.items.map((item) => (
+            <li>
+              <h3 set:html={ph(item.title)} />
+              <p>{item.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
 
   <section class="band diagram" aria-labelledby="diagram-title">
     <h2 id="diagram-title" set:html={ph(page.diagram.title)} />
@@ -123,6 +133,24 @@ const moreFilms = film ? introduced(films, PAGE_FILMS[page.slug] ?? []) : [];
             ))}
           </ul>
         </div>
+      ) : page.diagram.kind === 'table' ? (
+        <div class="sheet">
+          <table>
+            <thead>
+              <tr>{page.diagram.columns.map((head) => <th scope="col">{head}</th>)}</tr>
+            </thead>
+            <tbody>
+              {page.diagram.rows.map((row) => (
+                <tr class:list={{ ours: row.ours }}>
+                  <th scope="row">{row.href ? <a href={row.href} rel="nofollow">{row.name}</a> : row.name}</th>
+                  {row.cells.map((cell, index) => (
+                    <td data-head={columns[index + 1]}><span class:list={{ free: cell.free }}>{cell.text}</span></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <ol class="path" style={`--stops: ${page.diagram.stops.length}`}>
           {page.diagram.stops.map((stop) => (
@@ -134,7 +162,7 @@ const moreFilms = film ? introduced(films, PAGE_FILMS[page.slug] ?? []) : [];
         </ol>
       )
     }
-    {page.diagram.foot && <p class="foot">{page.diagram.foot}</p>}
+    {page.diagram.foot && <p class:list={['foot', { source: page.diagram.kind === 'table' }]}>{page.diagram.foot}</p>}
   </section>
 
   <div class="steps">
@@ -468,6 +496,61 @@ const moreFilms = film ? introduced(films, PAGE_FILMS[page.slug] ?? []) : [];
     margin-top: 2rem;
   }
 
+  .hero + .diagram {
+    margin-top: clamp(2rem, 4vw, 3.25rem);
+  }
+  .sheet {
+    margin-top: 2.25rem;
+    padding: 0.5rem clamp(1rem, 2.4vw, 1.9rem);
+    border-radius: 20px;
+    background: var(--surface);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-16);
+    line-height: 1.5;
+  }
+  .sheet th,
+  .sheet td {
+    width: 28%;
+    padding: 0.95rem 1.25rem 0.95rem 0;
+    text-align: left;
+    vertical-align: top;
+  }
+  .sheet tr > :first-child {
+    width: 16%;
+  }
+  .sheet thead th {
+    font-size: var(--fs-15);
+  }
+  .sheet tbody tr {
+    border-top: 1px solid var(--line);
+  }
+  .sheet td {
+    color: var(--ink-soft);
+  }
+  .sheet .free {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .sheet .free::before {
+    content: '✓ ';
+    color: var(--brand);
+  }
+  .sheet .ours > th {
+    color: var(--brand);
+    font-size: var(--fs-18);
+  }
+  .foot.source {
+    padding: 0;
+    color: var(--ink-soft);
+    background: none;
+    font-size: var(--fs-14);
+    font-weight: 400;
+    text-align: left;
+  }
+
   .steps {
     display: grid;
     gap: clamp(3.5rem, 7vw, 6.5rem);
@@ -659,6 +742,41 @@ const moreFilms = film ? introduced(films, PAGE_FILMS[page.slug] ?? []) : [];
     }
     .path {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* A card per product: the column heads move in front of their cells. */
+    .sheet thead {
+      position: absolute;
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+    .sheet tbody tr {
+      display: block;
+      padding-block: 0.9rem;
+    }
+    .sheet tbody tr:first-child {
+      border-top: 0;
+    }
+    .sheet tbody tr > *,
+    .sheet tbody tr > :first-child {
+      display: block;
+      width: auto;
+      padding: 0.15rem 0;
+    }
+    .sheet tbody th {
+      font-size: var(--fs-18);
+    }
+    .sheet tbody tr > td:not(:first-child) {
+      display: grid;
+      grid-template-columns: 7.5em minmax(0, 1fr);
+      gap: 0.75rem;
+      font-size: var(--fs-15);
+    }
+    .sheet td::before {
+      content: attr(data-head);
+      color: var(--ink-soft);
+      font-weight: 400;
     }
     .path li {
       padding: 0 0 1.15rem 2rem;

@@ -14,6 +14,7 @@ const PAGE_ORDER = [
   'product-tour',
   'platform',
   'compare',
+  'free-enterprise-features',
   'ai',
   'mcp',
   'permissions',
