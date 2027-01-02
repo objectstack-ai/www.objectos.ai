@@ -59,7 +59,7 @@ export interface ComparisonRow {
 export interface RoadmapRow {
   id: string;
   feature: string;
-  status: 'soon' | 'dev';
+  status: 'soon' | 'dev' | 'planned';
 }
 
 /** A run of rows under an optional sub-heading row. */
@@ -89,10 +89,12 @@ export interface ComparisonGroup {
  * is SCIM only, and Community's — means "not on by default and supported".
  * Multiple organizations on one deployment: an open-source plugin you
  * integrate yourself on Community, licensed and supported on Enterprise
- * (maintainer, 2026-11-17). `roadmap` holds what has not shipped: "Coming soon",
- * Enterprise features in the product but not yet in the docs, and "In
- * development", roadmap items (two of them are the ones the
- * connect-existing-systems page lists); all are published with no date
+ * (maintainer, 2026-11-17). Asking your data (`in-app-ai`) is a preview on Enterprise too
+ * (/docs/editions/compare). `roadmap` holds what no Enterprise release carries
+ * as a supported feature: "Coming soon", built and waiting for its release (no
+ * row today: the six that were shipped by Enterprise 18.6.0 and moved up, #474),
+ * "In development", and "Planned", not started (two of the rows are the ones
+ * the connect-existing-systems page lists); all are published with no date
  * (maintainer, 2026-11-17), and none says external MCP calls are in the AI
  * audit today. The two "Connect existing systems" rows link to that page.
  */
@@ -106,10 +108,12 @@ export interface PricingComparison {
   noLabel: string;
   soonLabel: string;
   devLabel: string;
+  plannedLabel: string;
   groups: ComparisonGroup[];
   /**
    * The second, smaller table under the main one, with an Enterprise column
-   * only: what has not shipped, each "Coming soon" or "In development".
+   * only: what has not shipped, each "Coming soon", "In development" or
+   * "Planned".
    */
   roadmap: { title: string; rows: RoadmapRow[] };
   footer: string;
@@ -292,8 +296,8 @@ const pricingEn: PricingCopy = {
           price: 'Contact sales',
           tagline: 'For organizations that want the in-app AI and enterprise controls on their own infrastructure.',
           features: [
-            'Everything in Community, plus in-app AI that answers questions about your data and lets admins build apps by chat (preview), and AI governance',
-            'SCIM provisioning on by default, with our support; a SCIM console is coming soon',
+            'Everything in Community, plus in-app AI (preview) that answers questions about your data and lets admins build apps by chat, and AI governance',
+            'SCIM provisioning on by default, with a management console and our support',
             'Standard support; priority and SLA by contract',
           ],
           cta: 'Contact sales',
@@ -310,6 +314,7 @@ const pricingEn: PricingCopy = {
         noLabel: 'Not included',
         soonLabel: 'Coming soon',
         devLabel: 'In development',
+        plannedLabel: 'Planned',
         groups: [
           {
             rows: [
@@ -443,7 +448,7 @@ const pricingEn: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'In-app AI: ask your data',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('(preview)'),
               },
               {
                 id: 'in-app-build',
@@ -458,8 +463,44 @@ const pricingEn: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: 'AI writes approved by risk',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'AI call tracing and governance reports',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'AI inventory: see every AI in use, turn one off',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'SCIM provisioning on by default, with our support',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'SCIM console',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: 'Audit export, and streaming to Splunk or Datadog',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: 'Access-policy console',
                 community: no(),
                 enterprise: yes(),
               },
@@ -481,14 +522,8 @@ const pricingEn: PricingCopy = {
         roadmap: {
           title: 'Enterprise roadmap',
           rows: [
-            { id: 'audit-export', feature: 'Audit export and SIEM streaming', status: 'soon' },
-            { id: 'access-policy-console', feature: 'Access-policy console', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'AI call tracing and governance reports', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'AI usage inventory', status: 'soon' },
-            { id: 'ai-write-approval', feature: 'AI writes approved by risk', status: 'soon' },
-            { id: 'scim-console', feature: 'SCIM console', status: 'soon' },
-            { id: 'data-markings', feature: 'Data markings and purpose limits', status: 'dev' },
-            { id: 'record-lineage', feature: 'Record-level lineage', status: 'dev' },
+            { id: 'data-markings', feature: 'Data markings and purpose limits', status: 'planned' },
+            { id: 'record-lineage', feature: 'Record-level lineage', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI workforce console', status: 'dev' },
             { id: 'external-ai-approval', feature: "A person approves an external AI's irreversible actions", status: 'dev' },
             { id: 'multiple-replicas', feature: 'Multiple replicas', status: 'dev' },
@@ -613,8 +648,8 @@ const pricingZhHans: PricingCopy = {
           price: '联系销售',
           tagline: '面向要在自己基础设施上使用产品内 AI 与企业级管控的组织。',
           features: [
-            'Community 的全部能力，另加产品内 AI 问数据、管理员对话搭建应用（预览版）与 AI 治理',
-            'SCIM 用户同步默认开启，享官方支持；SCIM 管理台即将发布',
+            'Community 的全部能力，另加产品内 AI（预览）：问数据、管理员对话搭建应用，以及 AI 治理',
+            'SCIM 用户同步默认开启，带管理台，享官方支持',
             '标准支持；优先支持与 SLA 按合同提供',
           ],
           cta: '联系销售',
@@ -631,6 +666,7 @@ const pricingZhHans: PricingCopy = {
         noLabel: '不包含',
         soonLabel: '即将发布',
         devLabel: '开发中',
+        plannedLabel: '计划中',
         groups: [
           {
             rows: [
@@ -764,7 +800,7 @@ const pricingZhHans: PricingCopy = {
                 id: 'in-app-ai',
                 feature: '产品内 AI 问数据',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('（预览）'),
               },
               {
                 id: 'in-app-build',
@@ -779,8 +815,44 @@ const pricingZhHans: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: 'AI 写入按风险审批',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'AI 调用追踪与治理报告',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'AI 清单：看到有哪些 AI 在用，可一键停用',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'SCIM 用户同步默认开启，享官方支持',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'SCIM 管理台',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: '审计导出，推送到 Splunk 或 Datadog',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: '访问策略控制台',
                 community: no(),
                 enterprise: yes(),
               },
@@ -802,14 +874,8 @@ const pricingZhHans: PricingCopy = {
         roadmap: {
           title: '企业版路线',
           rows: [
-            { id: 'audit-export', feature: '审计导出与 SIEM 推送', status: 'soon' },
-            { id: 'access-policy-console', feature: '访问策略控制台', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'AI 调用追踪与治理报告', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'AI 用量清单', status: 'soon' },
-            { id: 'ai-write-approval', feature: 'AI 写入按风险审批', status: 'soon' },
-            { id: 'scim-console', feature: 'SCIM 管理台', status: 'soon' },
-            { id: 'data-markings', feature: '数据密级标签与用途限制', status: 'dev' },
-            { id: 'record-lineage', feature: '记录级血缘', status: 'dev' },
+            { id: 'data-markings', feature: '数据密级标签与用途限制', status: 'planned' },
+            { id: 'record-lineage', feature: '记录级血缘', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI 员工控制台', status: 'dev' },
             { id: 'external-ai-approval', feature: '外部 AI 不可逆操作须真人批准', status: 'dev' },
             { id: 'multiple-replicas', feature: '多副本', status: 'dev' },
@@ -938,8 +1004,8 @@ const pricingJa: PricingCopy = {
           price: 'お問い合わせ',
           tagline: 'アプリ内 AI と企業向けの管理機能を、自社のインフラで使いたい組織に。',
           features: [
-            'Community のすべてに加え、データの質問に答え、管理者がチャットでアプリを作れる（プレビュー）アプリ内 AI と、AI のガバナンス',
-            'SCIM は最初から有効で、サポート付き。SCIM の管理画面は近日公開',
+            'Community のすべてに加え、データの質問に答え、管理者がチャットでアプリを作れるアプリ内 AI（プレビュー）と、AI のガバナンス',
+            'SCIM は最初から有効で、管理画面とサポート付き',
             '標準サポート。優先対応と SLA は契約による',
           ],
           cta: 'お問い合わせ',
@@ -956,6 +1022,7 @@ const pricingJa: PricingCopy = {
         noLabel: '含まれない',
         soonLabel: '近日公開',
         devLabel: '開発中',
+        plannedLabel: '計画中',
         groups: [
           {
             rows: [
@@ -1089,7 +1156,7 @@ const pricingJa: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'アプリ内 AI：データに質問する',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('（プレビュー）'),
               },
               {
                 id: 'in-app-build',
@@ -1104,8 +1171,44 @@ const pricingJa: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: 'AI の書き込みをリスクに応じて承認',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'AI の呼び出しの追跡とガバナンスのレポート',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'AI の一覧：使われている AI をすべて確認し、個別に停止',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'SCIM は最初から有効、サポート付き',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'SCIM の管理画面',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: '監査ログの書き出しと、Splunk または Datadog への送信',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: 'アクセス方針の管理画面',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1127,14 +1230,8 @@ const pricingJa: PricingCopy = {
         roadmap: {
           title: 'Enterprise のロードマップ',
           rows: [
-            { id: 'audit-export', feature: '監査ログの書き出しと SIEM への送信', status: 'soon' },
-            { id: 'access-policy-console', feature: 'アクセス方針の管理画面', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'AI の呼び出しの追跡とガバナンスのレポート', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'AI 利用状況の一覧', status: 'soon' },
-            { id: 'ai-write-approval', feature: 'AI の書き込みをリスクに応じて承認', status: 'soon' },
-            { id: 'scim-console', feature: 'SCIM の管理画面', status: 'soon' },
-            { id: 'data-markings', feature: 'データの区分表示と利用目的の制限', status: 'dev' },
-            { id: 'record-lineage', feature: 'レコード単位の来歴', status: 'dev' },
+            { id: 'data-markings', feature: 'データの区分表示と利用目的の制限', status: 'planned' },
+            { id: 'record-lineage', feature: 'レコード単位の来歴', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI 従業員の管理画面', status: 'dev' },
             { id: 'external-ai-approval', feature: '外部の AI による取り消せない操作を人が承認', status: 'dev' },
             { id: 'multiple-replicas', feature: '複数台での冗長化', status: 'dev' },
@@ -1263,8 +1360,8 @@ const pricingDe: PricingCopy = {
           price: 'Vertrieb kontaktieren',
           tagline: 'Für Organisationen, die KI in der App und Unternehmenskontrollen in eigener Infrastruktur wollen.',
           features: [
-            'Alles aus Community, dazu KI in der App, die Fragen zu Ihren Daten beantwortet und mit der Admins per Chat Apps bauen (Vorschau), sowie KI-Governance',
-            'SCIM standardmäßig aktiv, mit unserem Support; eine SCIM-Konsole folgt demnächst',
+            'Alles aus Community, dazu KI in der App (Vorschau), die Fragen zu Ihren Daten beantwortet und mit der Admins per Chat Apps bauen, sowie KI-Governance',
+            'SCIM standardmäßig aktiv, mit Verwaltungskonsole und unserem Support',
             'Standard-Support; Priorität und SLA per Vertrag',
           ],
           cta: 'Vertrieb kontaktieren',
@@ -1281,6 +1378,7 @@ const pricingDe: PricingCopy = {
         noLabel: 'Nicht enthalten',
         soonLabel: 'Demnächst',
         devLabel: 'In Entwicklung',
+        plannedLabel: 'Geplant',
         groups: [
           {
             rows: [
@@ -1414,7 +1512,7 @@ const pricingDe: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'KI in der App: Daten befragen',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('(Vorschau)'),
               },
               {
                 id: 'in-app-build',
@@ -1429,8 +1527,44 @@ const pricingDe: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: 'KI-Schreibzugriffe nach Risiko freigeben',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'Nachverfolgung von KI-Aufrufen und Governance-Berichte',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'KI-Verzeichnis: jede genutzte KI sehen, einzelne abschalten',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'SCIM standardmäßig aktiv, mit unserem Support',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'SCIM-Konsole',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: 'Audit-Export und Übertragung an Splunk oder Datadog',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: 'Konsole für Zugriffsrichtlinien',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1452,14 +1586,8 @@ const pricingDe: PricingCopy = {
         roadmap: {
           title: 'Enterprise-Roadmap',
           rows: [
-            { id: 'audit-export', feature: 'Audit-Export und Übertragung an SIEM', status: 'soon' },
-            { id: 'access-policy-console', feature: 'Konsole für Zugriffsrichtlinien', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'Nachverfolgung von KI-Aufrufen und Governance-Berichte', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'Übersicht der KI-Nutzung', status: 'soon' },
-            { id: 'ai-write-approval', feature: 'KI-Schreibzugriffe nach Risiko freigeben', status: 'soon' },
-            { id: 'scim-console', feature: 'SCIM-Konsole', status: 'soon' },
-            { id: 'data-markings', feature: 'Datenkennzeichnung und Zweckbindung', status: 'dev' },
-            { id: 'record-lineage', feature: 'Herkunft auf Datensatzebene', status: 'dev' },
+            { id: 'data-markings', feature: 'Datenkennzeichnung und Zweckbindung', status: 'planned' },
+            { id: 'record-lineage', feature: 'Herkunft auf Datensatzebene', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'Konsole für KI-Mitarbeiter', status: 'dev' },
             { id: 'external-ai-approval', feature: 'Ein Mensch gibt unumkehrbare Aktionen externer KI frei', status: 'dev' },
             { id: 'multiple-replicas', feature: 'Mehrere Replikate', status: 'dev' },
@@ -1588,8 +1716,8 @@ const pricingEs: PricingCopy = {
           price: 'Contactar con ventas',
           tagline: 'Para organizaciones que quieren la IA de la app y controles empresariales en su propia infraestructura.',
           features: [
-            'Todo lo de Community, más la IA de la app, que responde preguntas sobre tus datos y permite a los administradores crear apps por chat (vista previa), y gobernanza de la IA',
-            'Aprovisionamiento SCIM activado por defecto, con nuestro soporte; próximamente, una consola SCIM',
+            'Todo lo de Community, más la IA de la app (vista previa), que responde preguntas sobre tus datos y permite a los administradores crear apps por chat, y gobernanza de la IA',
+            'Aprovisionamiento SCIM activado por defecto, con consola de gestión y nuestro soporte',
             'Soporte estándar; prioridad y SLA por contrato',
           ],
           cta: 'Contactar con ventas',
@@ -1606,6 +1734,7 @@ const pricingEs: PricingCopy = {
         noLabel: 'No incluido',
         soonLabel: 'Próximamente',
         devLabel: 'En desarrollo',
+        plannedLabel: 'Previsto',
         groups: [
           {
             rows: [
@@ -1739,7 +1868,7 @@ const pricingEs: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'IA en la app: pregunta a tus datos',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('(vista previa)'),
               },
               {
                 id: 'in-app-build',
@@ -1754,8 +1883,44 @@ const pricingEs: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: 'Escrituras de la IA aprobadas según el riesgo',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'Trazas de llamadas de IA e informes de gobernanza',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'Inventario de IA: ver cada IA en uso y desactivar cualquiera',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'Aprovisionamiento SCIM activado por defecto, con nuestro soporte',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'Consola SCIM',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: 'Exportación de auditoría y envío a Splunk o Datadog',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: 'Consola de políticas de acceso',
                 community: no(),
                 enterprise: yes(),
               },
@@ -1777,14 +1942,8 @@ const pricingEs: PricingCopy = {
         roadmap: {
           title: 'Hoja de ruta de Enterprise',
           rows: [
-            { id: 'audit-export', feature: 'Exportación de auditoría y envío a SIEM', status: 'soon' },
-            { id: 'access-policy-console', feature: 'Consola de políticas de acceso', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'Trazas de llamadas de IA e informes de gobernanza', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'Inventario del uso de IA', status: 'soon' },
-            { id: 'ai-write-approval', feature: 'Escrituras de la IA aprobadas según el riesgo', status: 'soon' },
-            { id: 'scim-console', feature: 'Consola SCIM', status: 'soon' },
-            { id: 'data-markings', feature: 'Marcado de datos y límites de finalidad', status: 'dev' },
-            { id: 'record-lineage', feature: 'Linaje por registro', status: 'dev' },
+            { id: 'data-markings', feature: 'Marcado de datos y límites de finalidad', status: 'planned' },
+            { id: 'record-lineage', feature: 'Linaje por registro', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'Consola de empleados de IA', status: 'dev' },
             { id: 'external-ai-approval', feature: 'Una persona aprueba las acciones irreversibles de una IA externa', status: 'dev' },
             { id: 'multiple-replicas', feature: 'Varias réplicas', status: 'dev' },
@@ -1913,8 +2072,8 @@ const pricingFr: PricingCopy = {
           price: 'Contacter l’équipe commerciale',
           tagline: 'Pour les organisations qui veulent l’IA intégrée et les contrôles d’entreprise sur leur propre infrastructure.',
           features: [
-            'Tout Community, plus l’IA intégrée, qui répond aux questions sur vos données et permet aux administrateurs de créer des applis par chat (préversion), et la gouvernance de l’IA',
-            'Provisionnement SCIM actif par défaut, avec notre support ; une console SCIM arrive bientôt',
+            'Tout Community, plus l’IA intégrée (préversion), qui répond aux questions sur vos données et permet aux administrateurs de créer des applis par chat, et la gouvernance de l’IA',
+            'Provisionnement SCIM actif par défaut, avec une console de gestion et notre support',
             'Support standard ; priorité et SLA par contrat',
           ],
           cta: 'Contacter l’équipe commerciale',
@@ -1931,6 +2090,7 @@ const pricingFr: PricingCopy = {
         noLabel: 'Non inclus',
         soonLabel: 'Bientôt',
         devLabel: 'En développement',
+        plannedLabel: 'Prévu',
         groups: [
           {
             rows: [
@@ -2064,7 +2224,7 @@ const pricingFr: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'IA intégrée : interroger vos données',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('(préversion)'),
               },
               {
                 id: 'in-app-build',
@@ -2079,8 +2239,44 @@ const pricingFr: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: 'Écritures de l’IA validées selon le risque',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'Traçage des appels d’IA et rapports de gouvernance',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'Inventaire des IA : voir chaque IA utilisée, en désactiver une',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'Provisionnement SCIM actif par défaut, avec notre support',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'Console SCIM',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: 'Export d’audit et envoi vers Splunk ou Datadog',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: 'Console des règles d’accès',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2102,14 +2298,8 @@ const pricingFr: PricingCopy = {
         roadmap: {
           title: 'Feuille de route Enterprise',
           rows: [
-            { id: 'audit-export', feature: 'Export d’audit et envoi vers un SIEM', status: 'soon' },
-            { id: 'access-policy-console', feature: 'Console des règles d’accès', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'Traçage des appels d’IA et rapports de gouvernance', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'Inventaire des usages de l’IA', status: 'soon' },
-            { id: 'ai-write-approval', feature: 'Écritures de l’IA validées selon le risque', status: 'soon' },
-            { id: 'scim-console', feature: 'Console SCIM', status: 'soon' },
-            { id: 'data-markings', feature: 'Marquage des données et limites de finalité', status: 'dev' },
-            { id: 'record-lineage', feature: 'Traçabilité par enregistrement', status: 'dev' },
+            { id: 'data-markings', feature: 'Marquage des données et limites de finalité', status: 'planned' },
+            { id: 'record-lineage', feature: 'Traçabilité par enregistrement', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'Console des employés d’IA', status: 'dev' },
             { id: 'external-ai-approval', feature: 'Une personne valide les actions irréversibles d’une IA externe', status: 'dev' },
             { id: 'multiple-replicas', feature: 'Plusieurs réplicas', status: 'dev' },
@@ -2238,8 +2428,8 @@ const pricingKo: PricingCopy = {
           price: '영업팀 문의',
           tagline: '앱 안의 AI와 기업용 통제 기능을 자체 인프라에서 원하는 조직에.',
           features: [
-            'Community의 모든 기능에 더해, 데이터 질문에 답하고 관리자가 채팅으로 앱을 만드는(미리보기) 앱 안의 AI, 그리고 AI 거버넌스',
-            'SCIM이 기본으로 켜져 있고 지원도 제공. SCIM 콘솔은 출시 예정',
+            'Community의 모든 기능에 더해, 데이터 질문에 답하고 관리자가 채팅으로 앱을 만드는 앱 안의 AI(미리보기), 그리고 AI 거버넌스',
+            'SCIM이 기본으로 켜져 있고 관리 콘솔과 지원도 제공',
             '표준 지원, 우선 대응과 SLA는 계약에 따름',
           ],
           cta: '영업팀 문의',
@@ -2256,6 +2446,7 @@ const pricingKo: PricingCopy = {
         noLabel: '미포함',
         soonLabel: '출시 예정',
         devLabel: '개발 중',
+        plannedLabel: '계획 중',
         groups: [
           {
             rows: [
@@ -2389,7 +2580,7 @@ const pricingKo: PricingCopy = {
                 id: 'in-app-ai',
                 feature: '앱 안의 AI: 데이터에 질문',
                 community: no(),
-                enterprise: yes(),
+                enterprise: yes('(미리보기)'),
               },
               {
                 id: 'in-app-build',
@@ -2404,8 +2595,44 @@ const pricingKo: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'ai-write-approval',
+                feature: '위험도에 따른 AI 쓰기 승인',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-tracing-reports',
+                feature: 'AI 호출 추적과 거버넌스 보고서',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'ai-usage-inventory',
+                feature: 'AI 목록: 사용 중인 모든 AI를 확인하고 개별로 끄기',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
                 id: 'scim',
                 feature: 'SCIM이 기본으로 켜져 있고 지원 제공',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'scim-console',
+                feature: 'SCIM 콘솔',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'audit-export',
+                feature: '감사 내보내기와 Splunk 또는 Datadog 전송',
+                community: no(),
+                enterprise: yes(),
+              },
+              {
+                id: 'access-policy-console',
+                feature: '접근 정책 콘솔',
                 community: no(),
                 enterprise: yes(),
               },
@@ -2427,14 +2654,8 @@ const pricingKo: PricingCopy = {
         roadmap: {
           title: 'Enterprise 로드맵',
           rows: [
-            { id: 'audit-export', feature: '감사 내보내기와 SIEM 전송', status: 'soon' },
-            { id: 'access-policy-console', feature: '접근 정책 콘솔', status: 'soon' },
-            { id: 'ai-tracing-reports', feature: 'AI 호출 추적과 거버넌스 보고서', status: 'soon' },
-            { id: 'ai-usage-inventory', feature: 'AI 사용 현황 목록', status: 'soon' },
-            { id: 'ai-write-approval', feature: '위험도에 따른 AI 쓰기 승인', status: 'soon' },
-            { id: 'scim-console', feature: 'SCIM 콘솔', status: 'soon' },
-            { id: 'data-markings', feature: '데이터 라벨과 사용 목적 제한', status: 'dev' },
-            { id: 'record-lineage', feature: '레코드 단위 계보', status: 'dev' },
+            { id: 'data-markings', feature: '데이터 라벨과 사용 목적 제한', status: 'planned' },
+            { id: 'record-lineage', feature: '레코드 단위 계보', status: 'planned' },
             { id: 'ai-workforce-console', feature: 'AI 직원 관리 콘솔', status: 'dev' },
             { id: 'external-ai-approval', feature: '외부 AI의 되돌릴 수 없는 액션을 사람이 승인', status: 'dev' },
             { id: 'multiple-replicas', feature: '여러 복제본', status: 'dev' },
@@ -2494,6 +2715,7 @@ const comparisonToHant = (c: PricingComparison): PricingComparison => ({
   noLabel: s2t(c.noLabel),
   soonLabel: s2t(c.soonLabel),
   devLabel: s2t(c.devLabel),
+  plannedLabel: s2t(c.plannedLabel),
   groups: c.groups.map(groupToHant),
   roadmap: {
     title: s2t(c.roadmap.title),
