@@ -182,10 +182,10 @@ export const OrdersPullJob = defineJob({
       {
         id: 'in-development',
         status: 'in-development',
-        eyebrow: '개발 중',
+        eyebrow: '개발 중·계획 중',
         title: '현재 릴리스에 없는 것',
         copy:
-          '같은 가져오기 기반 위에서 만드는 중입니다. 설명은 공개된 설계 기록 ADR-0153을, Enterprise 두 항목은 objectstack#31763의 에디션 구분을 따릅니다.',
+          '같은 가져오기 기반 위에서 만드는 중이며, Enterprise 두 항목은 계획 중입니다. 설명은 공개된 설계 기록 ADR-0153을, Enterprise 두 항목은 objectstack#31763의 에디션 구분을 따릅니다.',
         items: [
           {
             title: '원본 삭제 표시',
@@ -220,12 +220,12 @@ export const OrdersPullJob = defineJob({
           {
             title: '레코드 단위 계보',
             body: '각 레코드가 어디서 왔고 무엇에 쓰였는지 하나하나 보여 줍니다.',
-            meta: '개발 중 · Enterprise',
+            meta: '계획 중 · Enterprise',
           },
           {
             title: '라벨 기반 접근 제어',
             body: '데이터에 붙은 라벨로 접근을 정하고, 어떤 목적으로 쓸 수 있는지도 제한합니다.',
-            meta: '개발 중 · Enterprise',
+            meta: '계획 중 · Enterprise',
           },
         ],
       },

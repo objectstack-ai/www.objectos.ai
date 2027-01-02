@@ -193,10 +193,10 @@ export const OrdersPullJob = defineJob({
       {
         id: 'in-development',
         status: 'in-development',
-        eyebrow: 'In development',
+        eyebrow: 'In development and planned',
         title: 'Not in the current release',
         copy:
-          'Being built on the same sync-in kernel. Each is described from the public design record, ADR-0153, and the two Enterprise items from the edition split on objectstack#31763.',
+          'Being built on the same sync-in kernel, except the two Enterprise items, which are planned. Each is described from the public design record, ADR-0153, and the two Enterprise items from the edition split on objectstack#31763.',
         items: [
           {
             title: 'Source deletes, marked',
@@ -231,12 +231,12 @@ export const OrdersPullJob = defineJob({
           {
             title: 'Record-level lineage',
             body: 'Where each record came from and what it fed, record by record.',
-            meta: 'In development · Enterprise',
+            meta: 'Planned · Enterprise',
           },
           {
             title: 'Label-based access control',
             body: 'Access decided by labels on the data, with purpose restriction on how it may be used.',
-            meta: 'In development · Enterprise',
+            meta: 'Planned · Enterprise',
           },
         ],
       },

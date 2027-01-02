@@ -182,10 +182,10 @@ export const OrdersPullJob = defineJob({
       {
         id: 'in-development',
         status: 'in-development',
-        eyebrow: '開発中',
+        eyebrow: '開発中と計画中',
         title: '現在のリリースにはまだないもの',
         copy:
-          '同じ取り込みの土台の上で開発中です。内容は公開されている設計記録 ADR-0153 に、Enterprise の 2 項目は objectstack#31763 のエディション分けに基づいています。',
+          '同じ取り込みの土台の上で開発中です。ただし Enterprise の 2 項目は計画中です。内容は公開されている設計記録 ADR-0153 に、Enterprise の 2 項目は objectstack#31763 のエディション分けに基づいています。',
         items: [
           {
             title: '元で消えた行に印を付ける',
@@ -220,12 +220,12 @@ export const OrdersPullJob = defineJob({
           {
             title: 'レコード単位の来歴',
             body: 'それぞれのレコードがどこから来て、何に使われたかを、1 件ずつ追えます。',
-            meta: '開発中 · Enterprise',
+            meta: '計画中 · Enterprise',
           },
           {
             title: 'ラベルによるアクセス制御',
             body: 'データに付けたラベルでアクセスを決め、使う目的も制限します。',
-            meta: '開発中 · Enterprise',
+            meta: '計画中 · Enterprise',
           },
         ],
       },

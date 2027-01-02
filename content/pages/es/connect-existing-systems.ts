@@ -182,10 +182,10 @@ export const OrdersPullJob = defineJob({
       {
         id: 'in-development',
         status: 'in-development',
-        eyebrow: 'En desarrollo',
+        eyebrow: 'En desarrollo y previsto',
         title: 'No está en la versión actual',
         copy:
-          'En construcción sobre el mismo núcleo. Las descripciones salen del registro público de diseño ADR-0153, y los dos elementos de Enterprise, del reparto por ediciones de objectstack#31763.',
+          'En construcción sobre el mismo núcleo, salvo los dos elementos de Enterprise, que están previstos. Las descripciones salen del registro público de diseño ADR-0153, y los dos elementos de Enterprise, del reparto por ediciones de objectstack#31763.',
         items: [
           {
             title: 'Marcar lo borrado en el origen',
@@ -220,12 +220,12 @@ export const OrdersPullJob = defineJob({
           {
             title: 'Linaje por registro',
             body: 'De dónde vino cada registro y qué alimentó, uno por uno.',
-            meta: 'En desarrollo · Enterprise',
+            meta: 'Previsto · Enterprise',
           },
           {
             title: 'Control de acceso por etiquetas',
             body: 'El acceso lo deciden las etiquetas de los datos, con restricción de finalidad sobre su uso.',
-            meta: 'En desarrollo · Enterprise',
+            meta: 'Previsto · Enterprise',
           },
         ],
       },
