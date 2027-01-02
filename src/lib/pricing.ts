@@ -89,8 +89,9 @@ export interface ComparisonGroup {
  * is SCIM only, and Community's — means "not on by default and supported".
  * Multiple organizations on one deployment: an open-source plugin you
  * integrate yourself on Community, licensed and supported on Enterprise
- * (maintainer, 2026-11-17). Asking your data (`in-app-ai`) is a preview on Enterprise too
- * (/docs/editions/compare). `roadmap` holds what no Enterprise release carries
+ * (maintainer, 2026-11-17). Asking your data (`in-app-ai`) carries
+ * no preview label here, although the docs matrix calls it one (maintainer,
+ * 2027-01-02). `roadmap` holds what no Enterprise release carries
  * as a supported feature: "Coming soon", built and waiting for its release (no
  * row today: the six that were shipped by Enterprise 18.6.0 and moved up, #474),
  * "In development", and "Planned", not started (two of the rows are the ones
@@ -296,7 +297,7 @@ const pricingEn: PricingCopy = {
           price: 'Contact sales',
           tagline: 'For organizations that want the in-app AI and enterprise controls on their own infrastructure.',
           features: [
-            'Everything in Community, plus in-app AI (preview) that answers questions about your data and lets admins build apps by chat, and AI governance',
+            'Everything in Community, plus in-app AI that answers questions about your data and lets admins build apps by chat (preview), and AI governance',
             'SCIM provisioning on by default, with a management console and our support',
             'Standard support; priority and SLA by contract',
           ],
@@ -448,7 +449,7 @@ const pricingEn: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'In-app AI: ask your data',
                 community: no(),
-                enterprise: yes('(preview)'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -648,7 +649,7 @@ const pricingZhHans: PricingCopy = {
           price: '联系销售',
           tagline: '面向要在自己基础设施上使用产品内 AI 与企业级管控的组织。',
           features: [
-            'Community 的全部能力，另加产品内 AI（预览）：问数据、管理员对话搭建应用，以及 AI 治理',
+            'Community 的全部能力，另加产品内 AI 问数据、管理员对话搭建应用（预览版）与 AI 治理',
             'SCIM 用户同步默认开启，带管理台，享官方支持',
             '标准支持；优先支持与 SLA 按合同提供',
           ],
@@ -800,7 +801,7 @@ const pricingZhHans: PricingCopy = {
                 id: 'in-app-ai',
                 feature: '产品内 AI 问数据',
                 community: no(),
-                enterprise: yes('（预览）'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -1004,7 +1005,7 @@ const pricingJa: PricingCopy = {
           price: 'お問い合わせ',
           tagline: 'アプリ内 AI と企業向けの管理機能を、自社のインフラで使いたい組織に。',
           features: [
-            'Community のすべてに加え、データの質問に答え、管理者がチャットでアプリを作れるアプリ内 AI（プレビュー）と、AI のガバナンス',
+            'Community のすべてに加え、データの質問に答え、管理者がチャットでアプリを作れる（プレビュー）アプリ内 AI と、AI のガバナンス',
             'SCIM は最初から有効で、管理画面とサポート付き',
             '標準サポート。優先対応と SLA は契約による',
           ],
@@ -1156,7 +1157,7 @@ const pricingJa: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'アプリ内 AI：データに質問する',
                 community: no(),
-                enterprise: yes('（プレビュー）'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -1360,7 +1361,7 @@ const pricingDe: PricingCopy = {
           price: 'Vertrieb kontaktieren',
           tagline: 'Für Organisationen, die KI in der App und Unternehmenskontrollen in eigener Infrastruktur wollen.',
           features: [
-            'Alles aus Community, dazu KI in der App (Vorschau), die Fragen zu Ihren Daten beantwortet und mit der Admins per Chat Apps bauen, sowie KI-Governance',
+            'Alles aus Community, dazu KI in der App, die Fragen zu Ihren Daten beantwortet und mit der Admins per Chat Apps bauen (Vorschau), sowie KI-Governance',
             'SCIM standardmäßig aktiv, mit Verwaltungskonsole und unserem Support',
             'Standard-Support; Priorität und SLA per Vertrag',
           ],
@@ -1512,7 +1513,7 @@ const pricingDe: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'KI in der App: Daten befragen',
                 community: no(),
-                enterprise: yes('(Vorschau)'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -1716,7 +1717,7 @@ const pricingEs: PricingCopy = {
           price: 'Contactar con ventas',
           tagline: 'Para organizaciones que quieren la IA de la app y controles empresariales en su propia infraestructura.',
           features: [
-            'Todo lo de Community, más la IA de la app (vista previa), que responde preguntas sobre tus datos y permite a los administradores crear apps por chat, y gobernanza de la IA',
+            'Todo lo de Community, más la IA de la app, que responde preguntas sobre tus datos y permite a los administradores crear apps por chat (vista previa), y gobernanza de la IA',
             'Aprovisionamiento SCIM activado por defecto, con consola de gestión y nuestro soporte',
             'Soporte estándar; prioridad y SLA por contrato',
           ],
@@ -1868,7 +1869,7 @@ const pricingEs: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'IA en la app: pregunta a tus datos',
                 community: no(),
-                enterprise: yes('(vista previa)'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -2072,7 +2073,7 @@ const pricingFr: PricingCopy = {
           price: 'Contacter l’équipe commerciale',
           tagline: 'Pour les organisations qui veulent l’IA intégrée et les contrôles d’entreprise sur leur propre infrastructure.',
           features: [
-            'Tout Community, plus l’IA intégrée (préversion), qui répond aux questions sur vos données et permet aux administrateurs de créer des applis par chat, et la gouvernance de l’IA',
+            'Tout Community, plus l’IA intégrée, qui répond aux questions sur vos données et permet aux administrateurs de créer des applis par chat (préversion), et la gouvernance de l’IA',
             'Provisionnement SCIM actif par défaut, avec une console de gestion et notre support',
             'Support standard ; priorité et SLA par contrat',
           ],
@@ -2224,7 +2225,7 @@ const pricingFr: PricingCopy = {
                 id: 'in-app-ai',
                 feature: 'IA intégrée : interroger vos données',
                 community: no(),
-                enterprise: yes('(préversion)'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
@@ -2428,7 +2429,7 @@ const pricingKo: PricingCopy = {
           price: '영업팀 문의',
           tagline: '앱 안의 AI와 기업용 통제 기능을 자체 인프라에서 원하는 조직에.',
           features: [
-            'Community의 모든 기능에 더해, 데이터 질문에 답하고 관리자가 채팅으로 앱을 만드는 앱 안의 AI(미리보기), 그리고 AI 거버넌스',
+            'Community의 모든 기능에 더해, 데이터 질문에 답하고 관리자가 채팅으로 앱을 만드는(미리보기) 앱 안의 AI, 그리고 AI 거버넌스',
             'SCIM이 기본으로 켜져 있고 관리 콘솔과 지원도 제공',
             '표준 지원, 우선 대응과 SLA는 계약에 따름',
           ],
@@ -2580,7 +2581,7 @@ const pricingKo: PricingCopy = {
                 id: 'in-app-ai',
                 feature: '앱 안의 AI: 데이터에 질문',
                 community: no(),
-                enterprise: yes('(미리보기)'),
+                enterprise: yes(),
               },
               {
                 id: 'in-app-build',
