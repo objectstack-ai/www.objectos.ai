@@ -409,6 +409,13 @@ const pricingEn: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'company-sign-in',
+                feature: 'Sign-in with company accounts (OIDC, SAML)',
+                link: 'free-enterprise-features',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Audit log and field history',
                 community: yes(),
@@ -762,6 +769,13 @@ const pricingZhHans: PricingCopy = {
               {
                 id: 'hierarchy-visibility',
                 feature: '按组织架构控制可见范围',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
+                id: 'company-sign-in',
+                feature: '用公司账号登录（OIDC、SAML）',
+                link: 'free-enterprise-features',
                 community: yes(),
                 enterprise: yes(),
               },
@@ -1127,6 +1141,13 @@ const pricingJa: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'company-sign-in',
+                feature: '会社のアカウントでのサインイン（OIDC、SAML）',
+                link: 'free-enterprise-features',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: '監査ログと項目の変更履歴',
                 community: yes(),
@@ -1484,6 +1505,13 @@ const pricingDe: PricingCopy = {
               {
                 id: 'hierarchy-visibility',
                 feature: 'Sichtbarkeit nach Organisationshierarchie',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
+                id: 'company-sign-in',
+                feature: 'Anmeldung mit Firmenkonten (OIDC, SAML)',
+                link: 'free-enterprise-features',
                 community: yes(),
                 enterprise: yes(),
               },
@@ -1849,6 +1877,13 @@ const pricingEs: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'company-sign-in',
+                feature: 'Inicio de sesión con cuentas de empresa (OIDC, SAML)',
+                link: 'free-enterprise-features',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Registro de auditoría e historial de campos',
                 community: yes(),
@@ -2210,6 +2245,13 @@ const pricingFr: PricingCopy = {
                 enterprise: yes(),
               },
               {
+                id: 'company-sign-in',
+                feature: 'Connexion avec les comptes de l’entreprise (OIDC, SAML)',
+                link: 'free-enterprise-features',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
                 id: 'audit',
                 feature: 'Journal d’audit et historique des champs',
                 community: yes(),
@@ -2567,6 +2609,13 @@ const pricingKo: PricingCopy = {
               {
                 id: 'hierarchy-visibility',
                 feature: '조직 계층에 따른 열람 범위',
+                community: yes(),
+                enterprise: yes(),
+              },
+              {
+                id: 'company-sign-in',
+                feature: '회사 계정으로 로그인(OIDC, SAML)',
+                link: 'free-enterprise-features',
                 community: yes(),
                 enterprise: yes(),
               },

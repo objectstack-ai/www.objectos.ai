@@ -20,7 +20,7 @@ export type NavEntryId =
 
 export type NavPlainId =
   | 'platform' | 'tour' | 'compare' | 'security'
-  | 'dataModeling' | 'appUi' | 'trustCenter'
+  | 'dataModeling' | 'appUi' | 'trustCenter' | 'freeEdition'
   | 'templates' | 'crm' | 'stories' | 'fde' | 'aiNative' | 'community';
 
 interface NavCopy {
@@ -90,6 +90,7 @@ const zhHans: NavCopy = {
     dataModeling: '数据建模',
     appUi: '应用界面',
     trustCenter: '信任中心',
+    freeEdition: '免费版有什么',
     templates: '应用模板',
     crm: '客户与工单管理',
     stories: '参考场景',
@@ -153,6 +154,7 @@ const en: NavCopy = {
     dataModeling: 'Data modeling',
     appUi: 'App interfaces',
     trustCenter: 'Trust center',
+    freeEdition: 'What’s free',
     templates: 'App templates',
     crm: 'CRM and case management',
     stories: 'Reference scenarios',
@@ -216,6 +218,7 @@ const ja: NavCopy = {
     dataModeling: 'データモデリング',
     appUi: 'アプリ画面',
     trustCenter: 'トラストセンター',
+    freeEdition: '無料版でできること',
     templates: 'アプリのテンプレート',
     crm: 'CRM とケース管理',
     stories: '参考シナリオ',
@@ -279,6 +282,7 @@ const de: NavCopy = {
     dataModeling: 'Datenmodellierung',
     appUi: 'App-Oberflächen',
     trustCenter: 'Trust Center',
+    freeEdition: 'Was kostenlos ist',
     templates: 'App-Vorlagen',
     crm: 'CRM und Case Management',
     stories: 'Referenzszenarien',
@@ -342,6 +346,7 @@ const es: NavCopy = {
     dataModeling: 'Modelado de datos',
     appUi: 'Interfaces de la app',
     trustCenter: 'Centro de confianza',
+    freeEdition: 'Qué es gratis',
     templates: 'Plantillas de apps',
     crm: 'CRM y gestión de casos',
     stories: 'Escenarios de referencia',
@@ -405,6 +410,7 @@ const fr: NavCopy = {
     dataModeling: 'Modélisation des données',
     appUi: 'Interfaces applicatives',
     trustCenter: 'Centre de confiance',
+    freeEdition: 'Ce qui est gratuit',
     templates: 'Modèles d’applis',
     crm: 'CRM et gestion des dossiers',
     stories: 'Scénarios de référence',
@@ -468,6 +474,7 @@ const ko: NavCopy = {
     dataModeling: '데이터 모델링',
     appUi: '앱 화면',
     trustCenter: '트러스트 센터',
+    freeEdition: '무료 에디션 기능',
     templates: '앱 템플릿',
     crm: 'CRM 및 케이스 관리',
     stories: '참고 시나리오',

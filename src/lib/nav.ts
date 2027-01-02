@@ -115,6 +115,7 @@ export async function navMenus(locale: Locale, pathname: string): Promise<NavMen
         plain('dataModeling', page('data-modeling')),
         plain('appUi', page('app-ui')),
         plain('trustCenter', page('trust-center')),
+        plain('freeEdition', page('free-enterprise-features')),
       ],
     },
     {
