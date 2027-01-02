@@ -67,7 +67,7 @@ const page = {
     {
       title: 'KI schreibt den Code, Sie prüfen und ändern am Bildschirm',
       body: 'Entwickler schreiben eine App mit einem Werkzeug wie Claude Code und spielen sie auf ein Testsystem. Sie öffnen sie und sehen sie sich an. Eine Spalte heißt falsch, ein Feld fehlt? Ändern Sie es am Bildschirm. Die Änderungen werden in den Code geholt, dabei ändern sich nur die betroffenen Zeilen, und die KI schreibt dort weiter.',
-      note: 'Tabellen, Listen, Berichte, Dashboards, Menüs und Übersetzungen lassen sich in beide Richtungen abgleichen. Flows, Seiten und Berechtigungen liegen getrennt und werden nicht abgeglichen. Ab Plattformversion 19.1.',
+      note: 'Tabellen, Listen, Berichte, Dashboards, Seiten, Flows, Menüs, Berechtigungen und Übersetzungen lassen sich in beide Richtungen abgleichen. Geplante Aufgaben und Verbindungen zu anderen Systemen liegen getrennt. Ab Plattformversion 19.1.',
       shots: [
         { image: 'ai-en/edit', phone: 'right', caption: 'Am Bildschirm: „Issue“ heißt jetzt „Symptom“, dazu kommt die Spalte „Engineer“', alt: 'Die Ticketliste in Studio: Die erste Spalte heißt jetzt Symptom, am Ende steht neu die Spalte Engineer (Oberfläche auf Englisch)' },
         { image: 'ai-en/code', phone: 'whole', caption: 'Im Code: Nur die betroffenen Zeilen ändern sich', alt: 'Ein Code-Vergleich: Die Zeile für Symptom ist geändert, die Zeile für Engineer ist neu, der Rest bleibt gleich' },
