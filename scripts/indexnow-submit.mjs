@@ -18,10 +18,10 @@
 //        added    a <loc> only in the new sitemap (a new post, page, locale)
 //        removed  a <loc> only in the baseline (deleted, redirected, or now
 //                 noindexed) — submitted so engines recrawl and drop it
-//        revised  a <loc> in both whose <lastmod> moved. Only blog posts carry
-//                 lastmod (`updated ?? date`, scripts/lib/post-dates.mjs), so
-//                 a post counts as revised exactly when AGENTS.md's `updated`
-//                 rule says it was substantively revised; a typo fix is not.
+//        revised  a <loc> in both whose <lastmod> moved. Blog posts and films
+//                 carry lastmod (`updated ?? date`, scripts/lib/post-dates.mjs),
+//                 so one counts as revised exactly when its `updated` says it
+//                 was substantively revised; a typo fix is not.
 //   2. Git diff `--git-base..--git-head` (github.event.before..github.sha),
 //      for the page classes with no lastmod: marketing pages, glossary terms
 //      and translated cluster pages, whose content files map one-to-one to a

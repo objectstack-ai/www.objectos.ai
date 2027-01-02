@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 18356462
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 The office wants to keep track of borrowed equipment. A spreadsheet gets messy, and it is too small a job for a developer. This short starts from a blank app, lets AI draft it, and has a person review it before it goes live.

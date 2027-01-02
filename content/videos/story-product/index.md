@@ -12,6 +12,7 @@ channels:
     url: https://youtu.be/YRBl7P8IDnM
     published_at: 2026-12-30
 date: 2026-12-24
+updated: 2027-01-01
 duration: 143
 video:
   url: https://media.objectos.ai/story-product/en/8bfebf4c04-1080p.mp4

@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 19843558
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 The price agreed with a supplier is sensitive. This lesson sets up two kinds of access, buyer and requester, and opens the same request from both accounts to compare. Before you start, the purchase request gets an Agreed price field, added the same way as in lesson 1.

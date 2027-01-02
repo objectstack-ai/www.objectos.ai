@@ -71,6 +71,11 @@ export function putObject({ file, key, type, env = process.env, endpoint = `http
   });
 }
 
+const write = (page, data, body) => writeFileSync(page, `---\n${yaml.dump(data, { ...YAML, lineWidth: -1 })}---${body}`);
+
+/** What a change to a film that is already live adds: search engines look again at a page with a new `updated`. */
+const revision = ({ status, date }) => (status === 'published' && date < today() ? { updated: today() } : {});
+
 /** The file of a film in a language that is recorded. */
 function pageOf(film, locale) {
   if (!film || !locale) die(USAGE);
@@ -83,7 +88,7 @@ async function cover([film, locale]) {
   const page = pageOf(film, locale);
   const picture = path.join(ROOT, film, `screen.${locale}.webp`);
   for (const file of [page, picture]) if (!existsSync(file)) die(`no such file: ${file}`);
-  const { data } = read(page);
+  const { data, body } = read(page);
   const category = VIDEO_CATEGORIES.find(({ id }) => id === data.category);
   if (!data.hook || !category) die(`${page}: a cover needs hook and a known category`);
   const scratch = mkdtempSync(path.join(tmpdir(), 'cover-'));
@@ -93,6 +98,7 @@ async function cover([film, locale]) {
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+  if (revision(data).updated) write(page, { ...data, ...revision(data) }, body);
   console.log(path.relative(process.cwd(), out));
 }
 
@@ -149,9 +155,10 @@ function publish(command, [film, locale, source], options) {
   const uploaded = source ? upload(film, locale, source, options['dry-run']) : {};
   // A re-cut keeps the day the film was first published, unless told otherwise.
   const live = command === 'release' ? { status: 'published', date: options.date ?? data.date ?? today() } : {};
-  const next = { ...data, ...live, ...uploaded };
+  const next = { ...data, ...live, ...uploaded, ...(source ? revision(data) : {}) };
+  if (next.updated < next.date) delete next.updated;
   if (options['dry-run']) return console.log('dry run: nothing uploaded, no file changed');
-  writeFileSync(page, `---\n${yaml.dump(next, { ...YAML, lineWidth: -1 })}---${body}`);
+  write(page, next, body);
   console.log(`${path.relative(process.cwd(), page)}: ${next.status}${next.date ? `, live from ${next.date}` : ''}`);
 }
 

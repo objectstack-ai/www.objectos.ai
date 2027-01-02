@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 12729579
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 A shared customer list is handy until someone asks who can read it. In this short, a manager and a sales rep open the same list, and each sees only the records they have access to.

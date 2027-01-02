@@ -1,4 +1,5 @@
-// The blog's URL -> `lastmod` map, read straight from MDX frontmatter.
+// The URL -> `lastmod` map of the blog posts and the films, read straight from
+// their frontmatter.
 //
 // `astro.config.mjs` needs this to fill the sitemap's `lastmod`, and it runs
 // before Astro exists, so the content collection API is not available there —
@@ -12,6 +13,9 @@
 //     consumer where a revision belongs: sort order and RSS `pubDate` stay on
 //     `date`, because a revision must not reorder the blog or re-notify
 //     subscribers, but a crawler asking "did this change?" wants the revision.
+//   * A film's page maps to `updated ?? date` of content/videos/ the same way.
+//     `scripts/videos.mjs` sets `updated` when a live film or its cover is
+//     replaced, so a crawler comes back for the new file and thumbnail.
 //   * Every other page class — locale homes, blog indexes, topic hubs,
 //     marketing, cluster, glossary, pricing/legal — is absent from this map on
 //     purpose, so it gets no `lastmod` at all. There is no meaningful content
@@ -98,7 +102,7 @@ function toDate(value, file, field) {
  * @param {string} root Project root (the directory holding `content/`).
  * @returns {Map<string, Date>} "/<locale>/blog/<slug>/" -> `updated ?? date`.
  */
-export function readPostLastmods(root) {
+function readPostLastmods(root) {
   const blogDir = path.join(root, 'content', 'blog');
   /** @type {Map<string, Map<string, Date>>} slug -> locale -> date */
   const bySlug = new Map();
@@ -128,6 +132,48 @@ export function readPostLastmods(root) {
   }
   return lastmods;
 }
+
+/**
+ * Map every film page's URL path to the instant its `lastmod` should carry.
+ *
+ * Only the pages in a film's own languages: the rest are noindexed fallbacks,
+ * which the sitemap does not list (src/lib/videos.ts has the language rule). A
+ * file without `video` is a translation whose page plays the English film, so a
+ * new English cut changes that page too.
+ *
+ * @param {string} root Project root (the directory holding `content/`).
+ * @returns {Map<string, Date>} "/<locale>/videos/<film>/" -> `updated ?? date`.
+ */
+function readFilmLastmods(root) {
+  const filmsDir = path.join(root, 'content', 'videos');
+  const lastmods = new Map();
+  for (const entry of readdirSync(filmsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    /** @type {Map<string, { changed: Date, recorded: boolean }>} */
+    const byLocale = new Map();
+    for (const name of readdirSync(path.join(filmsDir, entry.name))) {
+      const match = name.match(/^index(?:\.([\w-]+))?\.md$/);
+      if (!match) continue;
+      const relative = `${entry.name}/${name}`;
+      const data = frontmatter(readFileSync(path.join(filmsDir, relative), 'utf8'), relative);
+      if (data.status !== 'published') continue;
+      const changed = toDate(data.updated, relative, 'updated') ?? toDate(data.date, relative, 'date');
+      if (!changed) throw new Error(`${relative}: frontmatter has no \`date\``);
+      byLocale.set(match[1] ?? 'en', { changed, recorded: Boolean(data.video) });
+    }
+    const english = byLocale.get('en');
+    for (const [locale, { changed, recorded }] of byLocale) {
+      const date = !recorded && english && english.changed > changed ? english.changed : changed;
+      lastmods.set(`/${locale}/videos/${entry.name}/`, date);
+      // Traditional Chinese is converted from Simplified and has no file.
+      if (locale === 'zh-Hans') lastmods.set(`/zh-Hant/videos/${entry.name}/`, date);
+    }
+  }
+  return lastmods;
+}
+
+/** Every URL path the sitemap gives a `lastmod`: the blog posts and the films. */
+export const readLastmods = (root) => new Map([...readPostLastmods(root), ...readFilmLastmods(root)]);
 
 /**
  * The newest published post in `locale`: the first entry of

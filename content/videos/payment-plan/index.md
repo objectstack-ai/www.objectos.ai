@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 12151921
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Once an order is signed, the payment date often lives only in the sales rep's head. This short film shows how a confirmed order gets its payment plan, and where to see what is past due.

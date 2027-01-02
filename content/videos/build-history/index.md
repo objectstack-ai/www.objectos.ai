@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 19304118
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 A system keeps changing after it goes live, and a save takes effect at once. This lesson shows where each change is recorded, and how to go back when one goes wrong.

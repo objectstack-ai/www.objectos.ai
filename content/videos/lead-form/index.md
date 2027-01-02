@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 13791939
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Inquiries from a website often sit in a shared mailbox. Here a visitor sends a public form, and moments later a sales rep has the lead, with a reminder to follow up within three days.

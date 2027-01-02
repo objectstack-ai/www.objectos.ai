@@ -12,6 +12,7 @@ channels:
     url: https://youtu.be/QlNVyeRVXmU
     published_at: 2026-12-31
 date: 2026-12-24
+updated: 2027-01-01
 duration: 57
 video:
   url: https://media.objectos.ai/build-approval/en/f427cd9a59-1080p.mp4

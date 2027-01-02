@@ -6,7 +6,7 @@ import FilmCard from '../../../components/FilmCard.astro';
 import PlayMark from '../../../components/PlayMark.astro';
 import { LOCALES, formatDate, htmlLang, segToLocale, videosPath, type Locale } from '../../../lib/i18n';
 import { CLOUD_SIGNUP_URL } from '../../../lib/positioning';
-import { categoryPath, clock, coursePath, coursesIn, filmPath, filmsIn, videosCopy } from '../../../lib/videos';
+import { THUMBNAIL_WIDTH, categoryPath, clock, coursePath, coursesIn, filmPath, filmsIn, thumbnailPath, videosCopy } from '../../../lib/videos';
 
 /** Every film at every language that shows it; see src/lib/fallback.ts for the rule on a fallback. */
 export async function getStaticPaths() {
@@ -56,8 +56,9 @@ const more = films
 
 // The player is 960 pixels wide, so a sharp screen needs all 1920 of the cover's.
 const poster = await getImage({ src: film.cover, width: 1920, format: 'webp', quality: 88 });
-// Share cards and search want a JPEG, and show it small.
-const share = await getImage({ src: film.cover, width: 1280, format: 'jpg', quality: 82 });
+// Share cards and search want a JPEG, and fetch it long after they read the page,
+// so its address must outlive a redrawn cover.
+const thumbnail = thumbnailPath(film);
 const absolute = (href: string) => new URL(href, Astro.site).toString();
 const jsonLd = [
   {
@@ -65,7 +66,7 @@ const jsonLd = [
     '@type': 'VideoObject',
     name: film.title,
     description: film.description,
-    thumbnailUrl: absolute(share.src),
+    thumbnailUrl: absolute(thumbnail),
     uploadDate: film.date.toISOString(),
     duration: `PT${film.duration}S`,
     contentUrl: video?.url,
@@ -86,10 +87,10 @@ const jsonLd = [
 <Base
   title={`${film.title} · ${copy.title}`}
   description={film.description}
-  image={share.src}
+  image={thumbnail}
   imageAlt={film.title}
-  imageWidth={Number(share.attributes.width)}
-  imageHeight={Number(share.attributes.height)}
+  imageWidth={THUMBNAIL_WIDTH}
+  imageHeight={Math.round((THUMBNAIL_WIDTH * film.cover.height) / film.cover.width)}
   {locale}
   {jsonLd}
   {...Astro.props}

@@ -48,6 +48,8 @@ export interface Film {
   /** 0 while the film is not made. */
   duration: number;
   cover: ImageMetadata;
+  /** The language written on the cover: another than the page's on a fallback. */
+  coverLocale: Locale;
   /** Always there on the site; a preview also shows films that are not made. */
   video?: { url: string; width: number; height: number; bytes: number };
   /** Only a preview shows drafts. */
@@ -170,6 +172,7 @@ export async function filmsIn(locale: Locale): Promise<Film[]> {
       date: data.date ?? new Date(),
       duration: data.duration ?? 0,
       cover: text.entry.data.cover ?? data.cover ?? draftCover,
+      coverLocale: text.entry.data.cover ? text.source : recorded.source,
       video: data.video,
       draft: data.status === 'draft',
       captions: captionsOf(slug),
@@ -260,6 +263,10 @@ export const videosLink = async (locale: Locale): Promise<{ href: string; extern
   (await filmsIn(locale)).length > 0 ? { href: videosPath(locale) } : { href: YOUTUBE_CHANNEL_URL, external: true };
 
 export const filmPath = (locale: Locale, slug: string): string => `${videosPath(locale)}${slug}/`;
+/** Share cards and search show the cover small. */
+export const THUMBNAIL_WIDTH = 1280;
+/** The cover as a JPEG, at an address that stays when the cover is redrawn: src/pages/video-thumbnails/. */
+export const thumbnailPath = ({ slug, coverLocale }: Film): string => `/video-thumbnails/${slug}.${coverLocale}.jpg`;
 export const categoryPath = (locale: Locale, id: string): string => `${videosPath(locale)}topics/${id}/`;
 export const topicPath = (locale: Locale, slug: string): string => `${videosPath(locale)}series/${slug}/`;
 export const coursePath = (locale: Locale, slug: string): string => `/${locale}/courses/${slug}/`;

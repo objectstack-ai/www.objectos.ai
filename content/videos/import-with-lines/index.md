@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 18577820
 date: 2026-12-31
+updated: 2027-01-01
 ---
 
 A purchase request has lines, and so does an order. Import them in two files, and a line with a mistake is left out while its request goes in. In this short, one Excel file brings in three purchase requests with their six lines.

@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 17523753
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Business people build in the browser, developers continue with their own tools, and both work on the same definition. The last lesson hands the app to the developers.

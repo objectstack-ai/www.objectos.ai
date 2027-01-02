@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 15533724
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Big discounts often get agreed in a chat, and nobody can find the message later. In this short, a discount over 30% goes to the sales manager by itself, and the quote stays locked until the manager decides.

@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 18587329
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Asking AI about your data feels normal by now. Letting it change that data does not. This short follows a sales rep who updates a deal with one sentence, and shows what has to happen before anything is saved.

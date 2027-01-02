@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 38967792
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Software, cloud services, maintenance: you sign once and collect many times. Miss a payment or forget a renewal, and money leaks out. This film follows one yearly subscription from signature to renewal.

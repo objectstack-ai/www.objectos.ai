@@ -123,6 +123,9 @@ const videos = defineCollection({
         recordedWith: z.string().optional(),
         // The day it goes live. A re-cut does not change it.
         date: z.coerce.date().optional(),
+        // The day the film, its cover or its words last changed after that: the
+        // page's `lastmod` in the sitemap. scripts/videos.mjs sets it.
+        updated: z.coerce.date().optional(),
         duration: z.number().int().positive().optional(),
         cover: image().optional(),
         video: z
@@ -136,6 +139,9 @@ const videos = defineCollection({
         channels: z.array(channel).default([]),
       })
       .superRefine((data, ctx) => {
+        if (data.updated && data.date && data.updated < data.date) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['updated'], message: 'updated is earlier than date' });
+        }
         if (data.status !== 'published') return;
         for (const key of data.video ? (['date', 'recordedWith', 'duration', 'cover'] as const) : (['date'] as const)) {
           if (data[key] === undefined) {

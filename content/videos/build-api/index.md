@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 16508123
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 A supplier portal submits requests, the accounting software reads the amounts. This lesson shows how other systems use the tables you have already built.
