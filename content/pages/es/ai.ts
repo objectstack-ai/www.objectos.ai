@@ -67,7 +67,7 @@ const page = {
     {
       title: 'La IA escribe el código y tú lo revisas y ajustas en pantalla',
       body: 'Los desarrolladores escriben una app con una herramienta como Claude Code y la envían a un sistema de pruebas. Tú la abres y la miras. ¿Una columna tiene mal el nombre o falta un campo? Cámbialo en pantalla. Los cambios pasan al código, solo cambian las líneas que tocaste y la IA sigue desde ahí.',
-      note: 'Las tablas, listas, informes, paneles, menús y traducciones se sincronizan en ambos sentidos. Los flujos, las páginas y los permisos se guardan aparte y no se sincronizan. Desde la versión 19.1 de la plataforma.',
+      note: 'Las tablas, listas, informes, paneles, páginas, flujos, menús, permisos y traducciones se sincronizan en ambos sentidos. Las tareas programadas y las conexiones con otros sistemas se guardan aparte. Desde la versión 19.1 de la plataforma.',
       shots: [
         { image: 'ai-en/edit', phone: 'right', caption: 'En pantalla: «Issue» pasa a ser «Symptom» y se añade la columna «Engineer»', alt: 'Edición de la lista de reparaciones en Studio: la primera columna se llama ahora Symptom y al final hay una columna nueva, Engineer (pantalla en inglés)' },
         { image: 'ai-en/code', phone: 'whole', caption: 'En el código: solo cambian las líneas que tocaste', alt: 'Diferencias en el código: la línea de Symptom ha cambiado, la de Engineer es nueva y el resto sigue igual' },

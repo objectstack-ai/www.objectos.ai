@@ -63,7 +63,7 @@ const page = {
     {
       title: 'For apps you build: you and AI can both make changes',
       body: 'Developers keep AI working on the code while the business team changes lists and reports on screen. Nobody waits. Changes in different places are merged. If both changed the same place, both versions are kept and a person decides.',
-      note: 'Tables, lists, reports, dashboards, menus and translations sync both ways. Flows, pages and permissions are kept separately and do not sync. From platform version 19.1.',
+      note: 'Tables, lists, reports, dashboards, pages, flows, menus, permissions and translations sync both ways. Scheduled jobs and connections to other systems are kept separately. From platform version 19.1.',
       shots: [
         { image: 'customization-en/rename', phone: 'right', caption: 'On screen: “Equipment” is renamed “Machine”', alt: 'Editing a field of the repair ticket in Studio: its label changes from Equipment to Machine' },
         { image: 'customization-en/merged', phone: 'whole', caption: 'Merged in the code: the name changed on screen, and the “Cost” field added in code', alt: 'The merged code: the lines for Machine and Cost are both highlighted in green' },
