@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 31827447
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 In many companies the rules live in a handbook, and someone has to chase people to follow them. This film uses one expense to show how ObjectOS turns rules into a system. What to fill in, who can see it and who approves it go in one definition, and the screens, the workflow, the permissions and AI all run from it.

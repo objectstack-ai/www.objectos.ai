@@ -7,16 +7,16 @@ import { rehypeCjkSegmentBreaks } from './scripts/lib/cjk-segment-break.mjs';
 import { rehypeCjkHeadingPhrases } from './scripts/lib/cjk-phrases.mjs';
 import { remarkQuotes } from './scripts/lib/cjk-quotes.mjs';
 import sitemap from '@astrojs/sitemap';
-import { readPostLastmods } from './scripts/lib/post-dates.mjs';
+import { readLastmods } from './scripts/lib/post-dates.mjs';
 import { rewriteFallbackLinks } from './scripts/lib/fallback-links.mjs';
 
-// `lastmod` for the sitemap, keyed by URL path. Read from MDX frontmatter
+// `lastmod` for the sitemap, keyed by URL path. Read from frontmatter
 // rather than the content collection, because this config is evaluated before
 // Astro is running and `astro:content` is not importable here. Resolved from
 // this file's own location so it does not depend on the working directory.
-// Only blog posts are in the map; see scripts/lib/post-dates.mjs for why every
+// Only blog posts and films are in the map; see scripts/lib/post-dates.mjs for why every
 // other page class intentionally gets no `lastmod`.
-const POST_LASTMOD = readPostLastmods(fileURLToPath(new URL('.', import.meta.url)));
+const LASTMOD = readLastmods(fileURLToPath(new URL('.', import.meta.url)));
 
 // `/<locale>/404/`, the per-locale 404 route before `locale404` renames it.
 const LOCALE_404 = /^\/[^/]+\/404\/$/;
@@ -150,7 +150,7 @@ export default defineConfig({
       // whatever it set. Returning `undefined` would drop the URL entirely,
       // so a page with no date is returned unchanged, without a `lastmod`.
       serialize: (item) => {
-        const lastmod = POST_LASTMOD.get(new URL(item.url).pathname);
+        const lastmod = LASTMOD.get(new URL(item.url).pathname);
         return lastmod ? { ...item, lastmod: lastmod.toISOString() } : item;
       },
     }),

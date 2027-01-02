@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 24153975
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Some data is not allowed outside the company, and people still want to use AI on it. This film shows how ObjectOS Enterprise handles both.

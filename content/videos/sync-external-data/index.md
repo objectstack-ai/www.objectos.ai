@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 18636927
 date: 2026-12-31
+updated: 2027-01-01
 ---
 
 Purchasing needs to see stock levels, but the stock lives in the warehouse database. Someone ends up exporting and importing it every day. This short sets up a sync in three steps, and after that it runs by itself.

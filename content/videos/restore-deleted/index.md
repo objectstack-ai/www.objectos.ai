@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 15335851
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Everyone deletes the wrong record sooner or later. This short deletes a lead, finds it in the recycle bin, brings it back, and shows what the audit log kept.

@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 18744196
 date: 2026-12-31
+updated: 2027-01-01
 ---
 
 Contracts go back and forth, and the folder fills with files named final, final 2 and final really. In this short, a sales rep uploads the customer's changes as a new version, brings an earlier one back, and an admin checks who downloaded the file.

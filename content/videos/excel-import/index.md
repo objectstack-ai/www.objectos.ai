@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 18834871
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 A list from a trade show is useful only once it's in the system. This short imports five leads from an Excel file, fixes a missing company name on the way, then undoes the whole import.

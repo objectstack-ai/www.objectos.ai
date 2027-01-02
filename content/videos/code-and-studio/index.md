@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 37938990
 date: 2026-12-30
+updated: 2027-01-01
 ---
 
 AI wrote the app, and its files are in your repository. Then a colleague adds a field and renames a column on screen. Is the source now out of date? This film takes an equipment repair app there and back: push it to a server, edit it in Studio, and pull the edits into the source.

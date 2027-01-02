@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 15239265
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Small changes to a business system often wait weeks for a developer. Here an admin adds a field to deals, saves it, and a sales rep fills it in.

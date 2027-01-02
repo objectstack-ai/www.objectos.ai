@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 34477472
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 The office projector is out on loan. Who has it? In this tutorial Claude Code builds an equipment loan tracker, from creating the project to opening it in the browser, with one change of mind on the way. The film is short, and you can follow the steps below yourself.

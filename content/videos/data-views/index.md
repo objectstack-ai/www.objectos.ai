@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 15060583
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 One sheet for the pipeline, one for the calendar, one for the boss. In this short there is one set of deals, and the board, the list and the calendar are ways to look at it.

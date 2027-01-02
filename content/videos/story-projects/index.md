@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 43625412
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Many services firms learn whether a project made money only after it closes and finance has gone through the books. This film follows one fictional customer and shows how cost reaches the project as the work happens.

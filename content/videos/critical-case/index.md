@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 13486127
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 When a customer's warehouse is down, the worst thing is a case sitting in the queue with no one sure who owns it. This short film shows what the system does once a case is set to Critical.

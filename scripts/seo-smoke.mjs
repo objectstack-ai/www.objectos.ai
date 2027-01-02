@@ -482,7 +482,8 @@ for (const locale of LOCALES) {
 // tracks `updated ?? date`. The sitemap shipped zero `lastmod` elements for
 // months and nothing noticed, because this script only ever checked it for
 // URLs. Both halves below are load-bearing:
-//   * every blog-post URL carries a `lastmod` equal to its `updated ?? date`;
+//   * every blog-post and film URL carries a `lastmod` equal to its
+//     `updated ?? date`;
 //   * every other URL carries none. There is no meaningful content date for a
 //     locale home, blog index, topic hub, marketing, cluster, glossary or
 //     legal page, and build time is not a substitute — a `lastmod` that moves
@@ -492,8 +493,8 @@ for (const locale of LOCALES) {
 // serializes from, so what this asserts is that the built sitemap really
 // reflects the content tree. It is imported here rather than at the top of the
 // file to keep this check one self-contained block.
-const { readPostLastmods } = await import('./lib/post-dates.mjs');
-const postLastmods = readPostLastmods(ROOT);
+const { readLastmods } = await import('./lib/post-dates.mjs');
+const lastmods = readLastmods(ROOT);
 // W3C datetime, the only format the sitemap protocol allows for lastmod:
 // a complete date, optionally with a time that carries an explicit zone.
 const W3C_DATETIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/;
@@ -506,13 +507,13 @@ if (sitemapEntries.length === 0) {
     'sitemap-0.xml: parsed no url entries — every lastmod check below would be a silent no-op'
   );
 }
-let postEntriesChecked = 0;
+const datedEntries = { blog: 0, videos: 0 };
 for (const { loc, lastmod } of sitemapEntries) {
   if (!loc) {
     issues.push('sitemap-0.xml: found a url entry with no loc');
     continue;
   }
-  const expected = postLastmods.get(new URL(loc).pathname);
+  const expected = lastmods.get(new URL(loc).pathname);
   if (!expected) {
     if (lastmod !== undefined) {
       issues.push(
@@ -522,29 +523,30 @@ for (const { loc, lastmod } of sitemapEntries) {
     }
     continue;
   }
-  postEntriesChecked += 1;
+  datedEntries[new URL(loc).pathname.split('/')[2]] += 1;
   if (lastmod === undefined) {
     issues.push(
-      `sitemap-0.xml: blog post ${loc} has no lastmod (expected ${expected.toISOString()})`
+      `sitemap-0.xml: ${loc} has no lastmod (expected ${expected.toISOString()})`
     );
     continue;
   }
   if (!W3C_DATETIME.test(lastmod)) {
-    issues.push(`sitemap-0.xml: blog post ${loc} has lastmod "${lastmod}", not a W3C datetime`);
+    issues.push(`sitemap-0.xml: ${loc} has lastmod "${lastmod}", not a W3C datetime`);
     continue;
   }
   // Compare instants, not strings: "2026-06-05" and "2026-06-05T00:00:00.000Z"
   // are the same moment and both are valid here.
   if (Date.parse(lastmod) !== expected.getTime()) {
     issues.push(
-      `sitemap-0.xml: blog post ${loc} has lastmod ${lastmod}, ` +
+      `sitemap-0.xml: ${loc} has lastmod ${lastmod}, ` +
         `expected ${expected.toISOString()} (updated ?? date)`
     );
   }
 }
-if (postEntriesChecked === 0) {
+for (const [section, checked] of Object.entries(datedEntries)) {
+  if (checked > 0) continue;
   issues.push(
-    'sitemap-0.xml: no blog-post URL matched the frontmatter date map — ' +
+    `sitemap-0.xml: no /${section}/ URL matched the frontmatter date map — ` +
       'an empty match is a failure, not a pass'
   );
 }
@@ -1111,6 +1113,22 @@ for (const page of pages.values()) {
   requireContains(page.file, page.html, '"sameAs":["https://github.com/', 'Organization JSON-LD has no sameAs');
 }
 
+// ─── A film's thumbnail keeps its address ───────────────────────────────────
+// Google fetches a VideoObject's thumbnail days after it reads the page. A
+// /_astro/ address changes with every redrawn cover, so by then it was a 404 and
+// the film stayed out of video search.
+const THUMBNAIL = new RegExp(`^${SITE}(/video-thumbnails/[\\w-]+\\.[\\w-]+\\.jpg)$`);
+let filmPagesChecked = 0;
+for (const page of pages.values()) {
+  if (!page.html.includes('"@type":"VideoObject"')) continue;
+  filmPagesChecked += 1;
+  const thumbnail = page.html.match(/"thumbnailUrl":"([^"]*)"/)?.[1];
+  const served = thumbnail?.match(THUMBNAIL)?.[1];
+  if (!served) issues.push(`${page.file}: thumbnailUrl ${thumbnail ?? '(none)'} is not a /video-thumbnails/ address`);
+  else await access(path.join(DIST, served)).catch(() => issues.push(`${page.file}: thumbnailUrl ${served} is not in the build`));
+}
+if (filmPagesChecked === 0) issues.push('no built page has a VideoObject, so no film thumbnail was checked');
+
 if (issues.length > 0) {
   for (const issue of issues) console.error(`x ${issue}`);
   console.error(`\nSEO smoke test failed (${issues.length} issue${issues.length === 1 ? '' : 's'})`);
@@ -1121,5 +1139,5 @@ console.log(
   `SEO smoke test passed (${htmlFiles.length} HTML pages checked; ${sitemapChecked} sitemap URLs against ` +
     `${noindexedBuilt} noindexed pages; ${annotationsChecked} canonical/hreflang annotations; ` +
     `${langBlocksJudged} prose blocks language-checked; ${internalLinksChecked} internal links redirect-checked; ` +
-    `${inlineScriptDigests} inline script digests and ${cspHostsChecked} CSP hosts checked)`
+    `${inlineScriptDigests} inline script digests and ${cspHostsChecked} CSP hosts checked; ${filmPagesChecked} film thumbnails)`
 );

@@ -9,6 +9,7 @@ recordedWith: HotCRM 7.1.0
 cover: ./cover.zh-Hans.jpg
 channels: []
 date: 2026-12-24
+updated: 2027-01-01
 duration: 37
 video:
   url: https://media.objectos.ai/add-field/zh-Hans/966311ac98-1080p.mp4

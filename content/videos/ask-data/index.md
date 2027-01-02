@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 26157872
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Someone needs a number now, and the usual way is to open a few reports and add things up. This film asks for it in one sentence in HotCRM, then opens the answer to see how the number was computed.

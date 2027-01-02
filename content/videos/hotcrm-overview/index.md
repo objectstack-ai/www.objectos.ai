@@ -12,6 +12,7 @@ channels:
     url: https://youtu.be/74P3B65jGLc
     published_at: 2026-12-29
 date: 2026-12-24
+updated: 2027-01-01
 duration: 81
 video:
   url: https://media.objectos.ai/hotcrm-overview/en/95f24a48fa-1080p.mp4

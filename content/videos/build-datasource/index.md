@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 16292784
 date: 2026-12-31
+updated: 2027-01-01
 ---
 
 The supplier data sits in an old ERP. Moving it is slow, and afterwards two copies have to be kept in step. This lesson connects the old database as it is.

@@ -18,6 +18,7 @@ video:
   height: 1080
   bytes: 34893468
 date: 2026-12-24
+updated: 2027-01-01
 ---
 
 Let an AI write business software in an empty repository, and the faster it writes, the more code somebody has to review. ObjectStack works differently: the AI writes a typed definition, and the runtime runs it. This film walks through a sample app, from one object with three fields to screens, flows, approvals and what an agent may do.
